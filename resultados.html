@@ -80,28 +80,59 @@
     .cv-sec a{color:#1d4f91;overflow-wrap:anywhere}
     #chatBox{display:block;margin-top:28px}
 
-    /* Pantalla de carga (carga-busqueda.js) */
-    .carga{margin:26px 0 8px;padding:clamp(24px,5vw,44px) clamp(18px,4vw,40px);border:1px solid var(--line);border-radius:26px;background:linear-gradient(160deg,#fff 0%,#fff7ea 100%);box-shadow:0 18px 44px rgba(22,42,67,.08);text-align:center}
+    /* Pantalla de carga (carga-busqueda.js): ruta que se dibuja, tres paradas y tres tarjetas con estado real */
+    .carga{--coral:#e7775f;--navy:#142b48;position:relative;overflow:hidden;margin:26px 0 8px;padding:clamp(24px,5vw,44px) clamp(16px,4vw,40px) clamp(22px,4vw,34px);border:1px solid var(--line);border-radius:26px;background:radial-gradient(120% 90% at 85% 0%,#ffeede 0%,rgba(255,238,222,0) 55%),linear-gradient(165deg,#fff 0%,#f6f9fc 100%);box-shadow:0 18px 44px rgba(22,42,67,.08);text-align:center}
     .carga[hidden]{display:none}
     body.cargando .res-tabs,body.cargando #results,body.cargando #chatBox{display:none!important}
-    .carga h2{margin:0 0 10px;font:700 clamp(24px,4.6vw,38px)/1.15 Georgia,serif;color:#142b48}
+    .carga-eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:7px 13px;border-radius:99px;background:#edf3f7;color:#52708c;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+    .carga-eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--coral)}
+    .carga[data-fase="buscando"] .carga-eyebrow i{animation:carga-latido 1.6s ease-in-out infinite}
+    .carga h2{margin:0 0 10px;font:700 clamp(24px,4.6vw,38px)/1.15 Georgia,serif;color:var(--navy)}
     .carga p{margin:0 auto;max-width:560px;color:#5d6f84;font-size:clamp(15px,2.4vw,17px);line-height:1.55}
-    .carga-ruta{position:relative;width:min(560px,100%);margin:6px auto 10px;aspect-ratio:560/150}
+    .carga .carga-espera{min-height:1.55em;margin-top:10px;font-size:14px;color:#8a5a49;transition:opacity .4s}
+    .carga .carga-espera:empty{opacity:0}
+    .carga-ruta{position:relative;width:min(640px,100%);margin:10px auto 6px;aspect-ratio:560/150}
     .carga-ruta svg{display:block;width:100%;height:100%;overflow:visible}
-    .carga-trazo{fill:none;stroke:#cfd9e4;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:3 9}
-    .carga-punto{fill:#142b48}.carga-punto.fin{fill:#ef805e}
-    .carga-avion{fill:#142b48;filter:drop-shadow(0 4px 3px rgba(22,42,67,.2))}
-    .carga-lista{list-style:none;margin:26px auto 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:640px;text-align:left}
-    .carga-item{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid #e6edf3;border-radius:16px;background:#fff;min-width:0}
-    .carga-icono{flex:0 0 auto;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#edf2f7;font-size:18px}
-    .carga-item b{display:block;color:#142b48;font-size:15px}
-    .carga-estado{display:block;font-size:13px;color:#687b91;overflow-wrap:anywhere}
-    .carga-item[data-estado="buscando"]{border-color:#f0c7b8}
-    .carga-item[data-estado="buscando"] .carga-icono{background:#fdebe4;animation:carga-pulso 1.6s ease-in-out infinite}
+    .carga-mapa-rejilla{stroke:#dbe4ee;stroke-width:1;fill:none;opacity:.9}
+    .carga-mapa-tierra{fill:#e9eff5;opacity:.85}
+    .carga-base{fill:none;stroke:#cfd9e4;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:2 9}
+    .carga-trazo{fill:none;stroke:var(--coral);stroke-width:3.2;stroke-linecap:round}
+    .carga-avion{fill:var(--navy);filter:drop-shadow(0 4px 3px rgba(22,42,67,.22))}
+    .carga-marca .base{fill:#fff;stroke:#cfd9e4;stroke-width:2;transition:fill .5s,stroke .5s}
+    .carga-marca .icono{fill:none;stroke:#7b8ea3;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:stroke .5s}
+    .carga-marca .anillo{fill:none;stroke:var(--coral);stroke-width:2;opacity:0;transform-box:fill-box;transform-origin:center}
+    .carga-marca[data-estado="buscando"] .base{stroke:var(--coral)}
+    .carga-marca[data-estado="buscando"] .icono{stroke:var(--coral)}
+    .carga-marca[data-estado="buscando"] .anillo{animation:carga-onda 2.2s ease-out infinite}
+    .carga-marca[data-estado="con_resultados"] .base{fill:var(--navy);stroke:var(--navy)}
+    .carga-marca[data-estado="con_resultados"] .icono{stroke:#fff}
+    .carga-marca[data-estado="sin_resultados"] .base{fill:#f3f5f8;stroke:#a9b6c4;stroke-dasharray:3 3}
+    .carga-marca[data-estado="error"] .base{fill:#fdecea;stroke:#c0463a}
+    .carga-marca[data-estado="error"] .icono{stroke:#c0463a}
+    .carga-marca[data-estado="no_solicitado"]{opacity:.35}
+    .carga-lista{list-style:none;margin:22px auto 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:720px;text-align:left}
+    .carga-item{position:relative;display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border:1px solid #e6edf3;border-radius:18px;background:rgba(255,255,255,.92);min-width:0;transition:border-color .4s,background .4s,box-shadow .4s}
+    .carga-icono{flex:0 0 auto;display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#edf2f7;color:#52708c;transition:background .4s,color .4s}
+    .carga-icono svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .carga-item b{display:block;color:var(--navy);font-size:15px}
+    .carga-mensaje{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:#5d6f84;overflow-wrap:anywhere}
+    .carga-estado{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:99px;background:#f1f4f8;font-size:12px;font-weight:700;color:#687b91;overflow-wrap:anywhere}
+    .carga-item[data-estado="buscando"]{border-color:#f0c7b8;box-shadow:0 8px 22px rgba(231,119,95,.12)}
+    .carga-item[data-estado="buscando"] .carga-icono{background:#fdebe4;color:var(--coral);animation:carga-pulso 1.8s ease-in-out infinite}
+    .carga-item[data-estado="buscando"] .carga-estado{background:#fdebe4;color:#a4452f}
+    .carga-item[data-estado="con_resultados"]{border-color:#bcd9c6;background:#f6fbf8}
+    .carga-item[data-estado="con_resultados"] .carga-icono{background:#dff1e6;color:#2f7d4f}
+    .carga-item[data-estado="con_resultados"] .carga-estado{background:#dff1e6;color:#25663f}
+    .carga-item[data-estado="sin_resultados"] .carga-icono{background:#eef1f5;color:#7b8ea3}
+    .carga-item[data-estado="error"]{border-color:#efc2bc;background:#fff8f7}
+    .carga-item[data-estado="error"] .carga-icono{background:#fdecea;color:#c0463a}
+    .carga-item[data-estado="error"] .carga-estado{background:#fdecea;color:#a3372d}
     .carga-item[data-estado="no_solicitado"]{opacity:.55}
-    @keyframes carga-pulso{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
-    @media(max-width:560px){.carga-lista{grid-template-columns:1fr}}
-    @media(prefers-reduced-motion:reduce){.carga-item[data-estado="buscando"] .carga-icono{animation:none}}
+    @keyframes carga-pulso{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+    @keyframes carga-latido{0%,100%{opacity:1}50%{opacity:.35}}
+    @keyframes carga-onda{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(2.1)}}
+    @media(max-width:700px){.carga-lista{grid-template-columns:1fr}.carga-item{align-items:center}.carga-estado{margin-top:6px}}
+    @media(prefers-reduced-motion:reduce){.carga-item[data-estado="buscando"] .carga-icono,.carga-marca[data-estado="buscando"] .anillo,.carga[data-fase="buscando"] .carga-eyebrow i{animation:none}.carga-marca[data-estado="buscando"] .anillo{opacity:.35}.carga *{transition:none!important}}
     @media(max-width:700px){
       .res-main{padding-top:18px}
       .res-tab{min-width:0;padding:13px 4px;font-size:14px;gap:5px}
@@ -129,15 +160,31 @@
     <div id="estado" role="status" aria-live="polite"></div>
 
     <section id="carga" class="carga" role="status" aria-live="polite" aria-busy="true" data-fase="buscando" hidden>
+      <span class="carga-eyebrow"><i aria-hidden="true"></i><span class="carga-eyebrow-txt">Mogavel está en marcha</span></span>
       <h2>Estamos preparando el viaje que tienes en mente</h2>
-      <p>Exploramos vuelos, alojamientos y experiencias para encontrar las mejores opciones para ti</p>
+      <p class="carga-sub">Exploramos vuelos, alojamientos y experiencias para encontrar las mejores opciones para ti</p>
       <div class="carga-ruta" aria-hidden="true">
-        <svg id="carga-svg" viewBox="0 0 560 150" preserveAspectRatio="xMidYMid meet"><path class="carga-trazo" d="M 28 112 C 150 10, 260 150, 360 70 S 500 30, 532 40"/><circle class="carga-punto" cx="28" cy="112" r="6"/><circle class="carga-punto fin" cx="532" cy="40" r="6"/><g class="carga-avion"><animateMotion dur="5.5s" repeatCount="indefinite" rotate="auto" calcMode="spline" keyTimes="0;1" keySplines=".45 .05 .4 .95" path="M 28 112 C 150 10, 260 150, 360 70 S 500 30, 532 40"/><g transform="rotate(90)"><path transform="translate(-14 -14) scale(1.17)" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></g></g></svg>
+        <svg id="carga-svg" viewBox="0 18 560 150" preserveAspectRatio="xMidYMid meet" focusable="false">
+          <path class="carga-mapa-tierra" d="M 20 60 C 50 30, 110 40, 130 70 C 150 100, 100 120, 70 118 C 40 115, 10 90, 20 60 Z"/>
+          <path class="carga-mapa-tierra" d="M 250 150 C 290 125, 360 140, 380 165 C 395 182, 330 186, 290 182 C 255 178, 235 162, 250 150 Z"/>
+          <path class="carga-mapa-tierra" d="M 420 20 C 460 5, 540 15, 548 45 C 552 70, 500 80, 462 74 C 428 68, 400 38, 420 20 Z"/>
+          <path class="carga-mapa-rejilla" d="M 0 62 Q 280 20 560 62 M 0 128 Q 280 86 560 128 M 140 0 Q 120 95 140 190 M 280 0 Q 262 95 280 190 M 420 0 Q 402 95 420 190"/>
+          <path class="carga-base" d="M 40 140 C 130 40, 230 170, 320 95 S 470 30, 520 55"/>
+          <g class="carga-ciclo">
+            <animate attributeName="opacity" values="0;1;1;1;0" keyTimes="0;.04;.78;.93;1" dur="8s" repeatCount="indefinite"/>
+            <path class="carga-trazo" pathLength="1" stroke-dasharray="1" d="M 40 140 C 130 40, 230 170, 320 95 S 470 30, 520 55"><animate attributeName="stroke-dashoffset" values="1;0;0" keyTimes="0;.7;1" calcMode="spline" keySplines=".45 .05 .4 .95;0 0 1 1" dur="8s" repeatCount="indefinite"/></path>
+            <g class="carga-avion"><animateMotion dur="8s" repeatCount="indefinite" rotate="auto" keyPoints="0;1;1" keyTimes="0;.7;1" calcMode="spline" keySplines=".45 .05 .4 .95;0 0 1 1" path="M 40 140 C 130 40, 230 170, 320 95 S 470 30, 520 55"/><g transform="rotate(90)"><path transform="translate(-14 -14) scale(1.17)" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></g></g>
+          </g>
+          <g class="carga-marca" data-marca="vuelos" data-estado="buscando" transform="translate(40 140)"><circle class="anillo" r="13"/><circle class="base" r="13"/><g class="icono" transform="scale(.55) translate(-12 -12)"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></g></g>
+          <g class="carga-marca" data-marca="hoteles" data-estado="buscando" transform="translate(320 95)"><circle class="anillo" r="13"/><circle class="base" r="13"/><g class="icono" transform="scale(.55) translate(-12 -12)"><path d="M3 20V6M3 14h18v6M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="10.5" r="1.6"/></g></g>
+          <g class="carga-marca" data-marca="actividades" data-estado="buscando" transform="translate(520 55)"><circle class="anillo" r="13"/><circle class="base" r="13"/><g class="icono" transform="scale(.55) translate(-12 -12)"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></g></g>
+        </svg>
       </div>
+      <p class="carga-espera" id="carga-espera"></p>
       <ul class="carga-lista">
-        <li class="carga-item" data-recurso="vuelos" data-estado="buscando"><span class="carga-icono" aria-hidden="true">✈️</span><span><b>Vuelos</b><span class="carga-estado">Buscando…</span></span></li>
-        <li class="carga-item" data-recurso="hoteles" data-estado="buscando"><span class="carga-icono" aria-hidden="true">🏨</span><span><b>Hoteles</b><span class="carga-estado">Buscando…</span></span></li>
-        <li class="carga-item" data-recurso="actividades" data-estado="buscando"><span class="carga-icono" aria-hidden="true">◇</span><span><b>Actividades</b><span class="carga-estado">Buscando…</span></span></li>
+        <li class="carga-item" data-recurso="vuelos" data-estado="buscando"><span class="carga-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></span><span><b>Vuelos</b><span class="carga-mensaje">Buscando vuelos para tu aventura</span><span class="carga-estado">Buscando…</span></span></li>
+        <li class="carga-item" data-recurso="hoteles" data-estado="buscando"><span class="carga-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20V6M3 14h18v6M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="10.5" r="1.6"/></svg></span><span><b>Hoteles</b><span class="carga-mensaje">Encontrando alojamientos que encajen contigo</span><span class="carga-estado">Buscando…</span></span></li>
+        <li class="carga-item" data-recurso="actividades" data-estado="buscando"><span class="carga-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></span><span><b>Actividades</b><span class="carga-mensaje">Descubriendo experiencias en tu destino</span><span class="carga-estado">Buscando…</span></span></li>
       </ul>
     </section>
 
