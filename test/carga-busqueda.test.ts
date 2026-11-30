@@ -190,7 +190,7 @@ const marcas = (p: any) => p.evaluate(() => Object.fromEntries([...document.quer
 test('modelo: cada estado tiene su mensaje y el título cambia solo al terminar', () => {
   const els: Record<string, any> = {};
   const mk = () => ({ attrs: {} as any, textContent: '', hidden: false, setAttribute(k: string, v: string) { this.attrs[k] = v; }, getAttribute(k: string) { return this.attrs[k]; } });
-  const panel: any = { ...mk(), items: {} as any, querySelector(sel: string) { const m = /data-(recurso|marca)="(\w+)"/.exec(sel); if (m) return this.items[m[1] + m[2]] || null; return sel === 'h2' ? this.h2 : null; }, h2: mk() };
+  const panel: any = { ...mk(), items: {} as any, querySelector(sel: string) { const m = /data-(recurso|marca)="(\w+)"/.exec(sel); if (m) return this.items[m[1]! + m[2]!] || null; return sel === 'h2' ? this.h2 : null; }, h2: mk() };
   for (const r of ['vuelos', 'hoteles', 'actividades']) {
     const it: any = mk(); it.estado = mk(); it.msg = mk();
     it.querySelector = (s: string) => (s === '.carga-estado' ? it.estado : s === '.carga-mensaje' ? it.msg : null);
