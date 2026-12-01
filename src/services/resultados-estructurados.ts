@@ -172,6 +172,11 @@ export function registrarBloque(bloque: Bloque): void {
   almacen.getStore()?.push(bloque);
 }
 
+/** Resultados recogidos hasta ahora en la petición en curso (vacíos fuera de una petición). */
+export function resultadosActuales(): ResultadosChat {
+  return agruparBloques(almacen.getStore() ?? []);
+}
+
 export function agruparBloques(bloques: Bloque[]): ResultadosChat {
   return {
     version: VERSION_RESULTADOS,
@@ -263,7 +268,13 @@ export function bloqueVuelos(r: any): BloqueVuelos {
       pasajeros: Number(r?.pasajeros) || 1,
     },
     opciones,
-    diagnostico: Array.isArray(r?.direccionesConError) && r.direccionesConError.length ? { direccionesConError: r.direccionesConError } : null,
+    diagnostico: (() => {
+      const d = {
+        ...(Array.isArray(r?.direccionesConError) && r.direccionesConError.length ? { direccionesConError: r.direccionesConError } : {}),
+        ...(r?.diagnostico && typeof r.diagnostico === 'object' ? r.diagnostico : {}),
+      };
+      return Object.keys(d).length ? d : null;
+    })(),
   };
 }
 
@@ -385,6 +396,13 @@ export function bloqueActividades(r: any): BloqueActividades {
   }));
   const incompleto = estado === 'parcial';
   const avisos = incompleto && texto(r?.mensaje) ? [String(r.mensaje)] : [];
+  // Lo que el proveedor devolvió y no se muestra se dice: la pérdida nunca es silenciosa (ver diagnosticoBusqueda).
+  const diag = r?.diagnosticoBusqueda;
+  const recibidas = Number(diag?.resultadosProveedor) || 0;
+  const noMostradas = (Number(diag?.descartadasPorCiudad) || 0) + (Number(diag?.sinTituloOUrl) || 0);
+  if (opciones.length > 0 && noMostradas > 0) {
+    avisos.push(`El proveedor devolvió ${recibidas} resultado${recibidas === 1 ? '' : 's'}; ${noMostradas} no se muestra${noMostradas === 1 ? '' : 'n'} porque no se pudo verificar que fueran del destino o no tenían título o enlace válido.`);
+  }
   return {
     tipo: 'actividades',
     proveedor: { id: 'apify-civitatis', nombre: 'Civitatis (Apify)' },

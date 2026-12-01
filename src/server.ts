@@ -2,7 +2,7 @@ import express from 'express';
 import { run, MemorySession } from '@openai/agents';
 import { agenteParaModo } from './index.js';
 import { mensajeConDestinoSeleccionado } from './services/destino-seleccionado.js';
-import { turnoChat } from './services/chat-contrato.js';
+import { opcionesDeTurno, turnoChat } from './services/chat-contrato.js';
 import { resolverModo, validarModo, type ModoBusqueda, mensajeConActividades, mensajeConFechasHotel, validarActividades, validarFechasHotel } from './services/modo-busqueda.js';
 
 const app = express();
@@ -51,7 +51,7 @@ app.post('/api/chat', async (req, res) => {
       {
         session,
       },
-    ));
+    ), opcionesDeTurno(req.body, modo, actividades.actividades, (mensaje) => run(agenteParaModo(modo), mensaje, { session })));
 
     if (turno.status === 200) modos.set(sessionId, modo);
 

@@ -105,6 +105,8 @@
       var a = e && e.formulario && e.formulario.actividades;
       if (a && a.solicitadas === false) return 'No has pedido actividades para este viaje. Si quieres verlas, escríbelo en el chat (por ejemplo «añade actividades de cultura») o márcalas en el formulario de inicio.';
     }
+    var u = global.MogavelCarga && global.MogavelCarga.ultimosEstados && global.MogavelCarga.ultimosEstados();
+    if (u && u[t] === 'no_ejecutada') return 'No se llegó a buscar esta categoría en esta ocasión. Pídela en el chat y la buscamos ahora.';
     return VACIO[t];
   }
 
@@ -234,7 +236,21 @@
    * gastronomía) con presentación propia y, además, el texto que no se reconoce, íntegro. Si la respuesta solo
    * actualiza pestañas y no trae texto adicional, se indica con una línea breve.
    */
+  /** Quita marcas de Markdown de título y negrita sin tocar los '#' o '*' que puedan ir dentro de una URL. */
+  function sinMarcas(l) { return String(l).replace(/^\s*#{1,6}\s*/, '').replace(/\*\*/g, '').trim(); }
+
+  /** Texto del agente con enlaces seguros (http/https, rel noopener): los enlaces del chat deben poder pulsarse. */
+  function conectarTexto(padre, linea) {
+    var conv = global.MogavelConversacion;
+    if (conv && conv.enlazarTexto) conv.enlazarTexto(document, padre, linea); else padre.appendChild(document.createTextNode(linea));
+  }
+
   function pintarAgente(texto, info) {
+    // Las menciones de actividades/alojamientos sin enlace se enlazan con la URL real del proveedor (nunca inventada).
+    try {
+      var est = global.MogavelEstado && global.MogavelEstado.leer();
+      if (global.MogavelConversacion && global.MogavelConversacion.enlazarNombres && est) texto = global.MogavelConversacion.enlazarNombres(texto, est.ultimos);
+    } catch (_) { /* sin estado: se pinta el texto tal cual */ }
     var d = entrada('conv-agente', 'Mogavel');
     var cuerpo = document.createElement('div');
     cuerpo.className = 'conv-cuerpo';
@@ -250,10 +266,10 @@
       // Respuesta de solo texto: lo no reconocido (introducción, notas, cierre) se muestra completo.
       var a = conv.analizar(texto), resto = [];   // la introducción ya la pinta renderizar(), antes de las secciones
       a.secciones.forEach(function (sec) { if (sec.tipo === 'otro') { resto.push(sec.titulo); resto = resto.concat(sec.lineas); } });
-      var limpio = resto.map(function (l) { return String(l).replace(/[#*]{1,3}/g, '').trim(); }).filter(Boolean);
+      var limpio = resto.map(function (l) { return sinMarcas(l); }).filter(Boolean);
       if (limpio.length) {
         var t = document.createElement('div'); t.className = 'cv-texto cv-resto';
-        limpio.forEach(function (l, i) { if (i) t.appendChild(document.createElement('br')); t.appendChild(document.createTextNode(l)); });
+        limpio.forEach(function (l, i) { if (i) t.appendChild(document.createElement('br')); conectarTexto(t, l); });
         cuerpo.appendChild(t);
       }
     } else {
@@ -284,16 +300,16 @@
       cuerpo.appendChild(frag);
       conv.analizar(limpio).secciones.forEach(function (sec) {
         if (sec.tipo !== 'otro') return;
-        var lineas = [sec.titulo].concat(sec.lineas).map(function (l) { return String(l).replace(/[#*]{1,3}/g, '').trim(); }).filter(Boolean);
+        var lineas = [sec.titulo].concat(sec.lineas).map(function (l) { return sinMarcas(l); }).filter(Boolean);
         if (!lineas.length) return;
         var t = document.createElement('div'); t.className = 'cv-texto cv-resto';
-        lineas.forEach(function (l, i) { if (i) t.appendChild(document.createElement('br')); t.appendChild(document.createTextNode(l)); });
+        lineas.forEach(function (l, i) { if (i) t.appendChild(document.createElement('br')); conectarTexto(t, l); });
         cuerpo.appendChild(t);
       });
     } else if (limpio) {
       var t2 = document.createElement('div'); t2.className = 'cv-texto cv-resto';
-      limpio.split('\n').map(function (l) { return l.replace(/[#*]{1,3}/g, '').trim(); }).filter(Boolean).forEach(function (l, i) {
-        if (i) t2.appendChild(document.createElement('br')); t2.appendChild(document.createTextNode(l));
+      limpio.split('\n').map(function (l) { return sinMarcas(l); }).filter(Boolean).forEach(function (l, i) {
+        if (i) t2.appendChild(document.createElement('br')); conectarTexto(t2, l);
       });
       cuerpo.appendChild(t2);
     }
@@ -368,7 +384,7 @@
   var MODOS = { complete: 1, flights: 1, hotels: 1, activities: 1 };
 
   /** El modo elegido en la portada (complete | flights | hotels | activities) viaja en CADA petición, también en los seguimientos. */
-  async function consultarAgente(message, sessionId, destinoSeleccionado, modo, fechas, actividades) {
+  async function consultarAgente(message, sessionId, destinoSeleccionado, modo, fechas, actividades, busquedaInicial) {
     var response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -377,7 +393,9 @@
         MODOS[modo] ? { modo: modo } : {},
         destinoSeleccionado ? { destinoSeleccionado: destinoSeleccionado } : {},
         modo === 'hotels' && fechas && fechas.entrada && fechas.salida ? { fechas: { entrada: fechas.entrada, salida: fechas.salida } } : {},
-        modo !== 'flights' && modo !== 'hotels' && actividades ? { actividades: actividades } : {}
+        modo !== 'flights' && modo !== 'hotels' && actividades ? { actividades: actividades } : {},
+        // Solo la primera búsqueda del formulario: el servidor completa entonces las categorías de «Viaje completo» que el agente omitiera.
+        busquedaInicial === true ? { busquedaInicial: true } : {}
       ))
     });
     var data = await response.json();
@@ -395,8 +413,34 @@
     return c;
   }
 
-  function terminarCarga(estado) {
-    if (global.MogavelCarga) global.MogavelCarga.terminar(estado.modo, conteosActuales());
+  /** El estado de cada categoría sale de los bloques de la respuesta, no del número de tarjetas (ver MogavelCarga.estadosDeRespuesta). */
+  function terminarCarga(estado, resultados) {
+    if (!global.MogavelCarga) return null;
+    var act = actividadesDeEstado(estado);
+    var conteos = conteosActuales();
+    var estados = global.MogavelCarga.estadosDeRespuesta(estado.modo, resultados, { conteos: conteos, actividadesSolicitadas: act ? act.solicitadas : undefined });
+    global.MogavelCarga.terminar(estado.modo, conteos, estados);
+    actualizarContadores();
+    return estados;
+  }
+
+  var PEDIR = {
+    vuelos: ['vuelos', 'Busca los vuelos de este viaje.'],
+    hoteles: ['alojamiento', 'Busca alojamiento para este viaje con las mismas fechas y viajeros.'],
+    actividades: ['actividades', 'Busca actividades en el destino de este viaje.']
+  };
+
+  /** Una categoría pedida que no llegó a ejecutarse NO se presenta como «sin resultados»: se avisa y se ofrece lanzarla. */
+  function avisarCategoriasOmitidas(estados, avisoPrevio) {
+    if (!estados) return;
+    var omitidas = Object.keys(PEDIR).filter(function (r) { return estados[r] === 'no_ejecutada'; });
+    if (!omitidas.length) return;
+    var botones = omitidas.map(function (r) { return '<button type="button" class="pedir-categoria" data-pedir="' + r + '">Buscar ' + PEDIR[r][0] + ' ahora</button>'; }).join(' ');
+    avisoEstado((avisoPrevio ? esc(avisoPrevio) + ' ' : '') + 'No se llegó a buscar ' + omitidas.map(function (r) { return PEDIR[r][0]; }).join(' ni ') + ' en esta ocasión (no es que no haya resultados). ' + botones, false);
+    omitidas.forEach(function (r) {
+      var b = document.querySelector('[data-pedir="' + r + '"]');
+      if (b) b.addEventListener('click', function () { $('chatMessage').value = PEDIR[r][1]; enviarSeguimiento(); });
+    });
   }
 
   async function lanzarBusqueda(estado) {
@@ -408,12 +452,13 @@
     global.MogavelEstado.marcarEnCurso();
     try {
       // Primera petición: viaja también el destino elegido en el autocompletado (si lo hubo). Los seguimientos no lo repiten.
-      var turno = await consultarAgente(estado.mensaje, estado.sessionId, estado.formulario && estado.formulario.destinoSeleccionado, estado.modo, fechasDeEstado(estado), actividadesDeEstado(estado));
+      var turno = await consultarAgente(estado.mensaje, estado.sessionId, estado.formulario && estado.formulario.destinoSeleccionado, estado.modo, fechasDeEstado(estado), actividadesDeEstado(estado), true);
       global.MogavelEstado.agregarRespuesta(turno.texto, turno.resultados);
       pintarAgente(turno.texto, aplicarRespuesta(turno.texto, turno.resultados));
       ajustarPestanaVacia();
       avisoEstado(turno.aviso ? esc(turno.aviso) : '');
-      terminarCarga(estado);
+      var estados = terminarCarga(estado, turno.resultados);
+      avisarCategoriasOmitidas(estados, turno.aviso);
     } catch (error) {
       if (global.MogavelCarga) global.MogavelCarga.fallar(estado.modo);
       global.MogavelEstado.marcarError(error.message);

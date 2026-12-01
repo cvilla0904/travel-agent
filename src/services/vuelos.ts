@@ -19,17 +19,9 @@ import { monedaComun, monedaDesdeTexto, monedaIso } from './moneda.js';
  */
 import { buscarVuelosApify, type BuscarVuelosApifyParams } from './apify-flights.js';
 import { ErrorVuelos } from './errores-vuelos.js';
+import { contarMotivos, duracionDeclaradaMinutos, escalasMinutos, evaluarCoherencia, numeroEscalas, ordenarPorValor, parsearDuracionMinutos, resumenNumeros, type MotivoIncoherencia } from './vuelos-calidad.js';
 
-export function parsearDuracionMinutos(value: any): number {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value !== 'string') return 0;
-  const texto = value.trim().toLowerCase();
-  const horas = texto.match(/(\d+)\s*h/);
-  const minutos = texto.match(/(\d+)\s*m/);
-  if (horas || minutos) return Number(horas?.[1] ?? 0) * 60 + Number(minutos?.[1] ?? 0);
-  const numerico = Number(texto);
-  return Number.isFinite(numerico) ? numerico : 0;
-}
+export { parsearDuracionMinutos };
 
 export function extraerSegmentosApify(leg: any, fallbackOrigen = '', fallbackDestino = '') {
   const segmentos = Array.isArray(leg?.segments) ? leg.segments
@@ -131,12 +123,12 @@ export function normalizarVueloIdaVuelta(vuelo: any, ctx: {
     ida: {
       fecha: ctx.fechaIda,
       segmentos: segmentosIda,
-      duracionMinutos: parsearDuracionMinutos(ida?.durationMinutes ?? ida?.duration_minutes ?? ida?.duration ?? segmentosIda.reduce((t: number, s: any) => t + s.duracionMinutos, 0)),
+      duracionMinutos: duracionDeclaradaMinutos(ida) || (segmentosIda.reduce((t: number, s: any) => t + s.duracionMinutos, 0) + escalasMinutos(ida).reduce((t, m) => t + m, 0)),
     },
     vuelta: {
       fecha: ctx.fechaVuelta,
       segmentos: segmentosVuelta,
-      duracionMinutos: parsearDuracionMinutos(vuelta?.durationMinutes ?? vuelta?.duration_minutes ?? vuelta?.duration ?? segmentosVuelta.reduce((t: number, s: any) => t + s.duracionMinutos, 0)),
+      duracionMinutos: duracionDeclaradaMinutos(vuelta) || (segmentosVuelta.reduce((t: number, s: any) => t + s.duracionMinutos, 0) + escalasMinutos(vuelta).reduce((t, m) => t + m, 0)),
     },
   };
 }
@@ -203,13 +195,16 @@ export interface ResultadoVuelos {
   /** Avisos legibles (p. ej. "no se pudo consultar la vuelta"). */
   avisos: string[];
   vuelos: any[];
+  /** Datos técnicos de la búsqueda (candidatos, descartes por incoherencia, rango de precios). Sin secretos. */
+  diagnostico?: Record<string, unknown>;
 }
 
 export interface DependenciasVuelos {
   buscar?: (params: BuscarVuelosApifyParams) => Promise<Record<string, any>[]>;
 }
 
-const MAX_TRAMOS_POR_DIRECCION = 5;
+/** Tramos que se combinan por dirección (los mejores por valor tras descartar los incoherentes; NO los primeros del proveedor). */
+const MAX_TRAMOS_POR_DIRECCION = 8;
 const MAX_VUELOS = 10;
 
 export function precioDeRegistro(registro: any): number {
@@ -311,10 +306,26 @@ async function buscarVuelosConEstadoInterno(
 
   const idaCruda = rIda.status === 'fulfilled' ? rIda.value : [];
   const vueltaCruda = rVuelta.status === 'fulfilled' ? rVuelta.value : [];
-  const idaValida = conPrecio(idaCruda);
-  const vueltaValida = conPrecio(vueltaCruda);
+  // Itinerarios con datos incoherentes (duración imposible, escalas de más de 24 h…) no se presentan como opciones normales.
+  // La decisión no depende del precio. Después, los tramos que quedan se ordenan por valor y se combinan los mejores.
+  const valorDeRegistro = (r: any) => ({ precio: precioDeRegistro(r), minutos: duracionDeclaradaMinutos(r), escalas: numeroEscalas(r) });
+  const evIda = evaluarCoherencia(conPrecio(idaCruda));
+  const evVuelta = evaluarCoherencia(conPrecio(vueltaCruda));
+  const idaValida = ordenarPorValor(evIda.coherentes, valorDeRegistro);
+  const vueltaValida = ordenarPorValor(evVuelta.coherentes, valorDeRegistro);
+  const nDescartados = evIda.descartados.length + evVuelta.descartados.length;
+  const diagnostico: Record<string, unknown> = {
+    pasajerosEnviados: p.pasajeros,
+    candidatos: { ida: idaCruda.length, vuelta: vueltaCruda.length },
+    conPrecio: { ida: conPrecio(idaCruda).length, vuelta: conPrecio(vueltaCruda).length },
+    descartadosPorIncoherencia: { ida: contarMotivos(evIda.descartados), vuelta: contarMotivos(evVuelta.descartados) },
+    ejemplosDescartados: [...evIda.descartados, ...evVuelta.descartados].slice(0, 3).map((d) => ({ motivo: d.motivo as MotivoIncoherencia, detalle: d.detalle })),
+    precioProveedor: { ida: resumenNumeros(idaCruda.map(precioDeRegistro)), vuelta: resumenNumeros(vueltaCruda.map(precioDeRegistro)) },
+    monedas: [...new Set([...idaCruda, ...vueltaCruda].map((r: any) => String(r?.currency ?? '')).filter(Boolean))],
+  };
 
   const avisos: string[] = [];
+  if (nDescartados > 0) avisos.push(`Se omitieron ${nDescartados} itinerario${nDescartados === 1 ? '' : 's'} del proveedor por datos incoherentes (por ejemplo, duraciones o esperas imposibles); no se muestran como opciones normales.`);
   for (const f of fallos) avisos.push(`No se pudo consultar la ${f.direccion}: ${mensajeDe(f.razon)}`);
   const direccionesConError = fallos.map((f) => f.direccion);
 
@@ -328,13 +339,14 @@ async function buscarVuelosConEstadoInterno(
     });
     return { ...n, esIdaVuelta: false, tipo: 'Solo vuelta', ida: { fecha: '', segmentos: [], duracionMinutos: 0 }, vuelta: { ...n.ida, fecha: p.fechaVuelta } };
   });
-  const ordenar = (lista: any[]) => lista
-    .filter((v) => Number.isFinite(v.precioTotal) && v.precioTotal > 0)
-    .sort((a, b) => a.precioTotal - b.precioTotal)
-    .slice(0, MAX_VUELOS);
+  // Orden útil: primero lo que ninguna otra opción supera a la vez en precio, duración y escalas; después lo superado (ver vuelos-calidad.ts).
+  const ordenar = (lista: any[]) => ordenarPorValor(
+    lista.filter((v) => Number.isFinite(v.precioTotal) && v.precioTotal > 0),
+    (v: any) => ({ precio: v.precioTotal, minutos: (v.ida?.duracionMinutos || 0) && (v.vuelta?.duracionMinutos || 0) ? v.ida.duracionMinutos + v.vuelta.duracionMinutos : (v.ida?.duracionMinutos || v.vuelta?.duracionMinutos || 0), escalas: Number.isFinite(v.escalasIda) ? v.escalasIda + (v.vuelta?.segmentos?.length ? (Number.isFinite(v.escalasVuelta) ? v.escalasVuelta : 0) : 0) : null }),
+  ).slice(0, MAX_VUELOS);
 
   const resultado = (estado: EstadoVuelos, vuelos: any[], error: string | null): ResultadoVuelos => ({
-    ...base, estado, error, direccionesConError, avisos: [...new Set(avisosAeropuerto), ...avisos], vuelos,
+    ...base, estado, error, direccionesConError, avisos: [...new Set(avisosAeropuerto), ...avisos], vuelos, diagnostico,
   });
 
   // Solo ida solicitada (sin fecha de vuelta).

@@ -419,7 +419,50 @@
     return frag;
   }
 
+  /**
+   * Convierte en enlace Markdown el nombre de una actividad/alojamiento que el texto del agente menciona SIN enlace, usando la URL REAL
+   * que devolvió el proveedor para esa opción (bloques estructurados). No inventa nada: solo enlaza nombres exactos (sin distinguir
+   * mayúsculas) de opciones que tienen URL http(s); no toca lo que ya es un enlace; enlaza la primera mención de cada nombre.
+   */
+  function enlazarNombres(texto, ultimos) {
+    var t = String(texto == null ? '' : texto);
+    if (!t || !ultimos || typeof ultimos !== 'object') return t;
+    var opciones = [];
+    ['actividades', 'hoteles'].forEach(function (tipo) {
+      (Array.isArray(ultimos[tipo]) ? ultimos[tipo] : []).forEach(function (b) {
+        (b && Array.isArray(b.opciones) ? b.opciones : []).forEach(function (o) {
+          var nombre = o && typeof o.nombre === 'string' ? o.nombre.trim() : '';
+          var url = o && typeof o.enlace === 'string' && /^https?:\/\//i.test(o.enlace) ? o.enlace : '';
+          if (nombre.length >= 5 && url && url.indexOf(')') === -1 && nombre.indexOf(']') === -1 && nombre.indexOf('[') === -1) opciones.push({ nombre: nombre, url: url });
+        });
+      });
+    });
+    if (!opciones.length) return t;
+    var protegidos = [], re = /\[[^\]]*\]\([^)]*\)|https?:\/\/[^\s)<>]+/g, m;
+    while ((m = re.exec(t))) protegidos.push([m.index, m.index + m[0].length]);
+    var enProtegido = function (a, b) { return protegidos.some(function (r) { return a < r[1] && b > r[0]; }); };
+    var bajo = t.toLowerCase(), elegidos = [], vistos = {};
+    opciones.sort(function (a, b) { return b.nombre.length - a.nombre.length; }).forEach(function (o) {
+      var clave = o.nombre.toLowerCase();
+      if (vistos[clave]) return;
+      var desde = 0, i;
+      while ((i = bajo.indexOf(clave, desde)) !== -1) {
+        var fin = i + clave.length;
+        if (!enProtegido(i, fin) && !elegidos.some(function (e) { return i < e.fin && fin > e.ini; })) {
+          elegidos.push({ ini: i, fin: fin, url: o.url, nombre: t.slice(i, fin) }); vistos[clave] = true; return;
+        }
+        desde = i + 1;
+      }
+    });
+    elegidos.sort(function (a, b) { return b.ini - a.ini; }).forEach(function (e) {
+      t = t.slice(0, e.ini) + '[' + e.nombre + '](' + e.url + ')' + t.slice(e.fin);
+    });
+    return t;
+  }
+
   global.MogavelConversacion = {
+    enlazarNombres: enlazarNombres,
+    enlazarTexto: inline,
     analizar: analizar,
     renderizar: renderizar,
     clasificarImporte: clasificarImporte,

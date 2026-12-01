@@ -3,10 +3,15 @@
 // los registros reales antes de entregarlos al agente.
 import { resolverAeropuertoVuelo } from './aeropuertos-vuelos.js';
 import { ErrorVuelos } from './errores-vuelos.js';
+import { duracionDeclaradaMinutos, resumenNumeros } from './vuelos-calidad.js';
 import { monedaDesdeTexto, monedaIso } from './moneda.js';
 import { TOPE_COSTE_VUELOS_USD_POR_DEFECTO, opcionesLimite, topeCoste } from './apify-limites.js';
 const ACTOR_ID = 'johnvc/google-flights-data-scraper-flight-and-price-search';
-const MAX_RESULTS = 10;
+/**
+ * Candidatos que se leen del dataset. El actor ordena por relevancia de Google, no por precio: recortar a unos pocos registros
+ * por posición descartaba alternativas más baratas o más rápidas antes de poder compararlas (vuelos.ts decide después).
+ */
+const MAX_CANDIDATOS = 60;
 const WAIT_SECS = 60;
 // Build fijada tras comprobar entregas en dataset; configurable desde Vercel.
 const ACTOR_BUILD = process.env.APIFY_FLIGHTS_BUILD?.trim() || '0.0.450';
@@ -224,6 +229,13 @@ export async function buscarVuelosApify(
     datasetRecords: items.length,
     extractedFlights: flights.length,
     sampleKeys: flights[0] ? Object.keys(flights[0]) : [],
+    // Instrumentación de la próxima prueba controlada: rango de precios, monedas, duraciones y los 3 primeros registros (solo campos
+    // de interés; sin cabeceras ni tokens) para poder comparar con el proveedor sin repetir la búsqueda.
+    adultsEnviados: adults,
+    precios: resumenNumeros(flights.map((f) => Number(f.price))),
+    monedas: [...new Set(flights.map((f) => String(f.currency ?? '')).filter(Boolean))],
+    duracionesMin: resumenNumeros(flights.map((f) => duracionDeclaradaMinutos(f))),
+    muestra: flights.slice(0, 3).map((f) => ({ price: f.price, currency: f.currency, duration: f.duration ?? f.duration_minutes ?? f.total_duration ?? null, stops: f.stops ?? null, departs: f.departs ?? null, arrives: f.arrives ?? null, airlines: f.airlines ?? null })),
     origin,
     destination,
     outboundDate: params.fechaIda,
@@ -238,5 +250,5 @@ export async function buscarVuelosApify(
     throw new ErrorVuelos('formato', 'Apify terminó, pero no se reconocieron vuelos en el JSON del dataset. Revisa la estructura del resultado del actor.');
   }
 
-  return flights.slice(0, MAX_RESULTS);
+  return flights.slice(0, MAX_CANDIDATOS);
 }

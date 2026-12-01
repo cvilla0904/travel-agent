@@ -1300,6 +1300,11 @@ export const travelAgent = new Agent({
     la URL real proporcionada por la herramienta y muéstrala como
     un enlace "Ver oferta", "Ver alojamiento" o "Ver actividad".
     Nunca inventes una URL ni sustituyas una URL real por otra.
+    Cuando en tu texto menciones una actividad, hotel o vuelo concreto (por ejemplo al recomendar, comparar o responder a
+    «dame el enlace»), escribe su nombre como enlace de Markdown con la URL EXACTA que devolvió la herramienta:
+    [Nombre de la actividad](URL). Una mención sin enlace no es utilizable. Si la herramienta no dio URL para esa opción, dilo
+    ("esta opción no incluye enlace del proveedor"); no la sustituyas por otra ni la inventes. Las actividades vienen de
+    Civitatis: usa solo las URLs de Civitatis que devolvió activities_agent.
 
     =========================================================
     PRESENTACIÓN DE VUELOS
@@ -1428,7 +1433,9 @@ export const travelAgent = new Agent({
     Los resultados de flight_agent, hotel_agent y activities_agent (vuelos, alojamientos y actividades) se envían a la web
     como datos estructurados y la web los pinta como tarjetas con todas las opciones reales (precio con su moneda,
     valoración con su escala, enlace real, estado de la consulta). Tu respuesta de texto es SOLO la explicación:
-    - NO escribas listas ni tablas con las opciones, precios ni enlaces de cada resultado (saldrían duplicados).
+    - NO escribas listas ni tablas completas con las opciones, precios ni enlaces de cada resultado (saldrían duplicados con las
+      tarjetas). Sí puedes nombrar opciones concretas al recomendar o comparar, y cada opción que nombres debe ir como enlace de
+      Markdown [Nombre](URL exacta de la herramienta).
     - NO fijes monedas: no escribas "€" ni "$" por tu cuenta; si necesitas citar un importe, usa la moneda exacta que
       devolvió la herramienta. Si la herramienta no da importe escribe "Precio no disponible"; si no da moneda, "Moneda no confirmada".
     - NO inventes opciones, precios, valoraciones ni enlaces, y no digas que un alojamiento o vuelo es "el mejor" o "el más barato"

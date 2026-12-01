@@ -3,7 +3,7 @@ import { run, MemorySession, type AgentInputItem } from '@openai/agents';
 import { Redis } from '@upstash/redis';
 import { agenteParaModo } from '../src/index.js';
 import { mensajeConDestinoSeleccionado } from '../src/services/destino-seleccionado.js';
-import { turnoChat } from '../src/services/chat-contrato.js';
+import { opcionesDeTurno, turnoChat } from '../src/services/chat-contrato.js';
 import { claveModoSesion, resolverModo, validarModo, mensajeConActividades, mensajeConFechasHotel, validarActividades, validarFechasHotel } from '../src/services/modo-busqueda.js';
 
 const app = express();
@@ -55,7 +55,7 @@ app.post('/api/chat', async (req, res) => {
       {
         session,
       },
-    ));
+    ), opcionesDeTurno(req.body, modo, actividades.actividades, (mensaje) => run(agenteParaModo(modo), mensaje, { session })));
 
     if (turno.status === 200) {
       await redis.set(

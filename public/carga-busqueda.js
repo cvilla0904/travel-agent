@@ -25,6 +25,7 @@
     con_resultados: function (n) { return n === 1 ? '1 resultado' : n + ' resultados'; },
     sin_resultados: 'Sin resultados',
     error: 'No completada',
+    no_ejecutada: 'No se llegó a buscar',
     no_solicitado: 'No solicitado'
   };
 
@@ -35,6 +36,7 @@
       con_resultados: 'Vuelos encontrados para tu viaje',
       sin_resultados: 'No hemos encontrado vuelos esta vez',
       error: 'No se pudo completar la búsqueda de vuelos',
+      no_ejecutada: 'Esta búsqueda no llegó a ejecutarse; puedes pedirla en el chat',
       no_solicitado: 'No incluido en esta búsqueda'
     },
     hoteles: {
@@ -42,6 +44,7 @@
       con_resultados: 'Alojamientos encontrados',
       sin_resultados: 'No hemos encontrado alojamientos esta vez',
       error: 'No se pudo completar la búsqueda de alojamientos',
+      no_ejecutada: 'Esta búsqueda no llegó a ejecutarse; puedes pedirla en el chat',
       no_solicitado: 'No incluido en esta búsqueda'
     },
     actividades: {
@@ -49,6 +52,7 @@
       con_resultados: 'Experiencias encontradas en tu destino',
       sin_resultados: 'No hemos encontrado experiencias esta vez',
       error: 'No se pudo completar la búsqueda de actividades',
+      no_ejecutada: 'Esta búsqueda no llegó a ejecutarse; puedes pedirla en el chat',
       no_solicitado: 'No incluido en esta búsqueda'
     }
   };
@@ -84,10 +88,38 @@
     return typeof e === 'function' ? e(n) : e;
   }
 
-  function pintar(modo, fase, conteos) {
+  /**
+   * Estado real de cada categoría a partir de los bloques estructurados de la respuesta (no del número de tarjetas):
+   *  - sin bloque en una categoría pedida → «no_ejecutada» (el agente no llegó a buscarla; NO es «sin resultados»);
+   *  - bloque con opciones → «con_resultados»; bloque de error sin opciones → «error»; bloque vacío → «sin_resultados».
+   * Actividades que el usuario no marcó en «Viaje completo» → «no_solicitado».
+   * Sin `resultados` (estado guardado de una versión anterior) se usa el recuento de tarjetas, como antes.
+   */
+  function estadosDeRespuesta(modo, resultados, opciones) {
+    var o = opciones || {};
+    var base = estadoRecursos(modo, 'terminada', o.conteos);
+    if (!resultados || typeof resultados !== 'object') return base;
+    var out = {};
+    RECURSOS.forEach(function (r) {
+      if (base[r] === 'no_solicitado') { out[r] = 'no_solicitado'; return; }
+      if (r === 'actividades' && modo === 'complete' && o.actividadesSolicitadas === false) { out[r] = 'no_solicitado'; return; }
+      var bloques = Array.isArray(resultados[r]) ? resultados[r] : [];
+      if (!bloques.length) { out[r] = 'no_ejecutada'; return; }
+      var total = bloques.reduce(function (n, b) { return n + (b && b.total > 0 ? b.total : 0); }, 0);
+      if (total > 0) out[r] = 'con_resultados';
+      else if (bloques.every(function (b) { return b && /^error/.test(String(b.estado)); })) out[r] = 'error';
+      else out[r] = 'sin_resultados';
+    });
+    return out;
+  }
+
+  var ultimos = null;
+
+  function pintar(modo, fase, conteos, estados) {
     var panel = document.getElementById('carga');
     if (!panel) return;
-    var est = estadoRecursos(modo, fase, conteos);
+    var est = estados || estadoRecursos(modo, fase, conteos);
+    ultimos = fase === 'buscando' ? null : est;
     RECURSOS.forEach(function (r) {
       var el = panel.querySelector('[data-recurso="' + r + '"]');
       if (!el) return;
@@ -134,9 +166,9 @@
    * Respuesta recibida: cada categoría muestra su resultado real un instante y después los resultados ocupan
    * su lugar. Si empieza otra búsqueda antes, la demora se cancela.
    */
-  function terminar(modo, conteos) {
+  function terminar(modo, conteos, estados) {
     limpiarTemporizadores();
-    pintar(modo, 'terminada', conteos); mostrar(true);
+    pintar(modo, 'terminada', conteos, estados); mostrar(true);
     temporizadores.push(setTimeout(function () { mostrar(false); }, DEMORA_FINAL));
   }
   /** Error o búsqueda interrumpida: ya no se está buscando; no se muestra como carga activa. */
@@ -156,6 +188,7 @@
 
   global.MogavelCarga = {
     iniciar: iniciar, terminar: terminar, fallar: fallar, ocultar: ocultar,
-    estadoRecursos: estadoRecursos, recursosDelModo: recursosDelModo, DEMORA_FINAL: DEMORA_FINAL
+    estadoRecursos: estadoRecursos, estadosDeRespuesta: estadosDeRespuesta, recursosDelModo: recursosDelModo, DEMORA_FINAL: DEMORA_FINAL,
+    ultimosEstados: function () { return ultimos; }
   };
 })(window);
