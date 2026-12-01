@@ -119,6 +119,42 @@
     {
       "src": "public/render-datos.js",
       "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/favicon.ico",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/manifest.webmanifest",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/mogavel-logo.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/mogavel-simbolo.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/favicon-32.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/favicon-48.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/icon-192.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/icon-512.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/apple-touch-icon.png",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
@@ -233,6 +269,42 @@
     {
       "src": "/render-datos.js",
       "dest": "/public/render-datos.js"
+    },
+    {
+      "src": "/favicon.ico",
+      "dest": "/public/brand/favicon.ico"
+    },
+    {
+      "src": "/manifest.webmanifest",
+      "dest": "/public/brand/manifest.webmanifest"
+    },
+    {
+      "src": "/brand/mogavel-logo.png",
+      "dest": "/public/brand/mogavel-logo.png"
+    },
+    {
+      "src": "/brand/mogavel-simbolo.png",
+      "dest": "/public/brand/mogavel-simbolo.png"
+    },
+    {
+      "src": "/brand/favicon-32.png",
+      "dest": "/public/brand/favicon-32.png"
+    },
+    {
+      "src": "/brand/favicon-48.png",
+      "dest": "/public/brand/favicon-48.png"
+    },
+    {
+      "src": "/brand/icon-192.png",
+      "dest": "/public/brand/icon-192.png"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "dest": "/public/brand/icon-512.png"
+    },
+    {
+      "src": "/brand/apple-touch-icon.png",
+      "dest": "/public/brand/apple-touch-icon.png"
     },
     {
       "src": "/(.*)",

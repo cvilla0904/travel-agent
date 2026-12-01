@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f7f8fa">
+  <meta name="theme-color" content="#f7f8fa"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png"><link rel="apple-touch-icon" href="/brand/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><meta property="og:site_name" content="Mogavel"><meta property="og:type" content="website">
   <meta name="description" content="Cuéntanos qué te apetece vivir. Mogavel te ayuda a crear un viaje a tu medida con opciones reales y experiencias que encajan contigo.">
   <title>Mogavel — Viajes que se viven a tu manera</title>
   <style>
@@ -339,12 +339,20 @@
 .hotel-offer .hotel-offer-link{white-space:nowrap}
 .hotel-offer .mtb-select{margin:0;padding:8px 13px;font-size:12.5px;white-space:nowrap}
 @media(max-width:700px){.hotel-top{grid-template-columns:1fr;gap:10px}.hotel-price{text-align:left}.hotel-offer{grid-template-columns:minmax(0,1fr) auto}.hotel-offer-price{grid-column:1/2}.hotel-offer .hotel-offer-link,.hotel-offer .hotel-no-link{grid-column:2;grid-row:1;justify-self:end}.hotel-offer .mtb-select{grid-column:1/-1;width:100%;justify-content:center}}
+
+/* Identidad: logotipo definitivo de Mogavel (public/brand). No se redibuja: se usa el PNG aprobado, con fondo transparente. */
+.brand{gap:0;line-height:0;font-size:0;letter-spacing:0}
+.brand .brand-logo{display:block;height:64px;width:auto;max-width:none}
+header{height:92px}
+.footer-brand{display:inline-flex;align-items:center;gap:0;line-height:0}
+.footer-brand .footer-logo{display:block;height:52px;width:auto}
+@media(max-width:720px){header{height:70px}.brand .brand-logo{height:50px}.footer-brand .footer-logo{height:46px}}
 </style>
 </head>
 <body>
   <header>
     <nav class="nav wrap" aria-label="Navegación principal">
-      <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">✦</span>Mogavel</a>
+      <a class="brand" href="#inicio" aria-label="Mogavel, inicio"><img class="brand-logo" src="/brand/mogavel-logo.png" alt="Mogavel" width="96" height="64" decoding="async"></a>
       <div class="nav-links"><a href="/index.html#inicio">Inicio</a><a href="/index.html#como-funciona">Cómo funciona</a><a href="/index.html#planifica-tu-viaje">Planifica tu viaje</a><a href="/sobre-mogavel.html">Sobre Mogavel</a></div>
       <a class="login" href="/index.html#crear-cuenta">Crear cuenta</a>
     </nav>
@@ -464,7 +472,7 @@
   <div class="wrap profile-card"><div class="profile-mark">✦</div><div><span class="section-kicker">Tu espacio personal</span><h2>Tus ideas de viaje, en un mismo lugar.</h2><p>Estamos preparando un espacio para que puedas guardar itinerarios, recuperar tus búsquedas y continuar organizando tus próximos viajes. El registro y el almacenamiento de viajes requieren completar la funcionalidad de cuenta; este botón no simula un registro que todavía no esté conectado.</p></div><a class="primary profile-cta" href="mailto:holamogavel@gmail.com?subject=Quiero%20crear%20mi%20perfil%20en%20Mogavel">Quiero crear mi perfil <span>→</span></a></div>
 </section>
   </main>
-  <footer><div class="footer-inner wrap"><span class="footer-brand">✦ Mogavel</span><span>Viajes pensados para ti.</span><nav class="footer-links" aria-label="Enlaces legales"><a href="#como-funciona">Cómo funciona</a><a href="#planifica-tu-viaje">Planifica tu viaje</a><a href="/sobre-mogavel.html">Sobre Mogavel</a><a href="mailto:holamogavel@gmail.com">Contacto</a><a href="#privacidad">Privacidad</a><a href="#cookies">Cookies</a><a href="#terminos">Términos y condiciones</a></nav></div><p class="footer-atribucion wrap">Datos geográficos de <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, con modificaciones: normalización, índice propio y asociación de aeropuertos) y <a href="https://ourairports.com/" target="_blank" rel="noopener">OurAirports</a> (dominio público).</p></footer>
+  <footer><div class="footer-inner wrap"><span class="footer-brand"><img class="footer-logo" src="/brand/mogavel-logo.png" alt="Mogavel" width="78" height="52" loading="lazy" decoding="async"></span><span>Viajes pensados para ti.</span><nav class="footer-links" aria-label="Enlaces legales"><a href="#como-funciona">Cómo funciona</a><a href="#planifica-tu-viaje">Planifica tu viaje</a><a href="/sobre-mogavel.html">Sobre Mogavel</a><a href="mailto:holamogavel@gmail.com">Contacto</a><a href="#privacidad">Privacidad</a><a href="#cookies">Cookies</a><a href="#terminos">Términos y condiciones</a></nav></div><p class="footer-atribucion wrap">Datos geográficos de <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, con modificaciones: normalización, índice propio y asociación de aeropuertos) y <a href="https://ourairports.com/" target="_blank" rel="noopener">OurAirports</a> (dominio público).</p></footer>
   <script src="/render-resultados.js"></script>
   <script src="/render-datos.js"></script>
   <script src="/estado-busqueda.js"></script>

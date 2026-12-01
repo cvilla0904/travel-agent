@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const TIPOS: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
+const TIPOS: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 
 export type ApiExtra = (url: URL, q: http.IncomingMessage, r: http.ServerResponse) => boolean;
 
@@ -17,6 +17,9 @@ export async function servirFrontend(root: string, api?: ApiExtra): Promise<{ ba
       : /^\/[\w-]+\.(js|css)$/.test(url) ? 'public' + url
       : url === '/travel-agent-illustration.jpg' ? 'travel-agent-illustration.jpg'
       : /^\/destinos\/[\w-]+\.svg$/.test(url) ? 'public' + url
+      : /^\/brand\/[\w.-]+$/.test(url) ? 'public' + url
+      : url === '/favicon.ico' ? 'public/brand/favicon.ico'
+      : url === '/manifest.webmanifest' ? 'public/brand/manifest.webmanifest'
       : '';
     const ruta = archivo ? path.join(root, archivo) : '';
     if (!ruta || !fs.existsSync(ruta)) { r.statusCode = 404; r.end(); return; }
