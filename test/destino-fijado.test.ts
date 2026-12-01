@@ -154,6 +154,6 @@ test('cableado: los dos puntos de entrada del agente ejecutan run() dentro de tu
   }
   // turnoChat es quien fija el destino (y recoge los resultados estructurados) alrededor de la ejecución.
   const contrato = fs.readFileSync(path.join(raiz, 'src/services/chat-contrato.ts'), 'utf8');
-  assert.match(contrato, /conColectorResultados\(\(\) => conDestinoFijado\(destinoSeleccionado, ejecutar\)\)/);
+  assert.match(contrato, /conColectorResultados\(\(\) => conDestinoFijado\(destinoSeleccionado, async \(\) => \{/);
 });
 

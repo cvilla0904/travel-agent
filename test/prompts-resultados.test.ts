@@ -20,7 +20,7 @@ test('el Travel Manager solo explica: no escribe las listas de vuelos, hoteles n
   assert.doesNotMatch(src, /Formato preferido para cada vuelo/);
   assert.doesNotMatch(src, /FORMATO OBLIGATORIO PARA CADA VUELO/);
   assert.doesNotMatch(src, /#### Alojamientos recomendados\n/);
-  assert.match(src, /NO escribas listas ni tablas con las opciones/);
+  assert.match(src, /NO escribas listas ni tablas completas con las opciones/);
 });
 
 test('Tiqets no aparece en ningún prompt ni herramienta (solo el módulo de plataformas lo conserva desactivado)', () => {
