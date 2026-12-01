@@ -129,7 +129,7 @@ test('chat en navegador: nombres y URLs del texto del agente son enlaces pulsabl
     await Promise.all([p.waitForURL('**/resultados.html**'), p.evaluate(() => (globalThis as any).buscarViaje())]);
     await p.waitForSelector('.conv-agente a');
     const enlaces = await p.evaluate(() => [...document.querySelectorAll('.conv-agente a')].map((a) => ({ t: a.textContent, h: (a as HTMLAnchorElement).href, rel: a.getAttribute('rel'), tg: a.getAttribute('target') })));
-    const hrefs = enlaces.map((e) => e.h);
+    const hrefs = enlaces.map((e: any) => e.h);
     assert.ok(hrefs.includes('https://www.civitatis.com/es/bratislava/free-tour/'), 'el nombre mencionado sin enlace se enlaza con la URL real');
     assert.ok(hrefs.includes('https://www.civitatis.com/es/bratislava/otra/'), 'la URL suelta es pulsable');
     assert.ok(hrefs.includes('https://www.civitatis.com/es/bratislava/kayak/'));
