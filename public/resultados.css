@@ -170,3 +170,24 @@ footer{background:#fff}
 .hotel-offer .hotel-offer-link{white-space:nowrap}
 .hotel-offer .mtb-select{margin:0;padding:8px 13px;font-size:12.5px;white-space:nowrap}
 @media(max-width:700px){.hotel-top{grid-template-columns:1fr;gap:10px}.hotel-price{text-align:left}.hotel-offer{grid-template-columns:minmax(0,1fr) auto}.hotel-offer-price{grid-column:1/2}.hotel-offer .hotel-offer-link,.hotel-offer .hotel-no-link{grid-column:2;grid-row:1;justify-self:end}.hotel-offer .mtb-select{grid-column:1/-1;width:100%;justify-content:center}}
+/* --- Pestañas de clasificación de alojamientos --- */
+.hotel-card[hidden]{display:none}
+.hotel-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 6px}
+.hotel-tab{appearance:none;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:8px 14px;border:1px solid #d5e0e6;border-radius:999px;background:#fff;color:var(--navy);font-weight:650;font-size:13.5px;line-height:1.2;font-family:inherit;cursor:pointer}
+.hotel-tab:hover{border-color:#9fb8c5;background:#f6fafb}
+.hotel-tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.hotel-tab:focus-visible{outline:3px solid #8fb4c6;outline-offset:2px}
+.hotel-tab-n{min-width:20px;padding:1px 6px;border-radius:999px;background:rgba(22,42,67,.1);font-size:11.5px;text-align:center}
+.hotel-tab[aria-selected="true"] .hotel-tab-n{background:rgba(255,255,255,.22)}
+.hotel-tab-nota{margin:0 0 4px;color:#5d7081;font-size:12.5px}
+.hotel-tab-nota:empty{display:none}
+.hotel-motivos{list-style:none;margin:8px 0 0;padding:0;display:none;flex-wrap:wrap;gap:6px}
+.hotel-results[data-tab="recomendados"] .hotel-motivos[data-cat="recomendados"],
+.hotel-results[data-tab="economicos"] .hotel-motivos[data-cat="economicos"],
+.hotel-results[data-tab="especiales"] .hotel-motivos[data-cat="especiales"]{display:flex}
+.hotel-motivos li{padding:3px 9px;border-radius:999px;background:#eef5f0;border:1px solid #d6e6dc;color:#35604a;font-size:12px;font-weight:600}
+@media(max-width:600px){
+  .hotel-tabs{flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;padding:2px 0 6px;scrollbar-width:none}
+  .hotel-tabs::-webkit-scrollbar{display:none}
+  .hotel-tab{flex:0 0 auto;white-space:nowrap}
+}

@@ -109,6 +109,10 @@ export interface HotelOpcion {
   cancelacionHasta: string | null;
   zona: string | null;
   distanciaCentro: string | null;
+  /** Distancia numérica al centro según el proveedor (km), solo si la facilitó. */
+  distanciaCentroKm: number | null;
+  /** Categoría textual original del proveedor (p. ej. «Boutique hotel»), tal cual. */
+  categoriaProveedor: string | null;
   imagen: string | null;
   enlace: string | null;
   /** true si el enlace es la ficha del proveedor de búsqueda y no una oferta concreta. */
@@ -323,6 +327,8 @@ export function bloqueHoteles(r: any): BloqueHoteles {
       cancelacionHasta: texto(h.cancelacionHasta),
       zona: texto(h.zona) ?? texto(h.direccion),
       distanciaCentro: texto(h.distanciaCentro) ?? (positivo(h.distanciaCentroKm) !== null ? `${h.distanciaCentroKm} km` : null),
+      distanciaCentroKm: positivo(h.distanciaCentroKm),
+      categoriaProveedor: texto(h.categoriaOriginal),
       imagen: url(h.imagen),
       enlace,
       enlaceEsAlternativo: !enlaceOferta && enlace !== null,

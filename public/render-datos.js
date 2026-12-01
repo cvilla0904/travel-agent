@@ -171,29 +171,115 @@
     return num(h.valoracion) !== null && num(h.valoracionEscala) ? h.valoracion / h.valoracionEscala : null;
   }
 
+  /* ---------- Clasificación de alojamientos ----------
+   * Todas las categorías salen de la MISMA búsqueda (los hoteles ya recibidos); no se pide nada más al proveedor.
+   * Reglas deterministas sobre datos reales del proveedor; un hotel puede estar en varias categorías y nunca se rellena una
+   * categoría con hoteles que no cumplen sus criterios (si no hay suficientes, se muestran menos o no hay pestaña). */
+  var MAX_POR_CATEGORIA = 6;
+  var PRIOR_VALORACION = 0.76, PESO_PRIOR = 30;
+
+  function acotar(x, min, max) { return Math.max(min, Math.min(max, x)); }
+  function nochesDe(bloque) {
+    var c = (bloque && bloque.consulta) || {};
+    var a = Date.parse(c.fechaEntrada), b = Date.parse(c.fechaSalida);
+    var n = (b - a) / 86400000;
+    return isFinite(n) && n >= 1 ? Math.round(n) : null;
+  }
+  /** Importe comparable de un hotel: su oferta más barata, por noche (o total/noches), con moneda y base de impuestos. */
+  function importeComparable(h, noches) {
+    var cand = [];
+    (h.ofertas || []).forEach(function (o) {
+      var pn = num(o.porNocheMostrado), t = num(o.totalMostrado);
+      if (pn === null && t !== null && noches) pn = t / noches;
+      if (pn !== null) cand.push({ valor: pn, moneda: o.moneda || (h.precio && h.precio.moneda) || null, imp: o.impuestosIncluidos === true ? 'si' : o.impuestosIncluidos === false ? 'no' : '?' });
+    });
+    if (!cand.length && h.precio && h.precio.disponible) {
+      var pn2 = num(h.precio.porNoche), t2 = num(h.precio.total);
+      if (pn2 === null && t2 !== null && noches) pn2 = t2 / noches;
+      if (pn2 !== null) cand.push({ valor: pn2, moneda: h.precio.moneda || null, imp: h.precio.impuestosIncluidos === true ? 'si' : h.precio.impuestosIncluidos === false ? 'no' : '?' });
+    }
+    if (!cand.length) return null;
+    // Las ofertas de un mismo hotel pueden diferir en base de impuestos: se toma la más barata de la base más frecuente.
+    var cuenta = {}; cand.forEach(function (c) { cuenta[c.imp] = (cuenta[c.imp] || 0) + 1; });
+    var base = Object.keys(cuenta).sort(function (x, y) { return cuenta[y] - cuenta[x]; })[0];
+    var mejores = cand.filter(function (c) { return c.imp === base; }).sort(function (x, y) { return x.valor - y.valor; });
+    var m = mejores[0];
+    return m.moneda ? { valor: m.valor, moneda: m.moneda, imp: m.imp } : null;
+  }
+  function nombreKm(km) { return decimal(km) + ' km'; }
+
   /**
-   * Agrupa los alojamientos de un bloque (cada uno en UNA categoría) con una regla determinista sobre los datos:
-   * recomendados = buena puntuación (≥ 84 % de la escala) con al menos 100 reseñas; económicos = precio por noche igual o
-   * inferior a la mediana de su moneda, puntuación ≥ 76 % y al menos 30 reseñas; el resto, «Otros alojamientos».
-   * Solo se comparan precios en la misma moneda.
+   * Devuelve { recomendados, economicos, especiales } con elementos { hotel, motivos:[…] } ordenados dentro de cada categoría.
+   * - Recomendados: valoración de usuarios ajustada por nº de reseñas (bayesiana), ubicación y relación calidad-precio.
+   *   Requiere calidad mínima demostrable (≥ 78 % con ≥ 20 reseñas, o sin valoración pero 4+ estrellas).
+   * - Económicos: menor coste real comparable (misma moneda y misma base de impuestos), para las fechas y viajeros buscados.
+   * - Especiales: solo por hechos del proveedor (5 estrellas, boutique/resort/palacio/histórico, ubicación excepcional con buena valoración).
    */
-  function categorizarHoteles(opciones) {
-    var porMoneda = {};
+  function clasificarHoteles(opciones, bloque) {
+    opciones = opciones || [];
+    var noches = nochesDe(bloque);
+    var comp = {};
+    opciones.forEach(function (h) { var c = importeComparable(h, noches); if (c) comp[h.id] = c; });
+    // Grupo comparable = (moneda, base de impuestos) más numeroso.
+    var grupos = {};
+    Object.keys(comp).forEach(function (id) { var k = comp[id].moneda + '|' + comp[id].imp; (grupos[k] = grupos[k] || []).push(id); });
+    var claveGrupo = Object.keys(grupos).sort(function (x, y) { return grupos[y].length - grupos[x].length; })[0];
+    var idsGrupo = claveGrupo ? grupos[claveGrupo] : [];
+    var mediaGrupo = mediana(idsGrupo.map(function (id) { return comp[id].valor; }));
+    var monedaGrupo = claveGrupo ? comp[idsGrupo[0]].moneda : null;
+
+    var recomendados = [], especiales = [];
     opciones.forEach(function (h) {
-      var p = h.precio;
-      if (p && p.disponible && num(p.porNoche) !== null && p.moneda) (porMoneda[p.moneda] = porMoneda[p.moneda] || []).push(p.porNoche);
+      var r = puntuacion(h), res = num(h.numeroResenas) || 0, est = num(h.estrellas);
+      var km = num(h.distanciaCentroKm);
+      var enGrupo = comp[h.id] && (comp[h.id].moneda + '|' + comp[h.id].imp) === claveGrupo;
+      // Recomendados
+      var cumple = (r !== null && r >= 0.78 && res >= 20) || (r === null && est !== null && est >= 4);
+      if (cumple) {
+        var calidad = r !== null ? (r * res + PRIOR_VALORACION * PESO_PRIOR) / (res + PESO_PRIOR) : 0.7 * (est / 5);
+        var q = acotar((calidad - 0.6) / 0.4, 0, 1);
+        var loc = km !== null ? acotar(1 - (km - 0.5) / 7, 0, 1) : 0.5;
+        var val = 0.3; // sin precio comparable no se puede acreditar buena relación calidad-precio
+        if (enGrupo && mediaGrupo) val = acotar(1.1 - 0.4 * (comp[h.id].valor / mediaGrupo), 0, 1);
+        var score = 0.5 * q + 0.2 * loc + 0.3 * val;
+        if (score >= 0.5) {
+          var motivos = [];
+          if (r !== null) motivos.push('Valoración ' + decimal(h.valoracion) + (num(h.valoracionEscala) ? '/' + decimal(h.valoracionEscala) : '') + (res ? ' con ' + res.toLocaleString('es-ES') + ' reseñas' : ''));
+          else motivos.push((est >= 5 ? '5' : String(est)) + ' estrellas (sin valoración de usuarios del proveedor)');
+          if (km !== null && km <= 2) motivos.push('A ' + nombreKm(km) + ' del centro');
+          if (enGrupo && mediaGrupo && comp[h.id].valor <= mediaGrupo) motivos.push('Precio igual o inferior a la mediana de esta búsqueda');
+          recomendados.push({ hotel: h, motivos: motivos, score: score });
+        }
+      }
+      // Especiales: solo hechos del proveedor
+      var texto = ((h.categoriaProveedor || '') + ' ' + (h.tipoAlojamiento || '') + ' ' + (h.nombre || '')).toLowerCase();
+      var m = [];
+      if (est !== null && est >= 5) m.push('Categoría de 5 estrellas');
+      if (/boutique/.test(texto)) m.push('Alojamiento boutique');
+      if (/\bresort\b/.test(texto)) m.push('Resort');
+      if (/palace|palacio|castle|castillo|historic|histórico|historico/.test(texto)) m.push('Edificio singular o histórico (según el nombre o la categoría del proveedor)');
+      if (km !== null && km <= 0.5 && r !== null && r >= 0.84 && res >= 50) m.push('Ubicación céntrica a ' + nombreKm(km) + ' con valoración ' + decimal(h.valoracion));
+      var okCal = r === null || r >= 0.76;
+      if (m.length && okCal) especiales.push({ hotel: h, motivos: m, score: r !== null ? r : 0.5 });
     });
-    var med = {}; Object.keys(porMoneda).forEach(function (k) { med[k] = mediana(porMoneda[k]); });
-    var rec = [], eco = [], otros = [];
-    opciones.forEach(function (h) {
-      var r = puntuacion(h), res = num(h.numeroResenas) || 0;
-      if (r !== null && r >= 0.84 && res >= 100) { rec.push(h); return; }
-      var p = h.precio;
-      var barato = p && p.disponible && p.moneda && num(p.porNoche) !== null && med[p.moneda] !== undefined && p.porNoche <= med[p.moneda];
-      if (barato && r !== null && r >= 0.76 && res >= 30) eco.push(h); else otros.push(h);
+    recomendados.sort(function (a, b) { return b.score - a.score; });
+    especiales.sort(function (a, b) { return b.score - a.score; });
+
+    var economicos = idsGrupo.map(function (id) {
+      var h = opciones.filter(function (x) { return x.id === id; })[0];
+      return { hotel: h, valor: comp[id].valor, motivos: [] };
+    }).sort(function (a, b) { return a.valor - b.valor; }).slice(0, MAX_POR_CATEGORIA).map(function (e) {
+      var c = comp[e.hotel.id];
+      e.motivos = ['Entre los más baratos de la búsqueda: ' + formatearImporte(c.valor, c.moneda) + ' / noche' + (c.imp === 'si' ? ' · impuestos incluidos' : c.imp === 'no' ? ' · sin impuestos' : '')];
+      return e;
     });
-    return [{ titulo: 'Alojamientos recomendados', hoteles: rec }, { titulo: 'Alojamientos económicos', hoteles: eco }, { titulo: 'Otros alojamientos', hoteles: otros }]
-      .filter(function (g) { return g.hoteles.length; });
+    return {
+      recomendados: recomendados.slice(0, MAX_POR_CATEGORIA),
+      economicos: economicos,
+      especiales: especiales.slice(0, MAX_POR_CATEGORIA),
+      monedaComparada: monedaGrupo,
+      comparables: idsGrupo.length
+    };
   }
 
   /** Ofertas de un hotel ordenadas por precio (las sin precio, al final); a igual precio, por proveedor. No se elige ninguna por el usuario. */
@@ -299,23 +385,81 @@
     return card;
   }
 
+  var PESTANAS = [
+    { id: 'recomendados', titulo: 'Alojamientos recomendados', corto: 'Recomendados' },
+    { id: 'economicos', titulo: 'Alojamientos económicos', corto: 'Económicos' },
+    { id: 'especiales', titulo: 'Alojamientos especiales', corto: 'Especiales' }
+  ];
+
   function seccionHoteles(bloque) {
     var sec = el('section'); sec.dataset.bloque = 'hoteles'; sec.dataset.estado = bloque.estado; sec.dataset.total = String(bloque.total);
     sec.style.marginTop = '24px';
     sec.appendChild(el('h3', 'result-section-title hotels', 'Alojamientos'));
     notaEstado(bloque).forEach(function (n) { sec.appendChild(n); });
-    if (bloque.opciones.length) {
-      var rejilla = el('div', 'hotel-category-grid');
-      categorizarHoteles(bloque.opciones).forEach(function (g) {
-        var cat = el('section', 'hotel-category');
-        cat.appendChild(el('h4', 'hotel-category-title', g.titulo));
-        var lista = el('div', 'hotel-results');
-        g.hoteles.forEach(function (h) { lista.appendChild(tarjetaHotel(h, bloque)); });
-        cat.appendChild(lista);
-        rejilla.appendChild(cat);
+    if (!bloque.opciones.length) return sec;
+
+    var clas = clasificarHoteles(bloque.opciones, bloque);
+    var cats = {}; // id de hotel → {categoria: [motivos]}
+    var orden = {}; // categoria → id → posición
+    var disponibles = PESTANAS.filter(function (t) { return clas[t.id].length; });
+    disponibles.forEach(function (t) {
+      orden[t.id] = {};
+      clas[t.id].forEach(function (e, i) {
+        (cats[e.hotel.id] = cats[e.hotel.id] || {})[t.id] = e.motivos; orden[t.id][e.hotel.id] = i;
       });
-      sec.appendChild(rejilla);
+    });
+
+    var contenedor = el('div', 'hotel-category-grid');
+    var lista = el('div', 'hotel-results');
+    var tarjetas = {};
+    bloque.opciones.forEach(function (h, i) {
+      var card = tarjetaHotel(h, bloque);
+      card.dataset.cats = Object.keys(cats[h.id] || {}).join(' ');
+      card.dataset.pos = String(i);
+      var por = cats[h.id] || {};
+      Object.keys(por).forEach(function (c) {
+        var ul = el('ul', 'hotel-motivos'); ul.dataset.cat = c;
+        por[c].forEach(function (m) { ul.appendChild(el('li', null, m)); });
+        var top = card.querySelector('.hotel-main');
+        if (top) top.appendChild(ul);
+      });
+      tarjetas[h.id] = card; lista.appendChild(card);
+    });
+
+    function activar(id) {
+      lista.dataset.tab = id;
+      var botones = contenedor.querySelectorAll('[role="tab"]');
+      Array.prototype.forEach.call(botones, function (b) {
+        var on = b.dataset.tab === id; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+      });
+      bloque.opciones.forEach(function (h, i) {
+        var card = tarjetas[h.id];
+        var visible = id === 'todos' || !!(cats[h.id] && cats[h.id][id]);
+        card.hidden = !visible;
+        card.style.order = String(id === 'todos' ? i : (orden[id] && orden[id][h.id] !== undefined ? orden[id][h.id] : i));
+      });
+      var nota = contenedor.querySelector('.hotel-tab-nota');
+      if (nota) nota.textContent = id === 'economicos' && clas.monedaComparada
+        ? 'Comparados ' + clas.comparables + ' alojamientos con importes equivalentes (' + clas.monedaComparada + ', por noche, misma base de impuestos).'
+        : id === 'todos' ? 'Todos los alojamientos devueltos por el proveedor, en su orden original.' : '';
     }
+
+    if (disponibles.length) {
+      var barra = el('div', 'hotel-tabs'); barra.setAttribute('role', 'tablist'); barra.setAttribute('aria-label', 'Clasificación de alojamientos');
+      var defs = disponibles.concat([{ id: 'todos', titulo: 'Todos los alojamientos', corto: 'Todos' }]);
+      defs.forEach(function (t) {
+        var b = el('button', 'hotel-tab', null); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.tab = t.id; b.title = t.titulo;
+        b.appendChild(document.createTextNode(t.corto));
+        b.appendChild(el('span', 'hotel-tab-n', String(t.id === 'todos' ? bloque.opciones.length : clas[t.id].length)));
+        b.addEventListener('click', function () { activar(t.id); });
+        barra.appendChild(b);
+      });
+      contenedor.appendChild(barra);
+      contenedor.appendChild(el('p', 'hotel-tab-nota', ''));
+    }
+    contenedor.appendChild(lista);
+    sec.appendChild(contenedor);
+    activar(disponibles.length ? disponibles[0].id : 'todos');
     return sec;
   }
 
@@ -405,7 +549,7 @@
   }
 
   global.MogavelDatos = {
-    hayResultados: hayResultados, paneles: paneles, renderizar: renderizar, categorizarHoteles: categorizarHoteles,
+    hayResultados: hayResultados, paneles: paneles, renderizar: renderizar, clasificarHoteles: clasificarHoteles,
     formatearImporte: formatearImporte, TIPOS: TIPOS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.MogavelDatos;

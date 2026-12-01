@@ -73,7 +73,7 @@ const pinta = (p: any, datos: unknown) => p.evaluate((d: any) => {
   const txt = (e: Element | null) => (e?.textContent || '').replace(/\s+/g, ' ').trim();
   return {
     vuelos: [...t.querySelectorAll('.flight-card')].map((c: any) => ({ aerolinea: txt(c.querySelector('.flight-airline')), precio: txt(c.querySelector('.flight-price')), texto: txt(c), url: c.dataset.url || null, moneda: c.dataset.moneda || null, importe: c.dataset.importe || null, sinEnlace: !!c.querySelector('.flight-no-link') })),
-    hoteles: [...t.querySelectorAll('.hotel-card')].map((c: any) => ({ nombre: txt(c.querySelector('.hotel-name')), detalle: txt(c.querySelector('.hotel-top')), grupo: txt(c.closest('.hotel-category')?.querySelector('.hotel-category-title') ?? null), moneda: c.dataset.moneda || null, sinEnlace: !!c.querySelector('.hotel-no-link') })),
+    hoteles: [...t.querySelectorAll('.hotel-card')].map((c: any) => ({ nombre: txt(c.querySelector('.hotel-name')), detalle: txt(c.querySelector('.hotel-top')), cats: (c.dataset.cats || '').split(' ').filter(Boolean), moneda: c.dataset.moneda || null, sinEnlace: !!c.querySelector('.hotel-no-link') })),
     actividades: [...t.querySelectorAll('.activity-card')].map((c: any) => ({ nombre: txt(c.querySelector('.activity-name')), badge: txt(c.querySelector('.activity-price-badge')), moneda: c.dataset.moneda || null, enlace: !!c.querySelector('a') })),
     notas: [...t.querySelectorAll('.estado-bloque')].map((n: any) => ({ estado: n.dataset.estado, texto: txt(n) })),
     html: t.innerHTML,
@@ -106,11 +106,13 @@ test('hoteles: todas las opciones, cada una en UNA categoría, sin valoración�
     assert.equal(r.hoteles.length, 5);
     assert.equal(new Set(r.hoteles.map((h: any) => h.nombre)).size, 5);
     const por = (n: string) => r.hoteles.find((h: any) => h.nombre === n)!;
-    assert.equal(por('Hotel Grand').grupo, 'Alojamientos recomendados');
-    assert.equal(por('Hotel Barato').grupo, 'Alojamientos económicos');
+    assert.ok(por('Hotel Grand').cats.includes('recomendados'));
+    assert.ok(por('Hotel Barato').cats.includes('economicos'), 'el más barato en su moneda es económico');
     assert.match(por('Hotel Sin Valoración').detalle, /Sin valoración/);
     assert.doesNotMatch(por('Hotel Sin Valoración').detalle, /\b0\/|★/);
-    assert.notEqual(por('Hotel Sin Valoración').grupo, 'Alojamientos recomendados');
+    assert.ok(!por('Hotel Sin Valoración').cats.includes('recomendados'));
+    assert.ok(!por('Hotel Sin Precio').cats.includes('economicos'), 'sin precio no es económico');
+    assert.ok(!por('Hotel Bosnio').cats.includes('economicos'), 'moneda distinta: no se compara');
     assert.match(por('Hotel Sin Precio').detalle, /Precio no disponible/);
     assert.doesNotMatch(por('Hotel Sin Precio').detalle, /0,00|€/);
     assert.equal(por('Hotel Sin Precio').moneda, null);
