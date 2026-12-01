@@ -122,7 +122,7 @@
     var ruta = el('div', 'flight-leg-route');
     ruta.appendChild(el('span', null, punto(primero.salida)));
     ruta.appendChild(el('span', 'flight-route-arrow', '→'));
-    ruta.appendChild(el('span', null, punto(ultimo.llegada)));
+    ruta.appendChild(el('span', null, punto(ultimo.llegada) + (tramo.diasLlegada > 0 ? ' +' + tramo.diasLlegada : '')));
     leg.appendChild(ruta);
     var meta = [tramo.fecha, duracion(tramo.duracionMinutos), escalas(tramo.escalas),
       seg.map(function (s) { return s.numeroVuelo; }).filter(Boolean).join(' + ')].filter(Boolean).join(' · ');
@@ -176,8 +176,10 @@
     var hayParciales = bloque.opciones.some(function (v) { return v.esIdaVuelta === false; });
     if (pedidoIdaYVuelta && hayParciales) {
       var todasParciales = bloque.opciones.every(function (v) { return v.esIdaVuelta === false; });
+      var faltaIda = bloque.opciones.every(function (v) { return v.tipo === 'Solo vuelta'; });
+      var faltaVuelta = bloque.opciones.every(function (v) { return v.tipo === 'Solo ida'; });
       var np = el('div', 'search-note estado-bloque estado-parcial', todasParciales
-        ? 'No se ha obtenido ningún itinerario completo de ida y vuelta con precio. Lo que se muestra es de un solo sentido y el precio corresponde únicamente a ese trayecto.'
+        ? 'No se ha obtenido ningún itinerario completo de ida y vuelta con precio' + (faltaIda ? ' (no hay vuelos de ida en la fecha pedida)' : faltaVuelta ? ' (no hay vuelos de vuelta en la fecha pedida)' : '') + '. Lo que se muestra es de un solo sentido y el precio corresponde únicamente a ese trayecto.'
         : 'Algunas opciones son de un solo sentido: su precio corresponde únicamente a ese trayecto.');
       np.setAttribute('role', 'status'); np.dataset.estado = 'parcial';
       sec.appendChild(np);

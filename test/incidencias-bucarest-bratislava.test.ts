@@ -210,3 +210,76 @@ test('vuelos: si todos los itinerarios de una dirección son incoherentes, el av
   assert.match(r.avisos.join(' '), /ninguno tiene datos coherentes/);
   assert.match(r.avisos.join(' '), /no hay itinerario completo de ida y vuelta/);
 });
+
+/* ---------- Bratislava 2.ª ronda: caso real MAD→BTS 25–29 ene 2027, 2 adultos ---------- */
+
+// Forma del registro observado en la tarjeta del Preview: sin `stops`, números de vuelo unidos por comas, llegada al día siguiente.
+const REGISTRO_BTS_MAD = { price: 1255, currency: 'EUR', airlines: 'Air Cairo, EgyptAir', duration: '17 h 25 min', departure_airport: 'BTS', arrival_airport: 'MAD', departs: '2027-01-29 19:00', arrives: '2027-01-30 12:25', flight_number: 'SM 552, MS 43, MS 2753' };
+const PARAMS_BTS = { origen: 'MAD', destino: 'BTS', fechaIda: '2027-01-25', fechaVuelta: '2027-01-29', pasajeros: 2 };
+
+test('Bratislava: solo hay vuelta → 1 255 € es el total de 2 adultos solo de vuelta, 627,50 € por persona, nunca «Directo» ni viaje completo', async () => {
+  const enviados: any[] = [];
+  const r = await buscarVuelosConEstado(PARAMS_BTS, { buscar: async (p: any) => { enviados.push(p); return p.origen === 'MAD' ? [] : [REGISTRO_BTS_MAD]; } });
+  assert.equal(r.estado, 'parcial');
+  assert.deepEqual(enviados.map((p) => [p.origen, p.destino, p.fechaIda, p.pasajeros]), [['MAD', 'BTS', '2027-01-25', 2], ['BTS', 'MAD', '2027-01-29', 2]], 'cada sentido con sus fechas y los 2 adultos');
+  const b = bloqueVuelos(r);
+  assert.equal(b.opciones.length, 1);
+  const v = b.opciones[0]!;
+  assert.equal(v.tipo, 'Solo vuelta');
+  assert.equal(v.esIdaVuelta, false);
+  assert.equal(v.ida, null);
+  assert.equal(v.precio.importe, 1255);
+  assert.equal(v.precio.moneda, 'EUR');
+  assert.equal(v.precio.porPersona, 627.5, 'una sola multiplicación/división por pasajeros');
+  assert.notEqual(v.esDirecto, true, 'tres vuelos encadenados no son «Directo»');
+  assert.equal(v.vuelta!.escalas, 2);
+  assert.equal(v.vuelta!.diasLlegada, 1, 'llega al día siguiente (+1)');
+  assert.equal(v.vuelta!.segmentos[0]!.salida.codigo, 'BTS');
+  assert.equal(v.vuelta!.segmentos.at(-1)!.llegada.codigo, 'MAD');
+  const url = new URL(v.enlace!);
+  const q = url.searchParams.get('q')!;
+  assert.match(q, /Flights from BTS to MAD on 2027-01-29/);
+  assert.match(q, /one way/);
+  assert.match(q, /for 2 adults/);
+});
+
+test('Bratislava: itinerario con ida y vuelta reales → total = ida + vuelta, por persona = total / 2, enlace de ida y vuelta con 2 adultos', async () => {
+  const ida = { ...REGISTRO_BTS_MAD, price: 400, airlines: 'X', stops: 0, duration: '3 h', departure_airport: 'MAD', arrival_airport: 'BTS', departs: '2027-01-25 08:00', arrives: '2027-01-25 11:00', flight_number: 'XX 1' };
+  const vuelta = { ...REGISTRO_BTS_MAD, price: 300, airlines: 'X', stops: 0, duration: '3 h', departure_airport: 'BTS', arrival_airport: 'MAD', departs: '2027-01-29 08:00', arrives: '2027-01-29 11:00', flight_number: 'XX 2' };
+  const r = await buscarVuelosConEstado(PARAMS_BTS, { buscar: async (p: any) => (p.origen === 'MAD' ? [ida] : [vuelta]) });
+  const v = bloqueVuelos(r).opciones[0]!;
+  assert.equal(v.esIdaVuelta, true);
+  assert.equal(v.precio.importe, 700);
+  assert.equal(v.precio.porPersona, 350);
+  assert.equal(v.esDirecto, true);
+  assert.equal(v.ida!.diasLlegada, 0);
+  const q = new URL(v.enlace!).searchParams.get('q')!;
+  assert.match(q, /on 2027-01-25 through 2027-01-29/);
+  assert.match(q, /for 2 adults/);
+  assert.doesNotMatch(q, /one way/);
+});
+
+test('Bratislava: con 1 pasajero el enlace no añade pasajeros y las escalas desconocidas no se declaran «Directo»', async () => {
+  const sinDatos = { price: 90, currency: 'EUR', airlines: 'X', duration: '3 h', departure_airport: 'BTS', arrival_airport: 'MAD', departs: '2027-01-29 08:00', arrives: '2027-01-29 11:00' };
+  const r = await buscarVuelosConEstado({ ...PARAMS_BTS, pasajeros: 1 }, { buscar: async (p: any) => (p.origen === 'MAD' ? [] : [sinDatos]) });
+  const v = bloqueVuelos(r).opciones[0]!;
+  assert.doesNotMatch(new URL(v.enlace!).searchParams.get('q')!, /adults/);
+  assert.notEqual(v.esDirecto, true, 'sin dato de escalas no se afirma que sea directo');
+});
+
+test('interfaz Bratislava: la tarjeta muestra «+1», «2 escalas», no «Directo» y el aviso nombra el sentido que falta', { skip: omitir }, async () => {
+  const r = await buscarVuelosConEstado(PARAMS_BTS, { buscar: async (p: any) => (p.origen === 'MAD' ? [] : [REGISTRO_BTS_MAD]) });
+  const { b, p } = await nueva();
+  try {
+    const s = await p.evaluate((d: any) => {
+      const t = document.getElementById('res')!; (globalThis as any).MogavelDatos.renderizar(d, t);
+      const c = t.querySelector('.flight-card') as HTMLElement;
+      return { texto: c.textContent, nota: [...t.querySelectorAll('.estado-parcial')].map((n) => n.textContent).join(' | ') };
+    }, agruparBloques([bloqueVuelos(r)]));
+    assert.match(s.texto!, /\+1/);
+    assert.match(s.texto!, /2 escalas/);
+    assert.doesNotMatch(s.texto!, /Directo|Vuelo directo/);
+    assert.match(s.texto!, /Solo vuelta · no incluye el otro sentido/);
+    assert.match(s.nota, /no hay vuelos de ida en la fecha pedida/);
+  } finally { await b.close(); }
+});

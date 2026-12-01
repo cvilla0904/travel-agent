@@ -51,6 +51,25 @@ export function numeroEscalas(registro: any): number | null {
   return null;
 }
 
+/**
+ * Escalas de un tramo SIN inventar: primero lo que declara el proveedor (`stops`), después las esperas declaradas (`layovers`),
+ * después los números de vuelo del propio registro (un registro con «SM 552, MS 43, MS 2753» son 3 vuelos = 2 escalas) y, por último,
+ * el número de segmentos si hay más de uno. Un registro de un solo segmento y sin ningún dato de escalas NO se da por directo
+ * salvo que tenga a lo sumo un número de vuelo; si no hay forma de saberlo devuelve null (se muestra como «escalas no indicadas»).
+ */
+export function escalasDeTramo(registro: any, numeroSegmentos: number): number | null {
+  const declaradas = numeroEscalas(registro);
+  if (declaradas !== null) return declaradas;
+  if (Array.isArray(registro?.layovers)) return registro.layovers.length;
+  const crudo = registro?.flight_numbers ?? registro?.flight_number ?? registro?.flightNumber ?? registro?.flightNumbers;
+  const texto = Array.isArray(crudo) ? crudo.join(',') : typeof crudo === 'string' ? crudo : '';
+  const vuelos = texto.match(/\b[A-Z0-9]{2}\s?\d{1,4}\b/g)?.length ?? 0;
+  if (vuelos >= 2) return vuelos - 1;
+  if (numeroSegmentos > 1) return numeroSegmentos - 1;
+  if (numeroSegmentos === 1 && vuelos === 1) return 0;
+  return null;
+}
+
 /** Una duración de tramo por encima de esto no es un vuelo normal (ni en rutas de larga distancia con escalas). */
 export const MAX_DURACION_TRAMO_MIN = 72 * 60;
 /** Una espera en una escala por encima de esto no es una conexión normal. */

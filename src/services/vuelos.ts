@@ -19,7 +19,7 @@ import { monedaComun, monedaDesdeTexto, monedaIso } from './moneda.js';
  */
 import { buscarVuelosApify, muestraDelActor, type BuscarVuelosApifyParams } from './apify-flights.js';
 import { ErrorVuelos } from './errores-vuelos.js';
-import { contarMotivos, duracionDeclaradaMinutos, escalasMinutos, evaluarCoherencia, numeroEscalas, ordenarPorValor, parsearDuracionMinutos, resumenNumeros, type MotivoIncoherencia } from './vuelos-calidad.js';
+import { contarMotivos, duracionDeclaradaMinutos, escalasDeTramo, escalasMinutos, evaluarCoherencia, numeroEscalas, ordenarPorValor, parsearDuracionMinutos, resumenNumeros, type MotivoIncoherencia } from './vuelos-calidad.js';
 
 export { parsearDuracionMinutos };
 
@@ -54,7 +54,14 @@ export function extraerSegmentosApify(leg: any, fallbackOrigen = '', fallbackDes
     const codigo = (value: any) => typeof value === 'string' ? (/^[A-Z]{3}$/i.test(value) ? value.toUpperCase() : '') : value?.code ?? value?.iata ?? value?.id ?? '';
     const nombre = (value: any, fallback: string) => typeof value === 'string' ? value : value?.name ?? value?.city ?? fallback;
     const duracion = parsearDuracionMinutos(segmento.durationMinutes ?? segmento.duration_minutes ?? segmento.duration ?? 0);
+    const fecha = (value: any) => {
+      const raw = typeof value === 'string' ? value : value?.time ?? value?.datetime ?? '';
+      const m = typeof raw === 'string' ? raw.match(/(\d{4}-\d{2}-\d{2})/) : null;
+      return m ? m[1] : '';
+    };
     return {
+      fechaSalida: fecha(salida),
+      fechaLlegada: fecha(llegada),
       aeropuertoSalida: nombre(salida, fallbackOrigen),
       codigoSalida: codigo(salida),
       horaSalida: hora(salida),
@@ -92,9 +99,16 @@ export function parsearPrecioApify(value: any): number {
   return Number.isFinite(numero) ? numero : 0;
 }
 
-export function crearEnlaceBusquedaGoogleFlights(origen: string, destino: string, fechaIda: string, fechaVuelta = ''): string {
+/**
+ * Enlace a la búsqueda de Google Flights con los MISMOS parámetros que Mogavel: origen, destino, fechas, sentido y pasajeros.
+ * «one way» cuando no hay fecha de vuelta; «for N adults» cuando son más de uno (comprobado en Google Flights: fija el selector de
+ * pasajeros). Sin `pasajeros` (o 1) no se añade nada y Google usa 1 adulto, como antes.
+ */
+export function crearEnlaceBusquedaGoogleFlights(origen: string, destino: string, fechaIda: string, fechaVuelta = '', pasajeros = 1): string {
   const ida = `Flights from ${origen} to ${destino} on ${fechaIda}`;
-  const consulta = fechaVuelta ? `${ida} through ${fechaVuelta}` : ida;
+  const base = fechaVuelta ? `${ida} through ${fechaVuelta}` : `${ida} one way`;
+  const n = Math.floor(Number(pasajeros));
+  const consulta = Number.isFinite(n) && n > 1 ? `${base} for ${n} adults` : base;
   return `https://www.google.com/travel/flights?hl=es&gl=es&q=${encodeURIComponent(consulta)}`;
 }
 
@@ -106,6 +120,8 @@ export function normalizarVueloIdaVuelta(vuelo: any, ctx: {
   const segmentosIda = extraerSegmentosApify(ida, ctx.origen, ctx.destino);
   const segmentosVuelta = extraerSegmentosApify(vuelta, ctx.destino, ctx.origen);
   const precioTotal = parsearPrecioApify(vuelo.price ?? vuelo.totalPrice ?? vuelo.total_price ?? vuelo.priceTotal ?? 0);
+  // Las escalas del vuelo completo (`stops`) valen para el tramo de ida cuando el tramo no las declara por su cuenta.
+  const idaConStops = ida === vuelo ? ida : { ...ida, stops: ida?.stops ?? vuelo.stops };
   const aerolineas = [...new Set([...segmentosIda, ...segmentosVuelta].map((s: any) => s.aerolinea).filter(Boolean))];
   return {
     aerolinea: String(Array.isArray(vuelo.airlines) ? vuelo.airlines.join(' + ') : (vuelo.airlines || aerolineas.join(' + ') || 'Aerolínea no indicada')),
@@ -113,13 +129,17 @@ export function normalizarVueloIdaVuelta(vuelo: any, ctx: {
     precioTotal,
     // Solo la moneda que declara el proveedor ('' = moneda no confirmada); nunca EUR por defecto.
     moneda: monedaIso(vuelo.currency) ?? monedaDesdeTexto(vuelo.price) ?? '',
-    enlace: String(vuelo.booking_url ?? vuelo.bookingUrl ?? vuelo.googleFlightsUrl ?? vuelo.google_flights_url ?? vuelo.url ?? crearEnlaceBusquedaGoogleFlights(ctx.origen, ctx.destino, ctx.fechaIda, ctx.fechaVuelta)),
+    enlace: String(vuelo.booking_url ?? vuelo.bookingUrl ?? vuelo.googleFlightsUrl ?? vuelo.google_flights_url ?? vuelo.url ?? crearEnlaceBusquedaGoogleFlights(ctx.origen, ctx.destino, ctx.fechaIda, ctx.fechaVuelta, ctx.pasajeros)),
     esIdaVuelta: true,
     tipo: 'Ida y vuelta',
-    escalasIda: Number.isFinite(Number(vuelo.stops)) ? Math.max(0, Number(vuelo.stops)) : Math.max(0, segmentosIda.length - 1),
-    escalasVuelta: vuelta && Number.isFinite(Number(vuelta.stops)) ? Math.max(0, Number(vuelta.stops)) : Math.max(0, segmentosVuelta.length - 1),
-    esDirecto: (Number.isFinite(Number(vuelo.stops)) ? Number(vuelo.stops) === 0 : segmentosIda.length === 1) &&
-      (!vuelta || (Number.isFinite(Number(vuelta.stops)) ? Number(vuelta.stops) === 0 : segmentosVuelta.length === 1)),
+    escalasIda: escalasDeTramo(idaConStops, segmentosIda.length),
+    escalasVuelta: vuelta ? escalasDeTramo(vuelta, segmentosVuelta.length) : null,
+    // Directo solo si TODOS los tramos presentes tienen escalas conocidas e iguales a 0; con datos ausentes no se afirma nada.
+    esDirecto: (() => {
+      const a = escalasDeTramo(idaConStops, segmentosIda.length);
+      const b = vuelta ? escalasDeTramo(vuelta, segmentosVuelta.length) : 0;
+      return a === null || b === null ? null : a === 0 && b === 0;
+    })(),
     ida: {
       fecha: ctx.fechaIda,
       segmentos: segmentosIda,
@@ -150,12 +170,12 @@ export function combinarItinerarioAbierto(idaRaw: any, vueltaRaw: any, ctx: {
     // Dos tramos se suman solo si declaran la misma moneda; si no, queda sin confirmar (y se descarta la combinación).
     moneda: monedaComun([ida.moneda, vuelta.moneda]),
     monedasDistintas: Boolean(ida.moneda && vuelta.moneda && ida.moneda !== vuelta.moneda),
-    enlace: crearEnlaceBusquedaGoogleFlights(ctx.origen, ctx.destino, ctx.fechaIda, ctx.fechaVuelta),
+    enlace: crearEnlaceBusquedaGoogleFlights(ctx.origen, ctx.destino, ctx.fechaIda, ctx.fechaVuelta, ctx.pasajeros),
     esIdaVuelta: true,
     tipo: ctx.destinoRegreso === ctx.destino ? 'Ida y vuelta' : 'Itinerario abierto / multidestino',
     escalasIda: ida.escalasIda,
     escalasVuelta: vuelta.escalasIda,
-    esDirecto: ida.esDirecto && vuelta.esDirecto,
+    esDirecto: ida.esDirecto === null || vuelta.esDirecto === null ? null : ida.esDirecto && vuelta.esDirecto,
     ida: ida.ida,
     vuelta: { ...vuelta.ida, fecha: ctx.fechaVuelta },
   };
@@ -338,7 +358,7 @@ async function buscarVuelosConEstadoInterno(
     const n = normalizarVueloIdaVuelta(registro, {
       origen: origenVuelta, destino: p.origen, fechaIda: p.fechaVuelta, fechaVuelta: '', pasajeros: p.pasajeros,
     });
-    return { ...n, esIdaVuelta: false, tipo: 'Solo vuelta', ida: { fecha: '', segmentos: [], duracionMinutos: 0 }, vuelta: { ...n.ida, fecha: p.fechaVuelta } };
+    return { ...n, escalasVuelta: n.escalasIda, esIdaVuelta: false, tipo: 'Solo vuelta', ida: { fecha: '', segmentos: [], duracionMinutos: 0 }, vuelta: { ...n.ida, fecha: p.fechaVuelta } };
   });
   // Orden útil: primero lo que ninguna otra opción supera a la vez en precio, duración y escalas; después lo superado (ver vuelos-calidad.ts).
   const ordenar = (lista: any[]) => ordenarPorValor(

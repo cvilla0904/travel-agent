@@ -54,7 +54,7 @@ export interface SegmentoVuelo {
   aerolinea: string | null;
   numeroVuelo: string | null;
 }
-export interface TramoVuelo { fecha: string | null; duracionMinutos: number | null; escalas: number | null; segmentos: SegmentoVuelo[] }
+export interface TramoVuelo { fecha: string | null; duracionMinutos: number | null; escalas: number | null; diasLlegada: number | null; segmentos: SegmentoVuelo[] }
 export interface VueloOpcion {
   id: string;
   aerolineas: string[];
@@ -232,7 +232,11 @@ export function bloqueVuelos(r: any): BloqueVuelos {
       aerolinea: texto(s.aerolinea),
       numeroVuelo: texto(s.numeroVuelo),
     }));
-    return { fecha: texto(t.fecha), duracionMinutos: positivo(t.duracionMinutos), escalas: null, segmentos };
+    // Días de diferencia entre la salida y la llegada (el «+1» de Google Flights), solo si el proveedor dio las dos fechas.
+    const dia = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(`${v}T00:00:00Z`) : NaN);
+    const dd = (dia(t.segmentos[t.segmentos.length - 1]?.fechaLlegada) - dia(t.segmentos[0]?.fechaSalida)) / 86_400_000;
+    const diasLlegada = Number.isInteger(dd) && dd >= 0 && dd <= 5 ? dd : null;
+    return { fecha: texto(t.fecha), duracionMinutos: positivo(t.duracionMinutos), escalas: null, diasLlegada, segmentos };
   };
   const opciones: VueloOpcion[] = conIdsUnicos((Array.isArray(r?.vuelos) ? r.vuelos : []).map((v: any): VueloOpcion => {
     const ida = tramo(v.ida);
