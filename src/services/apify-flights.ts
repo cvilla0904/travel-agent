@@ -18,6 +18,16 @@ const ACTOR_BUILD = process.env.APIFY_FLIGHTS_BUILD?.trim() || '0.0.450';
 
 export { ErrorVuelos, type CodigoErrorVuelos } from './errores-vuelos.js';
 
+/**
+ * Muestra de lo que devolvió el actor (primeros registros, solo campos de interés) asociada al array devuelto por
+ * buscarVuelosApify. Permite que el bloque estructurado lleve consigo la evidencia del proveedor (precio, moneda, duración,
+ * escalas, horas) sin cambiar el tipo de retorno. Sin tokens ni cabeceras.
+ */
+const muestrasDelActor = new WeakMap<object, Record<string, unknown>>();
+export function muestraDelActor(registros: unknown): Record<string, unknown> | null {
+  return registros && typeof registros === 'object' ? muestrasDelActor.get(registros as object) ?? null : null;
+}
+
 export type ClienteApifyMinimo = {
   actor(id: string): { call(input: any, opts?: any): Promise<any> };
   dataset(id: string): { listItems(opts?: any): Promise<{ items: unknown[] }> };
@@ -250,5 +260,10 @@ export async function buscarVuelosApify(
     throw new ErrorVuelos('formato', 'Apify terminó, pero no se reconocieron vuelos en el JSON del dataset. Revisa la estructura del resultado del actor.');
   }
 
-  return flights.slice(0, MAX_CANDIDATOS);
+  const candidatos = flights.slice(0, MAX_CANDIDATOS);
+  muestrasDelActor.set(candidatos, {
+    origen: origin, destino: destination, fecha: params.fechaIda, adultosEnviados: adults, registrosDataset: items.length, vuelosExtraidos: flights.length,
+    muestra: flights.slice(0, 3).map((f) => ({ price: f.price, currency: f.currency, duration: f.duration ?? f.duration_minutes ?? f.total_duration ?? null, stops: f.stops ?? null, departs: f.departs ?? null, arrives: f.arrives ?? null, airlines: f.airlines ?? null })),
+  });
+  return candidatos;
 }

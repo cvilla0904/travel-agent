@@ -20,7 +20,7 @@ test('CASO REAL Bruselas: 10 registros «Atracciones Paris» → sin_resultados 
   assert.equal(r.motivo, 'descartadas_por_ubicacion');
   assert.match(r.mensaje!, /10 resultados.*Atracciones Paris/);
   assert.equal(r.actividades.length, 0);
-  assert.deepEqual(r.proveedor, { runId: 'bj6wLcAd7EEhXEpGl', status: 'SUCCEEDED', completa: true });
+  assert.deepEqual(r.proveedor, { runId: 'bj6wLcAd7EEhXEpGl', status: 'SUCCEEDED', completa: true, consultas: [] });
   assert.equal(r.diagnosticoBusqueda.resultadosProveedor, 10);
   assert.equal(r.diagnosticoBusqueda.descartadasPorCiudad, 10);
 });

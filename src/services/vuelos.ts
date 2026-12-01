@@ -17,7 +17,7 @@ import { monedaComun, monedaDesdeTexto, monedaIso } from './moneda.js';
  *    de modo que nunca se confunda con "no hay vuelos";
  *  - no se combinan tramos sin precio (antes el total quedaba subestimado).
  */
-import { buscarVuelosApify, type BuscarVuelosApifyParams } from './apify-flights.js';
+import { buscarVuelosApify, muestraDelActor, type BuscarVuelosApifyParams } from './apify-flights.js';
 import { ErrorVuelos } from './errores-vuelos.js';
 import { contarMotivos, duracionDeclaradaMinutos, escalasMinutos, evaluarCoherencia, numeroEscalas, ordenarPorValor, parsearDuracionMinutos, resumenNumeros, type MotivoIncoherencia } from './vuelos-calidad.js';
 
@@ -322,6 +322,7 @@ async function buscarVuelosConEstadoInterno(
     ejemplosDescartados: [...evIda.descartados, ...evVuelta.descartados].slice(0, 3).map((d) => ({ motivo: d.motivo as MotivoIncoherencia, detalle: d.detalle })),
     precioProveedor: { ida: resumenNumeros(idaCruda.map(precioDeRegistro)), vuelta: resumenNumeros(vueltaCruda.map(precioDeRegistro)) },
     monedas: [...new Set([...idaCruda, ...vueltaCruda].map((r: any) => String(r?.currency ?? '')).filter(Boolean))],
+    actor: { ida: muestraDelActor(idaCruda), vuelta: muestraDelActor(vueltaCruda) },
   };
 
   const avisos: string[] = [];
@@ -372,7 +373,10 @@ async function buscarVuelosConEstadoInterno(
     // Una dirección respondió pero sin ningún vuelo con precio: se conservan las opciones válidas de la otra.
     if (idaValida.length || vueltaValida.length) {
       const sinResultados = idaValida.length ? 'vuelta' : 'ida';
-      avisos.push(`El proveedor no devolvió vuelos con precio para la ${sinResultados}; se muestran solo los de la otra dirección.`);
+      const brutos = conPrecio(sinResultados === 'ida' ? idaCruda : vueltaCruda).length;
+      avisos.push(brutos > 0
+        ? `De los ${brutos} vuelo${brutos === 1 ? '' : 's'} con precio que devolvió el proveedor para la ${sinResultados}, ninguno tiene datos coherentes (ver detalle); no hay itinerario completo de ida y vuelta y se muestran solo los de la otra dirección.`
+        : `El proveedor no devolvió vuelos con precio para la ${sinResultados}; no hay itinerario completo de ida y vuelta y se muestran solo los de la otra dirección.`);
       return resultado('parcial', ordenar(idaValida.length ? soloIda() : soloVuelta()), null);
     }
     return resultado('sin_resultados', [], null);

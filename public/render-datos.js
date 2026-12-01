@@ -95,6 +95,22 @@
     return notas;
   }
 
+  /**
+   * Detalles técnicos de una búsqueda (consulta enviada, qué devolvió el proveedor, descartes, estado): plegados por defecto.
+   * Son los datos reales del bloque; sirven para comprobar una búsqueda sin acceso a los logs del servidor. Solo texto.
+   */
+  function detallesBloque(bloque) {
+    var datos = { estado: bloque.estado, total: bloque.total, consulta: bloque.consulta || null, proveedor: bloque.proveedor && bloque.proveedor.nombre || null, error: bloque.error || null, diagnostico: bloque.diagnostico || null };
+    var texto;
+    try { texto = JSON.stringify(datos, null, 2); } catch (e) { texto = 'No se pudieron mostrar los detalles.'; }
+    if (texto.length > 6000) texto = texto.slice(0, 6000) + '\n… (recortado)';
+    var d = el('details', 'detalles-busqueda');
+    d.appendChild(el('summary', null, 'Detalles de la búsqueda'));
+    var pre = el('pre', null, texto);
+    d.appendChild(pre);
+    return d;
+  }
+
   /* ---------- VUELOS ---------- */
 
   function tramoDOM(etiqueta, tramo) {
@@ -117,7 +133,11 @@
   function tarjetaVuelo(v) {
     var card = el('article', 'flight-card');
     var titulo = (v.aerolineas && v.aerolineas.length ? v.aerolineas.join(' + ') : 'Aerolínea no indicada');
-    marcar(card, 'flight', v.id, titulo);
+    // Una opción de UN solo sentido nunca se presenta como viaje de ida y vuelta: ni en la etiqueta del precio ni en el Trip Builder.
+    var soloUnSentido = v.esIdaVuelta === false && (v.tipo === 'Solo ida' || v.tipo === 'Solo vuelta');
+    var tramoUnico = soloUnSentido ? (v.tipo === 'Solo vuelta' ? 'vuelta' : 'ida') : null;
+    marcar(card, 'flight', v.id, tramoUnico ? titulo + ' (solo ' + tramoUnico + ')' : titulo);
+    if (tramoUnico) { card.dataset.tramo = tramoUnico; card.classList.add('flight-parcial'); }
     var main = el('div', 'flight-main');
     var air = el('div', 'flight-airline');
     (v.aerolineas && v.aerolineas.length ? v.aerolineas : ['Aerolínea no indicada']).forEach(function (a) { air.appendChild(el('span', 'flight-carrier', a)); });
@@ -134,7 +154,7 @@
     var precio = el('div', 'flight-price');
     var txt = v.precio && formatearImporte(v.precio.importe, v.precio.moneda);
     precio.appendChild(document.createTextNode(txt || 'Precio no disponible'));
-    precio.appendChild(el('small', null, txt ? 'Precio total' : ''));
+    precio.appendChild(el('small', null, txt ? (tramoUnico ? 'Solo ' + tramoUnico + ' · no incluye el otro sentido' : 'Precio total') : ''));
     card.appendChild(precio);
     marcarPrecio(card, v.precio && v.precio.importe, v.precio && v.precio.moneda, 'total');
     var href = urlSegura(v.enlace);
@@ -152,11 +172,22 @@
     var ruta = [c.origen && (c.origen.iata || c.origen.texto), c.destino && (c.destino.iata || c.destino.texto)].filter(Boolean).join(' → ');
     if (ruta) sec.appendChild(el('div', 'bloque-consulta', ruta + (c.fechaIda ? ' · ' + c.fechaIda : '') + (c.fechaVuelta ? ' → ' + c.fechaVuelta : '')));
     notaEstado(bloque).forEach(function (n) { sec.appendChild(n); });
+    var pedidoIdaYVuelta = !!(c.fechaVuelta);
+    var hayParciales = bloque.opciones.some(function (v) { return v.esIdaVuelta === false; });
+    if (pedidoIdaYVuelta && hayParciales) {
+      var todasParciales = bloque.opciones.every(function (v) { return v.esIdaVuelta === false; });
+      var np = el('div', 'search-note estado-bloque estado-parcial', todasParciales
+        ? 'No se ha obtenido ningún itinerario completo de ida y vuelta con precio. Lo que se muestra es de un solo sentido y el precio corresponde únicamente a ese trayecto.'
+        : 'Algunas opciones son de un solo sentido: su precio corresponde únicamente a ese trayecto.');
+      np.setAttribute('role', 'status'); np.dataset.estado = 'parcial';
+      sec.appendChild(np);
+    }
     if (bloque.opciones.length) {
       var lista = el('div', 'flight-results');
       bloque.opciones.forEach(function (v) { lista.appendChild(tarjetaVuelo(v)); });
       sec.appendChild(lista);
     }
+    sec.appendChild(detallesBloque(bloque));
     return sec;
   }
 
@@ -278,7 +309,13 @@
       economicos: economicos,
       especiales: especiales.slice(0, MAX_POR_CATEGORIA),
       monedaComparada: monedaGrupo,
-      comparables: idsGrupo.length
+      comparables: idsGrupo.length,
+      resumen: {
+        total: opciones.length,
+        conPrecio: Object.keys(comp).length,
+        gruposComparables: Object.keys(grupos).reduce(function (o, k) { o[k] = grupos[k].length; return o; }, {}),
+        noches: noches
+      }
     };
   }
 
@@ -396,9 +433,11 @@
     sec.style.marginTop = '24px';
     sec.appendChild(el('h3', 'result-section-title hotels', 'Alojamientos'));
     notaEstado(bloque).forEach(function (n) { sec.appendChild(n); });
-    if (!bloque.opciones.length) return sec;
+    if (!bloque.opciones.length) { sec.appendChild(detallesBloque(bloque)); return sec; }
 
-    var clas = clasificarHoteles(bloque.opciones, bloque);
+    var clas, errorClasif = null;
+    try { clas = clasificarHoteles(bloque.opciones, bloque); }
+    catch (e) { errorClasif = String(e && e.message || e); clas = { recomendados: [], economicos: [], especiales: [], monedaComparada: null, comparables: 0, resumen: null }; }
     var cats = {}; // id de hotel → {categoria: [motivos]}
     var orden = {}; // categoria → id → posición
     var disponibles = PESTANAS.filter(function (t) { return clas[t.id].length; });
@@ -457,7 +496,20 @@
       contenedor.appendChild(barra);
       contenedor.appendChild(el('p', 'hotel-tab-nota', ''));
     }
+    // Una categoría que no aparece se explica con datos reales de ESTA búsqueda; nunca desaparece sin motivo.
+    var ausentes = PESTANAS.filter(function (t) { return !clas[t.id].length; }).map(function (t) { return t.corto; });
+    if (ausentes.length && !errorClasif) {
+      var r = clas.resumen || {};
+      var motivos = [];
+      if (!clas.economicos.length) motivos.push(r.conPrecio ? 'Económicos: de ' + r.conPrecio + ' alojamientos con precio, ninguno tiene un importe comparable por noche (misma moneda y misma base de impuestos)' : 'Económicos: ningún alojamiento tiene precio publicado');
+      if (!clas.recomendados.length) motivos.push('Recomendados: ninguno alcanza la calidad mínima (valoración ≥ 7,8/10 con ≥ 20 reseñas, o 4+ estrellas sin valoración)');
+      if (!clas.especiales.length) motivos.push('Especiales: ningún alojamiento declara datos que lo acrediten (5 estrellas, boutique, resort, histórico o ubicación excepcional)');
+      var nota = el('p', 'hotel-tab-ausentes', 'Sin pestaña — ' + motivos.join(' · '));
+      contenedor.appendChild(nota);
+    }
+    if (errorClasif) contenedor.appendChild(el('p', 'hotel-tab-ausentes', 'No se pudo clasificar los alojamientos (' + errorClasif + '); se muestran todos.'));
     contenedor.appendChild(lista);
+    contenedor.appendChild(detallesBloque(bloque));
     sec.appendChild(contenedor);
     activar(disponibles.length ? disponibles[0].id : 'todos');
     return sec;
@@ -497,6 +549,7 @@
       bloque.opciones.forEach(function (a) { lista.appendChild(tarjetaActividad(a)); });
       sec.appendChild(lista);
     }
+    sec.appendChild(detallesBloque(bloque));
     return sec;
   }
 

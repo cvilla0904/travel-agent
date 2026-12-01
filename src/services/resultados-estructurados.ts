@@ -355,6 +355,20 @@ export function bloqueHoteles(r: any): BloqueHoteles {
   const avisos: string[] = [];
   if (r?.diagnostico && Number(r.diagnostico.sinPrecio) > 0 && opciones.length) avisos.push(`${r.diagnostico.sinPrecio} alojamiento(s) sin precio publicado por el proveedor.`);
   const fallo = estado === 'error_proveedor' || estado === 'error_interno';
+  // «Sin resultados» nunca va sin su motivo comprobable: qué consulta se envió y qué devolvió el proveedor antes de filtrar.
+  const dApify = r?.diagnosticoApify;
+  const dBase = r?.diagnostico;
+  if (estado === 'sin_resultados') {
+    const consulta = texto(dBase?.destinoResuelto);
+    const recibidos = Number(dBase?.propiedadesProveedor);
+    const descartados = Number(dApify?.descartadasPaisOUbicacion);
+    const partes = [
+      consulta ? `consulta enviada: «${consulta}»` : null,
+      Number.isFinite(recibidos) ? `alojamientos recibidos del proveedor: ${recibidos}` : null,
+      Number.isFinite(descartados) && descartados > 0 ? `descartados por país o ubicación: ${descartados}` : null,
+    ].filter(Boolean);
+    if (partes.length) avisos.push(`Detalle de la búsqueda — ${partes.join('; ')}.`);
+  }
   return {
     tipo: 'hoteles',
     proveedor: { id: 'apify-google-hotels', nombre: 'Google Hotels (Apify)' },
@@ -367,7 +381,7 @@ export function bloqueHoteles(r: any): BloqueHoteles {
     opciones,
     diagnostico: fallo
       ? { codigoError: r?.codigoError ?? null, httpStatus: r?.httpStatus ?? null, retryAfter: r?.retryAfter ?? null, etapa: r?.etapaError ?? null, detalleProveedor: r?.detalleProveedor ?? null }
-      : (r?.diagnostico ?? null),
+      : (r?.diagnostico ? { ...r.diagnostico, ...(r?.diagnosticoApify ? { apify: r.diagnosticoApify } : {}) } : null),
   };
 }
 

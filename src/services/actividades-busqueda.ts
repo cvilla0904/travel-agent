@@ -38,7 +38,7 @@ function construirSalida(args: {
   estado: EstadoActividades;
   motivo: MotivoSinResultados | null;
   mensaje: string | null;
-  proveedor: { runId: string | null; status: string | null; completa?: boolean; esperaSegundos?: number; motivoIncompleta?: string };
+  proveedor: { runId: string | null; status: string | null; completa?: boolean; consultas?: string[]; esperaSegundos?: number; motivoIncompleta?: string };
   resultadosProveedor: number;
   diagnostico: DiagnosticoActividades | null;
   validas: any[];
@@ -136,7 +136,8 @@ async function buscarActividadesDestinoInterno(
   const { validas, diagnostico } = filtrarActividadesDeCiudad(items, destino);
   console.info('[ACTIVITIES_DIAG] City filter', JSON.stringify({ destino, ...diagnostico }));
   const incompleta = status !== 'SUCCEEDED' || ejecucion.completa === false;
-  const proveedor = { runId, status, completa: !incompleta, ...(ejecucion.esperaSegundos !== undefined ? { esperaSegundos: ejecucion.esperaSegundos } : {}), ...(ejecucion.motivoIncompleta ? { motivoIncompleta: ejecucion.motivoIncompleta } : {}) };
+  const consultasEnviadas = Array.isArray(ejecucion.consultas) ? ejecucion.consultas : [];
+  const proveedor = { runId, status, completa: !incompleta, consultas: consultasEnviadas, ...(ejecucion.esperaSegundos !== undefined ? { esperaSegundos: ejecucion.esperaSegundos } : {}), ...(ejecucion.motivoIncompleta ? { motivoIncompleta: ejecucion.motivoIncompleta } : {}) };
 
   let estado: EstadoActividades;
   let motivo: MotivoSinResultados | null = null;
@@ -149,7 +150,7 @@ async function buscarActividadesDestinoInterno(
     mensaje = 'El proveedor no había terminado de buscar cuando se leyó el resultado; no se han podido verificar actividades todavía.';
   } else {
     estado = 'sin_resultados';
-    if (items.length === 0) { motivo = 'proveedor_sin_resultados'; mensaje = 'El proveedor respondió sin actividades para este destino.'; }
+    if (items.length === 0) { motivo = 'proveedor_sin_resultados'; mensaje = `El proveedor respondió sin actividades para este destino${consultasEnviadas.length ? ` (consultas enviadas: ${consultasEnviadas.map((c) => `«${c}»`).join(', ')})` : ''}.`; }
     else if (diagnostico.descartadasPorCiudad > 0) { motivo = 'descartadas_por_ubicacion'; mensaje = `El proveedor devolvió ${items.length} resultados, pero ninguno se pudo verificar como del destino (ciudades recibidas: ${diagnostico.ciudadesDescartadas.join(', ') || 'sin ciudad'}).`; }
     else { motivo = 'sin_titulo_o_url'; mensaje = 'El proveedor devolvió resultados sin título o enlace válido.'; }
   }
