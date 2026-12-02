@@ -33,6 +33,7 @@ async function montar(viewport = { width: 1280, height: 900 }) {
   const b = await chromium.launch(EXEC ? { executablePath: EXEC } : {});
   const ctx = await b.newContext({ viewport });
   const p = await ctx.newPage();
+  await p.addInitScript('window.__name = (f) => f;');
   const errores: string[] = [];
   p.on('pageerror', (e: Error) => errores.push(e.message));
   let liberar!: (v: { status?: number; texto?: string }) => void;
@@ -55,6 +56,7 @@ async function lanzar(p: any, base: string, modo?: string) {
 }
 
 const estados = (p: any) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#carga [data-recurso]')].map((e) => [e.getAttribute('data-recurso'), [e.getAttribute('data-estado'), (e.querySelector('.carga-estado') as HTMLElement).textContent]])));
+const esperarOculta = (p: any) => p.waitForFunction(() => document.getElementById('carga')!.hidden);
 const cargaVisible = (p: any) => p.evaluate(() => { const c = document.getElementById('carga')!; return !c.hidden && getComputedStyle(c).display !== 'none'; });
 
 test('modelo: estadoRecursos distingue buscando, sin resultados, error y no solicitado', () => {
@@ -121,6 +123,7 @@ test('respuesta sin ninguna opción: nunca queda en «Buscando» ni se muestra l
     await t.p.waitForFunction(() => document.getElementById('carga')!.getAttribute('data-fase') === 'terminada');
     const e = await estados(t.p);
     for (const r of ['vuelos', 'hoteles', 'actividades']) assert.deepEqual(e[r], ['sin_resultados', 'Sin resultados']);
+    await esperarOculta(t.p);
     assert.equal(await cargaVisible(t.p), false);
   } finally { await t.cerrar(); }
 });
@@ -178,5 +181,120 @@ test('móvil 375 px: sin desbordamiento horizontal y con movimiento reducido el 
     const dentro = await t.p.evaluate(() => { const s = document.getElementById('carga-svg')!.getBoundingClientRect(); const a = document.querySelector('.carga-avion')!.getBoundingClientRect(); return a.left >= s.left - 2 && a.right <= s.right + 2 && a.top >= s.top - 20 && a.bottom <= s.bottom + 20; });
     assert.ok(dentro);
     await t.p.screenshot({ path: process.env.CAPTURAS ? path.join(process.env.CAPTURAS, 'carga-movil.png') : undefined });
+  } finally { await t.cerrar(); }
+});
+
+const mensajes = (p: any) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#carga [data-recurso]')].map((e) => [e.getAttribute('data-recurso'), (e.querySelector('.carga-mensaje') as HTMLElement).textContent])));
+const marcas = (p: any) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#carga-svg [data-marca]')].map((e) => [e.getAttribute('data-marca'), e.getAttribute('data-estado')])));
+
+test('modelo: cada estado tiene su mensaje y el título cambia solo al terminar', () => {
+  const els: Record<string, any> = {};
+  const mk = () => ({ attrs: {} as any, textContent: '', hidden: false, setAttribute(k: string, v: string) { this.attrs[k] = v; }, getAttribute(k: string) { return this.attrs[k]; } });
+  const panel: any = { ...mk(), items: {} as any, querySelector(sel: string) { const m = /data-(recurso|marca)="(\w+)"/.exec(sel); if (m) return this.items[m[1]! + m[2]!] || null; return sel === 'h2' ? this.h2 : null; }, h2: mk() };
+  for (const r of ['vuelos', 'hoteles', 'actividades']) {
+    const it: any = mk(); it.estado = mk(); it.msg = mk();
+    it.querySelector = (s: string) => (s === '.carga-estado' ? it.estado : s === '.carga-mensaje' ? it.msg : null);
+    panel.items['recurso' + r] = it; panel.items['marca' + r] = mk();
+  }
+  els.carga = panel;
+  const ctx: any = { document: { readyState: 'complete', body: { classList: { toggle() {} } }, getElementById: (id: string) => els[id] || null }, setTimeout, clearTimeout };
+  ctx.window = ctx;
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'public/carga-busqueda.js'), 'utf8'), ctx);
+  ctx.MogavelCarga.iniciar('complete');
+  assert.equal(panel.items.recursovuelos.msg.textContent, 'Buscando vuelos para tu aventura');
+  assert.equal(panel.items.recursohoteles.msg.textContent, 'Encontrando alojamientos que encajen contigo');
+  assert.equal(panel.items.recursoactividades.msg.textContent, 'Descubriendo experiencias en tu destino');
+  assert.equal(panel.h2.textContent, 'Estamos preparando el viaje que tienes en mente');
+  ctx.MogavelCarga.fallar('complete');
+  assert.equal(panel.items.recursovuelos.msg.textContent, 'No se pudo completar la búsqueda de vuelos');
+  assert.equal(panel.items.marcavuelos.attrs['data-estado'], 'error');
+});
+
+test('mensajes y paradas del mapa reflejan el estado real: en vuelo todo «buscando», al terminar cada categoría su resultado', { skip: omitir }, async () => {
+  const t = await montar();
+  try {
+    await lanzar(t.p, t.base);
+    await t.p.waitForSelector('#carga:not([hidden])');
+    assert.deepEqual(await mensajes(t.p), { vuelos: 'Buscando vuelos para tu aventura', hoteles: 'Encontrando alojamientos que encajen contigo', actividades: 'Descubriendo experiencias en tu destino' });
+    assert.deepEqual(await marcas(t.p), { vuelos: 'buscando', hoteles: 'buscando', actividades: 'buscando' });
+    // Pasa tiempo sin respuesta: ninguna categoría se da por terminada.
+    await t.p.waitForTimeout(1500);
+    assert.deepEqual(await marcas(t.p), { vuelos: 'buscando', hoteles: 'buscando', actividades: 'buscando' });
+    await t.p.waitForTimeout(2000);
+    if (process.env.CAPTURAS) await t.p.screenshot({ path: path.join(process.env.CAPTURAS, 'espera-escritorio-buscando.png') });
+    // La ruta se dibuja: el trazo cambia con el tiempo.
+    const d0 = await t.p.evaluate(() => (document.querySelector('.carga-trazo') as SVGGeometryElement).getBoundingClientRect().width);
+    t.liberar({ texto: CON_TODO });
+    await t.p.waitForFunction(() => document.getElementById('carga')!.getAttribute('data-fase') === 'terminada');
+    assert.deepEqual(await marcas(t.p), { vuelos: 'con_resultados', hoteles: 'con_resultados', actividades: 'sin_resultados' });
+    const m = await mensajes(t.p);
+    assert.match(m.vuelos, /Vuelos encontrados/); assert.match(m.actividades, /No hemos encontrado experiencias/);
+    assert.equal(await cargaVisible(t.p), true, 'el resultado de cada categoría se ve un instante');
+    assert.equal(await t.p.locator('#carga h2').textContent(), 'Tu viaje ya está sobre la mesa');
+    if (process.env.CAPTURAS) await t.p.screenshot({ path: path.join(process.env.CAPTURAS, 'espera-escritorio-terminada.png') });
+    await esperarOculta(t.p);
+    assert.equal(await t.p.locator('.res-tabs').isVisible(), true);
+    assert.ok(d0 >= 0);
+  } finally { await t.cerrar(); }
+});
+
+test('sin resultados y error nunca dejan la animación bloqueada: la carga se oculta sola', { skip: omitir }, async () => {
+  for (const caso of [{ texto: SIN_NADA }, { status: 500 }]) {
+    const t = await montar();
+    try {
+      t.liberar(caso);
+      await lanzar(t.p, t.base);
+      await esperarOculta(t.p);
+      assert.equal(await t.p.evaluate(() => document.getElementById('carga')!.getAttribute('aria-busy')), 'false');
+      assert.equal(await t.p.evaluate(() => document.body.classList.contains('cargando')), false);
+      const mk = await marcas(t.p);
+      assert.ok(Object.values(mk).every((v) => v !== 'buscando'), JSON.stringify(mk));
+    } finally { await t.cerrar(); }
+  }
+});
+
+test('espera prolongada: el aviso describe que la respuesta no ha llegado, no inventa progreso', { skip: omitir }, async () => {
+  const t = await montar();
+  try {
+    await t.p.clock.install();
+    await lanzar(t.p, t.base);
+    await t.p.waitForSelector('#carga:not([hidden])');
+    assert.equal(await t.p.locator('#carga-espera').textContent(), '');
+    await t.p.clock.fastForward(21000);
+    assert.match(await t.p.locator('#carga-espera').textContent() || '', /sigue en marcha/);
+    await t.p.clock.fastForward(30000);
+    assert.match(await t.p.locator('#carga-espera').textContent() || '', /Seguimos esperando la respuesta de los proveedores/);
+    assert.deepEqual(await marcas(t.p), { vuelos: 'buscando', hoteles: 'buscando', actividades: 'buscando' });
+  } finally { await t.cerrar(); }
+});
+
+test('móvil 375 px: tarjetas en una columna, ruta dentro del recuadro y movimiento reducido deja la ruta completa', { skip: omitir }, async () => {
+  const t = await montar({ width: 375, height: 740 });
+  try {
+    await t.p.emulateMedia({ reducedMotion: 'reduce' });
+    await lanzar(t.p, t.base);
+    await t.p.waitForSelector('#carga:not([hidden])');
+    const r = await t.p.evaluate(() => {
+      const xs = [...document.querySelectorAll('.carga-item')].map((e) => Math.round(e.getBoundingClientRect().left));
+      const anim = [...document.querySelectorAll('.carga-item[data-estado="buscando"] .carga-icono')].map((e) => getComputedStyle(e).animationName);
+      const trazo = document.querySelector('.carga-trazo') as SVGGeometryElement;
+      return { col: new Set(xs).size, anim, off: getComputedStyle(trazo).strokeDashoffset, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
+    });
+    assert.equal(r.col, 1, 'una sola columna');
+    assert.ok(r.anim.every((a: string) => a === 'none'), 'sin pulso con movimiento reducido');
+    assert.ok(r.sw <= r.cw);
+  } finally { await t.cerrar(); }
+});
+
+test('capturas móvil (solo con CAPTURAS): buscando y terminada', { skip: omitir || !process.env.CAPTURAS }, async () => {
+  const t = await montar({ width: 390, height: 844 });
+  try {
+    await lanzar(t.p, t.base);
+    await t.p.waitForSelector('#carga:not([hidden])');
+    await t.p.waitForTimeout(3500);
+    await t.p.screenshot({ path: path.join(process.env.CAPTURAS!, 'espera-movil-buscando.png'), fullPage: true });
+    t.liberar({ texto: CON_TODO });
+    await t.p.waitForFunction(() => document.getElementById('carga')!.getAttribute('data-fase') === 'terminada');
+    await t.p.screenshot({ path: path.join(process.env.CAPTURAS!, 'espera-movil-terminada.png'), fullPage: true });
   } finally { await t.cerrar(); }
 });

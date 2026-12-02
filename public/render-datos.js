@@ -1,0 +1,624 @@
+/*
+ * Mogavel — tarjetas de resultados construidas DIRECTAMENTE desde los datos estructurados de /api/chat
+ * (`resultados`, contrato versión 1: src/services/resultados-estructurados.ts).
+ *
+ * No lee ni interpreta el texto del modelo: si el Travel Manager cambia su redacción, las tarjetas no cambian.
+ * Reglas:
+ *  - Un dato ausente se muestra como ausente («Precio no disponible», «Moneda no confirmada»); nunca se inventa ni se
+ *    sustituye por 0 o por una moneda por defecto. No se convierte entre monedas.
+ *  - Cada tarjeta lleva data-* con los valores reales (id, título, importe, moneda, base del precio, enlace) para que el
+ *    constructor de viaje («Añadir a mi viaje») no tenga que leer texto.
+ *  - Un fallo del proveedor se distingue de «sin resultados» y de «resultados parciales».
+ * Mismas clases CSS que las tarjetas anteriores (resultados.css).
+ */
+(function (global) {
+  'use strict';
+
+  var TIPOS = ['vuelos', 'hoteles', 'actividades'];
+
+  /* ---------- utilidades ---------- */
+
+  function el(tag, clase, texto) {
+    var n = document.createElement(tag);
+    if (clase) n.className = clase;
+    if (texto !== undefined && texto !== null && texto !== '') n.textContent = String(texto);
+    return n;
+  }
+  function urlSegura(u) { return typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null; }
+  function enlace(clase, href, texto) {
+    var a = el('a', clase + ' result-link', texto);
+    a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    return a;
+  }
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+
+  /** «240,00 €», «USD 25,00»… con la moneda ISO del dato. Sin moneda: el número y «moneda no confirmada». Sin importe: null. */
+  function formatearImporte(importe, moneda) {
+    if (num(importe) === null) return null;
+    if (typeof moneda === 'string' && /^[A-Z]{3}$/.test(moneda)) {
+      try { return new Intl.NumberFormat('es-ES', { style: 'currency', currency: moneda }).format(importe); }
+      catch (_) { return importe.toLocaleString('es-ES') + ' ' + moneda; }
+    }
+    return importe.toLocaleString('es-ES') + ' (moneda no confirmada)';
+  }
+  function duracion(min) {
+    min = num(min); if (!min || min <= 0) return null;
+    var h = Math.floor(min / 60), m = Math.round(min % 60);
+    return (h ? h + ' h ' : '') + (m ? (h ? String(m).padStart(2, '0') : m) + ' min' : '').trim();
+  }
+  function escalas(n) { n = num(n); return n === null ? null : n === 0 ? 'Directo' : n === 1 ? '1 escala' : n + ' escalas'; }
+  function hora(texto) {
+    if (typeof texto !== 'string') return '';
+    var m = texto.match(/(\d{1,2}:\d{2})/);
+    return m ? m[1] : texto;
+  }
+  function decimal(n) { return n.toLocaleString('es-ES', { maximumFractionDigits: 1 }); }
+  function marcar(card, tipo, id, titulo) {
+    card.dataset.kind = tipo; card.dataset.id = id; card.dataset.titulo = titulo;
+  }
+  function marcarPrecio(card, importe, moneda, base) {
+    if (num(importe) !== null) { card.dataset.importe = String(importe); card.dataset.base = base; }
+    if (moneda) card.dataset.moneda = moneda;
+  }
+
+  /* ---------- avisos de estado de un bloque ---------- */
+
+  var ROTULO = { vuelos: 'vuelos', hoteles: 'alojamientos', actividades: 'actividades' };
+
+  /** Distingue fallo del proveedor (no significa que no existan resultados), sin resultados y parcial. */
+  function notaEstado(bloque) {
+    var notas = [];
+    var nombre = bloque.proveedor && bloque.proveedor.nombre ? bloque.proveedor.nombre : 'el proveedor';
+    var que = ROTULO[bloque.tipo] || 'resultados';
+    var estado = bloque.estado;
+    if (estado === 'error_proveedor' || estado === 'error_interno' || estado === 'error_parametros') {
+      var detalle = estado === 'error_parametros' ? 'La búsqueda no se pudo lanzar: ' : 'No se han podido consultar los ' + que + ' (' + nombre + '). ';
+      var n = el('div', 'search-note estado-bloque estado-error', detalle + (bloque.error || 'Error sin detalle.') + (estado === 'error_parametros' ? '' : ' Esto no significa que no existan; inténtalo de nuevo.'));
+      n.setAttribute('role', 'status');
+      notas.push(n);
+    } else if (estado === 'sin_resultados') {
+      var s = el('div', 'search-note estado-bloque estado-vacio', 'Sin ' + que + ': ' + nombre + ' respondió sin opciones para esta búsqueda.');
+      s.setAttribute('role', 'status');
+      notas.push(s);
+    } else if (estado === 'parcial' || bloque.completo === false) {
+      var p = el('div', 'search-note estado-bloque estado-parcial', 'Resultados parciales de ' + nombre + ': puede haber más ' + que + ' que no se han podido recoger.');
+      p.setAttribute('role', 'status');
+      notas.push(p);
+    }
+    (bloque.avisos || []).forEach(function (a) {
+      if (!a) return;
+      var x = el('div', 'search-note estado-bloque estado-aviso', a);
+      x.setAttribute('role', 'status');
+      notas.push(x);
+    });
+    notas.forEach(function (n) { n.dataset.estado = estado; });
+    return notas;
+  }
+
+  /**
+   * Detalles técnicos de una búsqueda (consulta enviada, qué devolvió el proveedor, descartes, estado): plegados por defecto.
+   * Son los datos reales del bloque; sirven para comprobar una búsqueda sin acceso a los logs del servidor. Solo texto.
+   */
+  function detallesBloque(bloque) {
+    var datos = { estado: bloque.estado, total: bloque.total, consulta: bloque.consulta || null, proveedor: bloque.proveedor && bloque.proveedor.nombre || null, error: bloque.error || null, diagnostico: bloque.diagnostico || null };
+    var texto;
+    try { texto = JSON.stringify(datos, null, 2); } catch (e) { texto = 'No se pudieron mostrar los detalles.'; }
+    if (texto.length > 6000) texto = texto.slice(0, 6000) + '\n… (recortado)';
+    var d = el('details', 'detalles-busqueda');
+    d.appendChild(el('summary', null, 'Detalles de la búsqueda'));
+    var pre = el('pre', null, texto);
+    d.appendChild(pre);
+    return d;
+  }
+
+  /* ---------- VUELOS ---------- */
+
+  function tramoDOM(etiqueta, tramo) {
+    if (!tramo || !tramo.segmentos || !tramo.segmentos.length) return null;
+    var seg = tramo.segmentos, primero = seg[0], ultimo = seg[seg.length - 1];
+    var punto = function (p) { return (hora(p.hora) + ' ' + (p.aeropuerto || '') + (p.codigo ? ' (' + p.codigo + ')' : '')).trim(); };
+    var leg = el('div', 'flight-leg');
+    leg.appendChild(el('span', 'flight-leg-label', etiqueta));
+    var ruta = el('div', 'flight-leg-route');
+    ruta.appendChild(el('span', null, punto(primero.salida)));
+    ruta.appendChild(el('span', 'flight-route-arrow', '→'));
+    ruta.appendChild(el('span', null, punto(ultimo.llegada) + (tramo.diasLlegada > 0 ? ' +' + tramo.diasLlegada : '')));
+    leg.appendChild(ruta);
+    var meta = [tramo.fecha, duracion(tramo.duracionMinutos), escalas(tramo.escalas),
+      seg.map(function (s) { return s.numeroVuelo; }).filter(Boolean).join(' + ')].filter(Boolean).join(' · ');
+    if (meta) leg.appendChild(el('div', 'flight-leg-meta', meta));
+    return leg;
+  }
+
+  function tarjetaVuelo(v, lugar) {
+    var card = el('article', 'flight-card');
+    var titulo = (v.aerolineas && v.aerolineas.length ? v.aerolineas.join(' + ') : 'Aerolínea no indicada');
+    // Una opción de UN solo sentido nunca se presenta como viaje de ida y vuelta: ni en la etiqueta del precio ni en el Trip Builder.
+    var soloUnSentido = v.esIdaVuelta === false && (v.tipo === 'Solo ida' || v.tipo === 'Solo vuelta');
+    var tramoUnico = soloUnSentido ? (v.tipo === 'Solo vuelta' ? 'vuelta' : 'ida') : null;
+    marcar(card, 'flight', v.id, tramoUnico ? titulo + ' (solo ' + tramoUnico + ')' : titulo);
+    if (tramoUnico) { card.dataset.tramo = tramoUnico; card.classList.add('flight-parcial'); }
+    var main = el('div', 'flight-main');
+    var air = el('div', 'flight-airline');
+    (v.aerolineas && v.aerolineas.length ? v.aerolineas : ['Aerolínea no indicada']).forEach(function (a) { air.appendChild(el('span', 'flight-carrier', a)); });
+    main.appendChild(air);
+    var it = el('div', 'flight-itinerary');
+    var ida = tramoDOM('IDA', v.ida), vuelta = tramoDOM('VUELTA', v.vuelta);
+    if (ida) it.appendChild(ida);
+    if (vuelta) it.appendChild(vuelta);
+    main.appendChild(it);
+    // Aeropuerto real del lado del destino pedido: si no es el solicitado, se dice cuál es, de qué ciudad y a qué distancia (línea recta
+    // aproximada, calculada con el catálogo; el proveedor no da distancias). Un vuelo a otro aeropuerto nunca se presenta como vuelo al pedido.
+    var ad = v.aeropuertoDestino;
+    if (ad && ad.codigo) card.dataset.aeropuerto = ad.codigo;
+    if (ad && ad.codigo && ad.relacion && ad.relacion !== 'solicitado') {
+      var verbo = tramoUnico === 'vuelta' ? 'Sale de' : 'Llega a';
+      var cual = (ad.nombre ? ad.nombre + ' ' : '') + '(' + ad.codigo + ')';
+      var donde = ad.relacion === 'propio' ? 'otro aeropuerto de ' + (lugar || 'la ciudad pedida')
+        : 'aeropuerto cercano a ' + (lugar || 'el destino pedido') + (num(ad.distanciaKm) !== null ? ' · a unos ' + Math.round(ad.distanciaKm) + ' km (línea recta aproximada)' : '');
+      var chip = el('div', 'flight-alt-airport', verbo + ' ' + cual + ' · ' + donde);
+      chip.dataset.relacion = ad.relacion;
+      main.appendChild(chip);
+    }
+    var extra = [v.tipo, v.esDirecto === true ? 'Vuelo directo' : null,
+      v.precio && num(v.precio.porPersona) !== null ? formatearImporte(v.precio.porPersona, v.precio.moneda) + ' por persona' : null].filter(Boolean);
+    if (extra.length) main.appendChild(el('div', 'flight-extra', extra.join(' · ')));
+    card.appendChild(main);
+    var precio = el('div', 'flight-price');
+    var txt = v.precio && formatearImporte(v.precio.importe, v.precio.moneda);
+    precio.appendChild(document.createTextNode(txt || 'Precio no disponible'));
+    precio.appendChild(el('small', null, txt ? (tramoUnico ? 'Solo ' + tramoUnico + ' · no incluye el otro sentido' : 'Precio total') : ''));
+    card.appendChild(precio);
+    marcarPrecio(card, v.precio && v.precio.importe, v.precio && v.precio.moneda, 'total');
+    var href = urlSegura(v.enlace);
+    if (href) {
+      card.dataset.url = href;
+      card.appendChild(enlace('flight-select', href, v.enlaceEsBusqueda ? 'Ver búsqueda en Google Flights ↗' : 'Ver oferta de vuelo ↗'));
+    } else card.appendChild(el('span', 'flight-no-link', 'Enlace no disponible'));
+    return card;
+  }
+
+  function seccionVuelos(bloque) {
+    var sec = el('section'); sec.dataset.bloque = 'vuelos'; sec.dataset.estado = bloque.estado; sec.dataset.total = String(bloque.total);
+    sec.appendChild(el('h3', 'result-section-title flights', 'Vuelos'));
+    var c = bloque.consulta || {};
+    var ruta = [c.origen && (c.origen.iata || c.origen.texto), c.destino && (c.destino.iata || c.destino.texto)].filter(Boolean).join(' → ');
+    if (ruta) sec.appendChild(el('div', 'bloque-consulta', ruta + (c.fechaIda ? ' · ' + c.fechaIda : '') + (c.fechaVuelta ? ' → ' + c.fechaVuelta : '')));
+    notaEstado(bloque).forEach(function (n) { sec.appendChild(n); });
+    var pedidoIdaYVuelta = !!(c.fechaVuelta);
+    var hayParciales = bloque.opciones.some(function (v) { return v.esIdaVuelta === false; });
+    if (pedidoIdaYVuelta && hayParciales) {
+      var todasParciales = bloque.opciones.every(function (v) { return v.esIdaVuelta === false; });
+      var faltaIda = bloque.opciones.every(function (v) { return v.tipo === 'Solo vuelta'; });
+      var faltaVuelta = bloque.opciones.every(function (v) { return v.tipo === 'Solo ida'; });
+      var np = el('div', 'search-note estado-bloque estado-parcial', todasParciales
+        ? 'No se ha obtenido ningún itinerario completo de ida y vuelta con precio' + (faltaIda ? ' (no hay vuelos de ida en la fecha pedida)' : faltaVuelta ? ' (no hay vuelos de vuelta en la fecha pedida)' : '') + '. Lo que se muestra es de un solo sentido y el precio corresponde únicamente a ese trayecto.'
+        : 'Algunas opciones son de un solo sentido: su precio corresponde únicamente a ese trayecto.');
+      np.setAttribute('role', 'status'); np.dataset.estado = 'parcial';
+      sec.appendChild(np);
+    }
+    if (bloque.opciones.length) {
+      var lista = el('div', 'flight-results');
+      bloque.opciones.forEach(function (v) { lista.appendChild(tarjetaVuelo(v, c.destino && c.destino.texto)); });
+      sec.appendChild(lista);
+    }
+    sec.appendChild(detallesBloque(bloque));
+    return sec;
+  }
+
+  /* ---------- HOTELES ---------- */
+
+  function mediana(xs) {
+    if (!xs.length) return null;
+    var s = xs.slice().sort(function (a, b) { return a - b; }), m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  function puntuacion(h) {
+    return num(h.valoracion) !== null && num(h.valoracionEscala) ? h.valoracion / h.valoracionEscala : null;
+  }
+
+  /* ---------- Clasificación de alojamientos ----------
+   * Todas las categorías salen de la MISMA búsqueda (los hoteles ya recibidos); no se pide nada más al proveedor.
+   * Reglas deterministas sobre datos reales del proveedor; un hotel puede estar en varias categorías y nunca se rellena una
+   * categoría con hoteles que no cumplen sus criterios (si no hay suficientes, se muestran menos o no hay pestaña). */
+  var MAX_POR_CATEGORIA = 6;
+  var PRIOR_VALORACION = 0.76, PESO_PRIOR = 30;
+
+  function acotar(x, min, max) { return Math.max(min, Math.min(max, x)); }
+  function nochesDe(bloque) {
+    var c = (bloque && bloque.consulta) || {};
+    var a = Date.parse(c.fechaEntrada), b = Date.parse(c.fechaSalida);
+    var n = (b - a) / 86400000;
+    return isFinite(n) && n >= 1 ? Math.round(n) : null;
+  }
+  /** Importe comparable de un hotel: su oferta más barata, por noche (o total/noches), con moneda y base de impuestos. */
+  function importeComparable(h, noches) {
+    var cand = [];
+    (h.ofertas || []).forEach(function (o) {
+      var pn = num(o.porNocheMostrado), t = num(o.totalMostrado);
+      if (pn === null && t !== null && noches) pn = t / noches;
+      if (pn !== null) cand.push({ valor: pn, moneda: o.moneda || (h.precio && h.precio.moneda) || null, imp: o.impuestosIncluidos === true ? 'si' : o.impuestosIncluidos === false ? 'no' : '?' });
+    });
+    if (!cand.length && h.precio && h.precio.disponible) {
+      var pn2 = num(h.precio.porNoche), t2 = num(h.precio.total);
+      if (pn2 === null && t2 !== null && noches) pn2 = t2 / noches;
+      if (pn2 !== null) cand.push({ valor: pn2, moneda: h.precio.moneda || null, imp: h.precio.impuestosIncluidos === true ? 'si' : h.precio.impuestosIncluidos === false ? 'no' : '?' });
+    }
+    if (!cand.length) return null;
+    // Las ofertas de un mismo hotel pueden diferir en base de impuestos: se toma la más barata de la base más frecuente.
+    var cuenta = {}; cand.forEach(function (c) { cuenta[c.imp] = (cuenta[c.imp] || 0) + 1; });
+    var base = Object.keys(cuenta).sort(function (x, y) { return cuenta[y] - cuenta[x]; })[0];
+    var mejores = cand.filter(function (c) { return c.imp === base; }).sort(function (x, y) { return x.valor - y.valor; });
+    var m = mejores[0];
+    return m.moneda ? { valor: m.valor, moneda: m.moneda, imp: m.imp } : null;
+  }
+  function nombreKm(km) { return decimal(km) + ' km'; }
+
+  /**
+   * Devuelve { recomendados, economicos, especiales } con elementos { hotel, motivos:[…] } ordenados dentro de cada categoría.
+   * - Recomendados: valoración de usuarios ajustada por nº de reseñas (bayesiana), ubicación y relación calidad-precio.
+   *   Requiere calidad mínima demostrable (≥ 78 % con ≥ 20 reseñas, o sin valoración pero 4+ estrellas).
+   * - Económicos: menor coste real comparable (misma moneda y misma base de impuestos), para las fechas y viajeros buscados.
+   * - Especiales: solo por hechos del proveedor (5 estrellas, boutique/resort/palacio/histórico, ubicación excepcional con buena valoración).
+   */
+  function clasificarHoteles(opciones, bloque) {
+    opciones = opciones || [];
+    var noches = nochesDe(bloque);
+    var comp = {};
+    opciones.forEach(function (h) { var c = importeComparable(h, noches); if (c) comp[h.id] = c; });
+    // Grupo comparable = (moneda, base de impuestos) más numeroso.
+    var grupos = {};
+    Object.keys(comp).forEach(function (id) { var k = comp[id].moneda + '|' + comp[id].imp; (grupos[k] = grupos[k] || []).push(id); });
+    var claveGrupo = Object.keys(grupos).sort(function (x, y) { return grupos[y].length - grupos[x].length; })[0];
+    var idsGrupo = claveGrupo ? grupos[claveGrupo] : [];
+    var mediaGrupo = mediana(idsGrupo.map(function (id) { return comp[id].valor; }));
+    var monedaGrupo = claveGrupo ? comp[idsGrupo[0]].moneda : null;
+
+    var recomendados = [], especiales = [];
+    opciones.forEach(function (h) {
+      var r = puntuacion(h), res = num(h.numeroResenas) || 0, est = num(h.estrellas);
+      var km = num(h.distanciaCentroKm);
+      var enGrupo = comp[h.id] && (comp[h.id].moneda + '|' + comp[h.id].imp) === claveGrupo;
+      // Recomendados
+      var cumple = (r !== null && r >= 0.78 && res >= 20) || (r === null && est !== null && est >= 4);
+      if (cumple) {
+        var calidad = r !== null ? (r * res + PRIOR_VALORACION * PESO_PRIOR) / (res + PESO_PRIOR) : 0.7 * (est / 5);
+        var q = acotar((calidad - 0.6) / 0.4, 0, 1);
+        var loc = km !== null ? acotar(1 - (km - 0.5) / 7, 0, 1) : 0.5;
+        var val = 0.3; // sin precio comparable no se puede acreditar buena relación calidad-precio
+        if (enGrupo && mediaGrupo) val = acotar(1.1 - 0.4 * (comp[h.id].valor / mediaGrupo), 0, 1);
+        var score = 0.5 * q + 0.2 * loc + 0.3 * val;
+        if (score >= 0.5) {
+          var motivos = [];
+          if (r !== null) motivos.push('Valoración ' + decimal(h.valoracion) + (num(h.valoracionEscala) ? '/' + decimal(h.valoracionEscala) : '') + (res ? ' con ' + res.toLocaleString('es-ES') + ' reseñas' : ''));
+          else motivos.push((est >= 5 ? '5' : String(est)) + ' estrellas (sin valoración de usuarios del proveedor)');
+          if (km !== null && km <= 2) motivos.push('A ' + nombreKm(km) + ' del centro');
+          if (enGrupo && mediaGrupo && comp[h.id].valor <= mediaGrupo) motivos.push('Precio igual o inferior a la mediana de esta búsqueda');
+          recomendados.push({ hotel: h, motivos: motivos, score: score });
+        }
+      }
+      // Especiales: solo hechos del proveedor
+      var texto = ((h.categoriaProveedor || '') + ' ' + (h.tipoAlojamiento || '') + ' ' + (h.nombre || '')).toLowerCase();
+      var m = [];
+      if (est !== null && est >= 5) m.push('Categoría de 5 estrellas');
+      if (/boutique/.test(texto)) m.push('Alojamiento boutique');
+      if (/\bresort\b/.test(texto)) m.push('Resort');
+      if (/palace|palacio|castle|castillo|historic|histórico|historico/.test(texto)) m.push('Edificio singular o histórico (según el nombre o la categoría del proveedor)');
+      if (km !== null && km <= 0.5 && r !== null && r >= 0.84 && res >= 50) m.push('Ubicación céntrica a ' + nombreKm(km) + ' con valoración ' + decimal(h.valoracion));
+      var okCal = r === null || r >= 0.76;
+      if (m.length && okCal) especiales.push({ hotel: h, motivos: m, score: r !== null ? r : 0.5 });
+    });
+    recomendados.sort(function (a, b) { return b.score - a.score; });
+    especiales.sort(function (a, b) { return b.score - a.score; });
+
+    var economicos = idsGrupo.map(function (id) {
+      var h = opciones.filter(function (x) { return x.id === id; })[0];
+      return { hotel: h, valor: comp[id].valor, motivos: [] };
+    }).sort(function (a, b) { return a.valor - b.valor; }).slice(0, MAX_POR_CATEGORIA).map(function (e) {
+      var c = comp[e.hotel.id];
+      e.motivos = ['Entre los más baratos de la búsqueda: ' + formatearImporte(c.valor, c.moneda) + ' / noche' + (c.imp === 'si' ? ' · impuestos incluidos' : c.imp === 'no' ? ' · sin impuestos' : '')];
+      return e;
+    });
+    return {
+      recomendados: recomendados.slice(0, MAX_POR_CATEGORIA),
+      economicos: economicos,
+      especiales: especiales.slice(0, MAX_POR_CATEGORIA),
+      monedaComparada: monedaGrupo,
+      comparables: idsGrupo.length,
+      resumen: {
+        total: opciones.length,
+        conPrecio: Object.keys(comp).length,
+        gruposComparables: Object.keys(grupos).reduce(function (o, k) { o[k] = grupos[k].length; return o; }, {}),
+        noches: noches
+      }
+    };
+  }
+
+  /** Ofertas de un hotel ordenadas por precio (las sin precio, al final); a igual precio, por proveedor. No se elige ninguna por el usuario. */
+  function ofertasOrdenadas(h) {
+    return (h.ofertas || []).slice().sort(function (a, b) {
+      var pa = num(a.porNocheMostrado) !== null ? a.porNocheMostrado : num(a.totalMostrado), pb = num(b.porNocheMostrado) !== null ? b.porNocheMostrado : num(b.totalMostrado);
+      if (pa === null && pb === null) return String(a.proveedor).localeCompare(String(b.proveedor), 'es');
+      if (pa === null) return 1; if (pb === null) return -1;
+      return pa - pb || String(a.proveedor).localeCompare(String(b.proveedor), 'es');
+    });
+  }
+  function textoImpuestos(inc) { return inc === true ? 'impuestos incluidos' : inc === false ? 'sin impuestos' : null; }
+
+  /** Fila de una oferta de proveedor: proveedor, importes y enlace. El botón de elegirla lo añade trip-builder.js (solo si tiene precio). */
+  function filaOferta(h, o, bloque) {
+    var li = el('li', 'hotel-offer');
+    var moneda = o.moneda || (h.precio && h.precio.moneda) || null;
+    var noche = num(o.porNocheMostrado), total = num(o.totalMostrado);
+    li.dataset.ofertaId = o.id || '';
+    li.dataset.hotelId = h.id;
+    li.dataset.proveedor = o.proveedor || '';
+    if (noche !== null || total !== null) {
+      li.dataset.importe = String(noche !== null ? noche : total);
+      li.dataset.base = noche !== null ? 'noche' : 'total';
+    }
+    if (moneda) li.dataset.moneda = moneda;
+    if (total !== null) li.dataset.total = String(total);
+    if (noche !== null) li.dataset.porNoche = String(noche);
+    if (o.impuestosIncluidos === true || o.impuestosIncluidos === false) li.dataset.impuestos = o.impuestosIncluidos ? 'si' : 'no';
+    var href = urlSegura(o.enlace);
+    if (href) li.dataset.url = href;
+
+    li.appendChild(el('span', 'hotel-offer-provider', o.proveedor || 'Proveedor'));
+    var precio = el('span', 'hotel-offer-price');
+    var pn = noche !== null ? formatearImporte(noche, moneda) : null, pt = total !== null ? formatearImporte(total, moneda) : null;
+    if (pn || pt) {
+      if (pn) precio.appendChild(el('strong', null, pn + ' / noche'));
+      if (pt) precio.appendChild(el('small', null, pt + ' total' + (textoImpuestos(o.impuestosIncluidos) ? ' · ' + textoImpuestos(o.impuestosIncluidos) : '')));
+    } else precio.appendChild(el('small', null, 'Precio no disponible'));
+    li.appendChild(precio);
+    li.appendChild(href ? enlace('hotel-offer-link', href, 'Ver oferta ↗') : el('span', 'hotel-no-link', 'Enlace no disponible'));
+    return li;
+  }
+
+  function tarjetaHotel(h, bloque) {
+    var card = el('article', 'hotel-card');
+    marcar(card, 'hotel', h.id, h.nombre);
+    var consulta = bloque.consulta || {};
+    card.dataset.entrada = consulta.fechaEntrada || ''; card.dataset.salida = consulta.fechaSalida || '';
+
+    var top = el('div', 'hotel-top');
+    var main = el('div', 'hotel-main');
+    main.appendChild(el('div', 'hotel-name', h.nombre));
+    // Categoría, estrellas y valoración de usuarios. Sin valoración del proveedor se dice así (nunca se inventa ni se sustituye por estrellas).
+    var resenas = num(h.numeroResenas) ? h.numeroResenas.toLocaleString('es-ES') + ' reseñas' : null;
+    var meta = [h.tipoAlojamiento, num(h.estrellas) !== null ? '★'.repeat(Math.max(1, Math.min(5, Math.round(h.estrellas)))) : null];
+    if (num(h.valoracion) !== null) meta.push(decimal(h.valoracion) + (num(h.valoracionEscala) ? '/' + decimal(h.valoracionEscala) : '') + (resenas ? ' (' + resenas + ')' : ''));
+    else meta.push('Sin valoración del proveedor' + (resenas ? ' (' + resenas + ')' : ''));
+    main.appendChild(el('div', 'hotel-meta', meta.filter(Boolean).join(' · ')));
+    var ubic = [h.zona, h.distanciaCentro && 'a ' + h.distanciaCentro + ' del centro'].filter(Boolean).join(' · ');
+    if (ubic) main.appendChild(el('div', 'hotel-loc', ubic));
+    var cond = [h.habitacion, h.cancelacionGratuita ? 'Cancelación gratuita' + (h.cancelacionHasta ? ' hasta ' + h.cancelacionHasta : '') : null].filter(Boolean).join(' · ');
+    if (cond) main.appendChild(el('div', 'hotel-cond', cond));
+    top.appendChild(main);
+
+    // Precio del hotel (de su oferta principal). Con varias ofertas se resume como «desde» la más barata de las mostradas.
+    var p = h.precio || {};
+    var ofertas = ofertasOrdenadas(h);
+    var conPrecio = ofertas.filter(function (o) { return num(o.porNocheMostrado) !== null || num(o.totalMostrado) !== null; });
+    var porNoche = p.disponible ? p.porNoche : null, total = p.disponible ? p.total : null, moneda = p.moneda;
+    var desde = false;
+    if (conPrecio.length) {
+      var o0 = conPrecio[0];
+      porNoche = num(o0.porNocheMostrado); total = num(o0.totalMostrado); moneda = o0.moneda || moneda;
+      desde = conPrecio.length > 1 && conPrecio.some(function (o) { return (o.porNocheMostrado !== o0.porNocheMostrado) || (o.totalMostrado !== o0.totalMostrado); });
+    }
+    var caja = el('div', 'hotel-price');
+    var pn = formatearImporte(porNoche, moneda), pt = formatearImporte(total, moneda);
+    if (pn || pt) {
+      if (pn) caja.appendChild(el('strong', null, (desde ? 'Desde ' : '') + pn + ' / noche'));
+      if (pt) caja.appendChild(el('small', null, pt + ' total de la estancia' + (conPrecio.length ? '' : (textoImpuestos(p.impuestosIncluidos) ? ' · ' + textoImpuestos(p.impuestosIncluidos) : '')) + (p.calculado && !conPrecio.length ? ' · importe calculado' : '')));
+    } else caja.appendChild(el('small', null, 'Precio no disponible'));
+    top.appendChild(caja);
+    card.appendChild(top);
+    marcarPrecio(card, num(p.porNoche) !== null && p.disponible ? p.porNoche : (p.disponible ? p.total : null), p.moneda, num(p.porNoche) !== null && p.disponible ? 'noche' : 'total');
+
+    if (ofertas.length) {
+      var sec = el('section', 'hotel-compare');
+      sec.setAttribute('aria-label', 'Ofertas de ' + h.nombre);
+      sec.appendChild(el('h5', 'hotel-compare-title', ofertas.length > 1 ? 'Compara ofertas' : 'Oferta disponible'));
+      var lista = el('ul', 'hotel-offers');
+      ofertas.forEach(function (o) { lista.appendChild(filaOferta(h, o, bloque)); });
+      sec.appendChild(lista);
+      card.appendChild(sec);
+    } else {
+      // Sin ofertas por proveedor: solo el enlace de respaldo (ficha del buscador), sin presentarlo como oferta.
+      var href = urlSegura(h.enlace);
+      if (href) {
+        card.dataset.url = href;
+        card.appendChild(enlace('hotel-link', href, h.enlaceEsAlternativo ? 'Ver en ' + (bloque.proveedor.id === 'apify-google-hotels' ? 'Google Hoteles' : bloque.proveedor.nombre) + ' ↗' : 'Ver alojamiento ↗'));
+      } else card.appendChild(el('span', 'hotel-no-link', 'Enlace no disponible'));
+    }
+    return card;
+  }
+
+  var PESTANAS = [
+    { id: 'recomendados', titulo: 'Alojamientos recomendados', corto: 'Recomendados' },
+    { id: 'economicos', titulo: 'Alojamientos económicos', corto: 'Económicos' },
+    { id: 'especiales', titulo: 'Alojamientos especiales', corto: 'Especiales' }
+  ];
+
+  function seccionHoteles(bloque) {
+    var sec = el('section'); sec.dataset.bloque = 'hoteles'; sec.dataset.estado = bloque.estado; sec.dataset.total = String(bloque.total);
+    sec.style.marginTop = '24px';
+    sec.appendChild(el('h3', 'result-section-title hotels', 'Alojamientos'));
+    notaEstado(bloque).forEach(function (n) { sec.appendChild(n); });
+    if (!bloque.opciones.length) { sec.appendChild(detallesBloque(bloque)); return sec; }
+
+    var clas, errorClasif = null;
+    try { clas = clasificarHoteles(bloque.opciones, bloque); }
+    catch (e) { errorClasif = String(e && e.message || e); clas = { recomendados: [], economicos: [], especiales: [], monedaComparada: null, comparables: 0, resumen: null }; }
+    var cats = {}; // id de hotel → {categoria: [motivos]}
+    var orden = {}; // categoria → id → posición
+    var disponibles = PESTANAS.filter(function (t) { return clas[t.id].length; });
+    disponibles.forEach(function (t) {
+      orden[t.id] = {};
+      clas[t.id].forEach(function (e, i) {
+        (cats[e.hotel.id] = cats[e.hotel.id] || {})[t.id] = e.motivos; orden[t.id][e.hotel.id] = i;
+      });
+    });
+
+    var contenedor = el('div', 'hotel-category-grid');
+    var lista = el('div', 'hotel-results');
+    var tarjetas = {};
+    bloque.opciones.forEach(function (h, i) {
+      var card = tarjetaHotel(h, bloque);
+      card.dataset.cats = Object.keys(cats[h.id] || {}).join(' ');
+      card.dataset.pos = String(i);
+      var por = cats[h.id] || {};
+      Object.keys(por).forEach(function (c) {
+        var ul = el('ul', 'hotel-motivos'); ul.dataset.cat = c;
+        por[c].forEach(function (m) { ul.appendChild(el('li', null, m)); });
+        var top = card.querySelector('.hotel-main');
+        if (top) top.appendChild(ul);
+      });
+      tarjetas[h.id] = card; lista.appendChild(card);
+    });
+
+    function activar(id) {
+      lista.dataset.tab = id;
+      var botones = contenedor.querySelectorAll('[role="tab"]');
+      Array.prototype.forEach.call(botones, function (b) {
+        var on = b.dataset.tab === id; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+      });
+      bloque.opciones.forEach(function (h, i) {
+        var card = tarjetas[h.id];
+        var visible = id === 'todos' || !!(cats[h.id] && cats[h.id][id]);
+        card.hidden = !visible;
+        card.style.order = String(id === 'todos' ? i : (orden[id] && orden[id][h.id] !== undefined ? orden[id][h.id] : i));
+      });
+      var nota = contenedor.querySelector('.hotel-tab-nota');
+      if (nota) nota.textContent = id === 'economicos' && clas.monedaComparada
+        ? 'Comparados ' + clas.comparables + ' alojamientos con importes equivalentes (' + clas.monedaComparada + ', por noche, misma base de impuestos).'
+        : id === 'todos' ? 'Todos los alojamientos devueltos por el proveedor, en su orden original.' : '';
+    }
+
+    if (disponibles.length) {
+      var barra = el('div', 'hotel-tabs'); barra.setAttribute('role', 'tablist'); barra.setAttribute('aria-label', 'Clasificación de alojamientos');
+      var defs = disponibles.concat([{ id: 'todos', titulo: 'Todos los alojamientos', corto: 'Todos' }]);
+      defs.forEach(function (t) {
+        var b = el('button', 'hotel-tab', null); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.tab = t.id; b.title = t.titulo;
+        b.appendChild(document.createTextNode(t.corto));
+        b.appendChild(el('span', 'hotel-tab-n', String(t.id === 'todos' ? bloque.opciones.length : clas[t.id].length)));
+        b.addEventListener('click', function () { activar(t.id); });
+        barra.appendChild(b);
+      });
+      contenedor.appendChild(barra);
+      contenedor.appendChild(el('p', 'hotel-tab-nota', ''));
+    }
+    // Una categoría que no aparece se explica con datos reales de ESTA búsqueda; nunca desaparece sin motivo.
+    var ausentes = PESTANAS.filter(function (t) { return !clas[t.id].length; }).map(function (t) { return t.corto; });
+    if (ausentes.length && !errorClasif) {
+      var r = clas.resumen || {};
+      var motivos = [];
+      if (!clas.economicos.length) motivos.push(r.conPrecio ? 'Económicos: de ' + r.conPrecio + ' alojamientos con precio, ninguno tiene un importe comparable por noche (misma moneda y misma base de impuestos)' : 'Económicos: ningún alojamiento tiene precio publicado');
+      if (!clas.recomendados.length) motivos.push('Recomendados: ninguno alcanza la calidad mínima (valoración ≥ 7,8/10 con ≥ 20 reseñas, o 4+ estrellas sin valoración)');
+      if (!clas.especiales.length) motivos.push('Especiales: ningún alojamiento declara datos que lo acrediten (5 estrellas, boutique, resort, histórico o ubicación excepcional)');
+      var nota = el('p', 'hotel-tab-ausentes', 'Sin pestaña — ' + motivos.join(' · '));
+      contenedor.appendChild(nota);
+    }
+    if (errorClasif) contenedor.appendChild(el('p', 'hotel-tab-ausentes', 'No se pudo clasificar los alojamientos (' + errorClasif + '); se muestran todos.'));
+    contenedor.appendChild(lista);
+    contenedor.appendChild(detallesBloque(bloque));
+    sec.appendChild(contenedor);
+    activar(disponibles.length ? disponibles[0].id : 'todos');
+    return sec;
+  }
+
+  /* ---------- ACTIVIDADES ---------- */
+
+  function tarjetaActividad(a) {
+    var card = el('article', 'activity-card');
+    marcar(card, 'activity', a.id, a.nombre);
+    var main = el('div', 'activity-main');
+    main.appendChild(el('div', 'activity-name', a.nombre));
+    var det = [a.tipo, a.duracion, num(a.valoracion) !== null ? decimal(a.valoracion) + (num(a.numeroResenas) ? ' (' + a.numeroResenas.toLocaleString('es-ES') + ' reseñas)' : '') : null,
+      a.plataforma, a.cancelacionGratuita ? 'Cancelación gratuita' : null].filter(Boolean);
+    main.appendChild(el('div', 'activity-detail', det.join(' — ')));
+    card.appendChild(main);
+    var pr = a.precio || {};
+    var badge;
+    if (pr.esGratis) { badge = el('div', 'activity-price-badge free', 'GRATUITA'); badge.setAttribute('aria-label', 'Actividad anunciada como gratuita'); card.classList.add('is-free'); card.dataset.base = 'gratis'; }
+    else if (num(pr.importe) !== null) {
+      badge = el('div', 'activity-price-badge from', 'DESDE ' + formatearImporte(pr.importe, pr.moneda));
+      badge.setAttribute('aria-label', 'Precio anunciado'); card.classList.add('is-paid'); marcarPrecio(card, pr.importe, pr.moneda, 'desde');
+    } else { badge = el('div', 'activity-price-badge unknown', 'PRECIO NO DISPONIBLE'); badge.setAttribute('aria-label', 'Precio no facilitado por el proveedor'); }
+    card.appendChild(badge);
+    var href = urlSegura(a.enlace);
+    if (href) { card.dataset.url = href; card.appendChild(enlace('activity-link', href, 'Ver actividad ↗')); }
+    return card;
+  }
+
+  function seccionActividades(bloque) {
+    var sec = el('section'); sec.dataset.bloque = 'actividades'; sec.dataset.estado = bloque.estado; sec.dataset.total = String(bloque.total);
+    sec.style.marginTop = '24px';
+    sec.appendChild(el('h3', 'result-section-title activities', 'Actividades'));
+    notaEstado(bloque).forEach(function (n) { sec.appendChild(n); });
+    if (bloque.opciones.length) {
+      var lista = el('div', 'activity-results');
+      bloque.opciones.forEach(function (a) { lista.appendChild(tarjetaActividad(a)); });
+      sec.appendChild(lista);
+    }
+    sec.appendChild(detallesBloque(bloque));
+    return sec;
+  }
+
+  /* ---------- paneles ---------- */
+
+  var SECCION = { vuelos: seccionVuelos, hoteles: seccionHoteles, actividades: seccionActividades };
+
+  /** Varias secciones del mismo tipo (p. ej. una por ciudad) se agrupan bajo el título de su destino. */
+  function nodosDeTipo(tipo, bloques) {
+    if (!bloques.length) return [];
+    if (tipo === 'vuelos' || bloques.length === 1) return bloques.map(SECCION[tipo]);
+    return bloques.map(function (b) {
+      var sec = el('section', 'multicity-section'); sec.style.marginTop = '28px';
+      sec.appendChild(el('h3', 'multicity-title', (b.consulta && b.consulta.destino) || 'Destino'));
+      sec.appendChild(SECCION[tipo](b));
+      return sec;
+    });
+  }
+
+  function hayResultados(r) {
+    return !!r && typeof r === 'object' && TIPOS.some(function (t) { return Array.isArray(r[t]) && r[t].length > 0; });
+  }
+
+  /** { vuelos:[nodos], hoteles:[nodos], actividades:[nodos], conteos:{…}, bloques:{…} }: solo los tipos con bloques en esta respuesta. */
+  function paneles(r) {
+    var out = { vuelos: [], hoteles: [], actividades: [], conteos: { vuelos: 0, hoteles: 0, actividades: 0 } };
+    if (!r) return out;
+    TIPOS.forEach(function (t) {
+      var bloques = Array.isArray(r[t]) ? r[t] : [];
+      out[t] = nodosDeTipo(t, bloques);
+      out.conteos[t] = bloques.reduce(function (n, b) { return n + (b.opciones ? b.opciones.length : 0); }, 0);
+    });
+    return out;
+  }
+
+  /**
+   * Para la portada (sin pestañas): cada tipo en su contenedor [data-panel-tipo]. Solo se sustituyen los tipos que trae esta
+   * respuesta; un seguimiento sin búsquedas (o solo de hoteles) no borra el resto de tarjetas ya mostradas.
+   */
+  function renderizar(r, destino) {
+    var p = paneles(r);
+    TIPOS.forEach(function (t) {
+      if (!p[t].length) return;
+      Array.prototype.forEach.call(destino.querySelectorAll('[data-panel-tipo="' + t + '"]'), function (n) { n.remove(); });
+      var caja = el('div'); caja.dataset.panelTipo = t;
+      p[t].forEach(function (n) { caja.appendChild(n); });
+      destino.appendChild(caja);
+    });
+    return p.conteos;
+  }
+
+  global.MogavelDatos = {
+    hayResultados: hayResultados, paneles: paneles, renderizar: renderizar, clasificarHoteles: clasificarHoteles,
+    formatearImporte: formatearImporte, TIPOS: TIPOS
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.MogavelDatos;
+})(typeof window !== 'undefined' ? window : globalThis);

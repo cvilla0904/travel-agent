@@ -5,7 +5,7 @@
  * salen de `variantesCiudad()` (ciudades.ts), la misma fuente que usa Booking; aquí no hay tabla propia.
  */
 import { normalizarTexto, variantesCiudad, consultaProveedorParaCiudad, datosCiudad } from './ciudades.js';
-import { extraerPrecio, esGratisVerificado } from './precios-actividades.js';
+import { extraerPrecio, esGratisVerificado, extraerMoneda } from './precios-actividades.js';
 
 /** Quita los decorados que algunos proveedores añaden a la ciudad ("Things to do Vienna"). */
 function limpiarCiudadProveedor(ciudad: string): string {
@@ -71,7 +71,8 @@ export type EvaluacionUbicacion = {
  * Una etiqueta de otra ciudad NUNCA se reescribe: si se acepta por coordenadas se conserva la original.
  */
 export function evaluarUbicacionActividad(actividad: any, ciudad: string): EvaluacionUbicacion {
-  const nombresValidos = variantesCiudad(ciudad);
+  const esExtra = nombreEspanolActividades(ciudad);
+  const nombresValidos = esExtra ? [...new Set([...variantesCiudad(ciudad), normalizarTexto(esExtra)])] : variantesCiudad(ciudad);
   const ciudadProveedor = actividad?.city == null || String(actividad.city).trim() === '' ? null : String(actividad.city);
   if (nombresValidos.length === 0) return { ok: false, motivo: 'sin_ciudad_ni_mencion', ciudadProveedor };
 
@@ -182,7 +183,7 @@ export function actividadParaMultidestino(actividad: any, tiposPorDefecto: strin
     precio: extraerPrecio(actividad),
     esGratis: esGratisVerificado(actividad),
     precioTexto: typeof actividad.priceText === 'string' ? actividad.priceText : typeof actividad.priceLabel === 'string' ? actividad.priceLabel : null,
-    moneda: typeof actividad.priceCurrency === 'string' && actividad.priceCurrency.trim() ? actividad.priceCurrency.trim().toUpperCase() : 'EUR',
+    moneda: extraerMoneda(actividad),
     valoracion: Number(actividad.rating ?? 0) || 0,
     numeroResenas: Number(actividad.reviewCount ?? 0) || 0,
     duracion: actividad.durationText ?? '',
@@ -213,6 +214,31 @@ const ALIASES_DESTINO: Record<string, string[]> = {
   madrid: ['Madrid'],
 };
 
+/**
+ * Nombre en español de ciudades del catálogo que NO están en la tabla curada de ciudades.ts y cuyo nombre español difiere del
+ * inglés/local. El catálogo guarda un único nombre por ciudad (`datosCiudad().es` = el nombre principal de GeoNames, p. ej.
+ * «Bucharest»), así que sin esta tabla el actor de Civitatis, que publica /es/bucarest/, solo recibe «Bucharest» (mismo problema
+ * documentado para Bruselas). Clave: nombres normalizados (cualquier idioma) → nombre español. Solo se añaden nombres españoles
+ * seguros; no es una lista exhaustiva (ver informe: otras ciudades del catálogo pueden necesitar la misma entrada).
+ */
+const NOMBRE_ES_ACTIVIDADES: Array<{ es: string; nombres: string[] }> = [
+  { es: 'Bucarest', nombres: ['bucharest', 'bucarest', 'bucuresti'] },
+  { es: 'Belgrado', nombres: ['belgrade', 'belgrado', 'beograd'] },
+  { es: 'Estocolmo', nombres: ['stockholm', 'estocolmo'] },
+  { es: 'Sofía', nombres: ['sofia', 'sofía'] },
+  { es: 'Liubliana', nombres: ['ljubljana', 'liubliana'] },
+  { es: 'Dublín', nombres: ['dublin', 'dublín'] },
+  { es: 'Kiev', nombres: ['kyiv', 'kiev'] },
+  { es: 'Reikiavik', nombres: ['reykjavik', 'reikiavik'] },
+];
+
+/** Nombre español adicional (si la tabla lo conoce) para el destino escrito, o null. */
+export function nombreEspanolActividades(ciudad: string): string | null {
+  const base = normalizarTexto(String(ciudad ?? '').split(',')[0] ?? '');
+  if (!base) return null;
+  return NOMBRE_ES_ACTIVIDADES.find((g) => g.nombres.includes(base))?.es ?? null;
+}
+
 export function consultasActividadesParaDestino(destino: string): string[] {
   const limpio = destino.trim();
   const clave = limpio.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -224,7 +250,8 @@ export function consultasActividadesParaDestino(destino: string): string[] {
   const datos = datosCiudad(limpio);
   if (datos) {
     const vistos = new Set<string>();
-    return [limpio, datos.es, datos.en].filter((n) => {
+    const esExtra = nombreEspanolActividades(limpio);
+    return [limpio, datos.es, ...(esExtra ? [esExtra] : []), datos.en].filter((n) => {
       const k = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       return !vistos.has(k) && !!vistos.add(k);
     });
