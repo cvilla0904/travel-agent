@@ -34,6 +34,14 @@ export interface AeropuertoResuelto {
   entrada: string;
   /** Aviso legible si el aeropuerto no es de la propia ciudad (aeropuerto de acceso). */
   aviso?: string;
+  /**
+   * Qué eligió el usuario. 'aeropuerto': un aeropuerto concreto (código IATA, aeropuerto del autocompletado o «X Airport») y se
+   * respeta tal cual. 'ciudad': una ciudad (el aeropuerto es solo su principal) y puede ampliarse a los de su zona (aeropuertos-cercanos.ts).
+   * Ausente = 'aeropuerto' (no se amplía nada).
+   */
+  alcance?: 'aeropuerto' | 'ciudad';
+  /** Ciudad del catálogo cuando alcance = 'ciudad' (para calcular distancias desde su centro). */
+  ciudad?: { id: string; pais: string };
 }
 
 const PALABRAS_AEROPUERTO = /\b(?:airport|aeropuerto|aeroport|aeroporto|aeroporto|flughafen|aeroport internacional|international|internacional|intl)\b/g;
@@ -54,13 +62,13 @@ function elegirPrincipal(iatas: string[]): string | undefined {
 }
 
 /** Aeropuerto principal de la ciudad que tiene ese código IATA de CIUDAD («PAR» → CDG), o undefined si no es un código de ciudad. */
-function aeropuertoDeCodigoCiudad(cat: Catalogo, codigo: string): string | undefined {
+function aeropuertoDeCodigoCiudad(cat: Catalogo, codigo: string): { iata: string; ciudad: { id: string; pais: string } } | undefined {
   const c = codigo.toUpperCase();
   if (cat.aeropuertoPorIata(c)) return undefined; // es un aeropuerto: se usa tal cual
   for (const e of cat.entradas(c.toLowerCase())) {
     if (e[0] !== 'c') continue;
     const ciudad = cat.ciudad(e[1], e[2]);
-    if (ciudad?.codigoCiudad === c && ciudad.aeropuertos.length) return elegirPrincipal(ciudad.aeropuertos);
+    if (ciudad?.codigoCiudad === c && ciudad.aeropuertos.length) return { iata: elegirPrincipal(ciudad.aeropuertos)!, ciudad: { id: ciudad.id, pais: ciudad.pais } };
   }
   return undefined;
 }
@@ -88,7 +96,7 @@ function desdeCatalogo(cat: Catalogo, consulta: string, pais?: string): Aeropuer
   for (const r of resultados) {
     if (r.tipo === 'aeropuerto' && r.id.startsWith('iata:')) {
       const iata = r.id.slice(5).toUpperCase();
-      return { iata, ...datosAeropuerto(cat, iata), via: 'catalogo-aeropuerto', entrada: consulta };
+      return { iata, ...datosAeropuerto(cat, iata), via: 'catalogo-aeropuerto', entrada: consulta, alcance: 'aeropuerto' };
     }
     if (r.tipo !== 'ciudad') continue;
     // Solo ciudades cuyo nombre coincide de verdad con lo escrito (no un prefijo de otra: «Bru» → Brugge).
@@ -96,14 +104,14 @@ function desdeCatalogo(cat: Catalogo, consulta: string, pais?: string): Aeropuer
     if (r.coincidencia !== 'exacta' && !nombres.includes(claveConsulta)) continue;
     if (r.aeropuertos?.length) {
       const iata = elegirPrincipal(r.aeropuertos)!;
-      return { iata, ...datosAeropuerto(cat, iata), via: 'catalogo-ciudad', entrada: consulta };
+      return { iata, ...datosAeropuerto(cat, iata), via: 'catalogo-ciudad', entrada: consulta, alcance: 'ciudad', ...(r.codigoPais ? { ciudad: { id: r.id, pais: r.codigoPais } } : {}) };
     }
     if (r.codigoPais) {
       const ciudad = cat.ciudad(r.id, r.codigoPais);
       const acceso = ciudad ? accesoAereoDeCiudad(cat, ciudad).acceso[0] : undefined;
       if (acceso) {
         return {
-          iata: acceso.iata, nombre: acceso.nombre, via: 'catalogo-acceso', entrada: consulta,
+          iata: acceso.iata, nombre: acceso.nombre, via: 'catalogo-acceso', entrada: consulta, alcance: 'aeropuerto',
           aviso: `${r.nombre} no tiene aeropuerto propio: se usa ${acceso.nombre} (${acceso.iata}), a unos ${acceso.distanciaKm} km.`,
         };
       }
@@ -118,23 +126,23 @@ export function aeropuertoDeDestinoSeleccionado(d: DestinoSeleccionado, cat: Cat
   const entrada = d.nombre;
   if (d.id.startsWith('iata:')) {
     const iata = d.id.slice(5).toUpperCase();
-    return { iata, ...datosAeropuerto(cat, iata), via: 'fijado', entrada };
+    return { iata, ...datosAeropuerto(cat, iata), via: 'fijado', entrada, alcance: 'aeropuerto' };
   }
   if (d.id.startsWith('ed:')) {
     const ed = destinoEditorial(d.id);
     const iata = ed?.aeropuertos[0];
-    return iata ? { iata, ...datosAeropuerto(cat, iata), via: 'fijado', entrada, aviso: `${ed!.nombre} no tiene aeropuerto propio: se usa ${iata}.` } : undefined;
+    return iata ? { iata, ...datosAeropuerto(cat, iata), via: 'fijado', entrada, alcance: 'aeropuerto', aviso: `${ed!.nombre} no tiene aeropuerto propio: se usa ${iata}.` } : undefined;
   }
   if (d.id.startsWith('gn:') && d.codigoPais) {
     const ciudad = cat.ciudad(d.id, d.codigoPais.toUpperCase());
     if (!ciudad) return undefined;
     if (ciudad.aeropuertos.length) {
       const iata = elegirPrincipal(ciudad.aeropuertos)!;
-      return { iata, ...datosAeropuerto(cat, iata), via: 'fijado', entrada };
+      return { iata, ...datosAeropuerto(cat, iata), via: 'fijado', entrada, alcance: 'ciudad', ciudad: { id: ciudad.id, pais: ciudad.pais } };
     }
     const acceso = accesoAereoDeCiudad(cat, ciudad).acceso[0];
     return acceso
-      ? { iata: acceso.iata, nombre: acceso.nombre, via: 'fijado', entrada, aviso: `${ciudad.nombre} no tiene aeropuerto propio: se usa ${acceso.nombre} (${acceso.iata}), a unos ${acceso.distanciaKm} km.` }
+      ? { iata: acceso.iata, nombre: acceso.nombre, via: 'fijado', entrada, alcance: 'aeropuerto', aviso: `${ciudad.nombre} no tiene aeropuerto propio: se usa ${acceso.nombre} (${acceso.iata}), a unos ${acceso.distanciaKm} km.` }
       : undefined;
   }
   return undefined;
@@ -152,10 +160,10 @@ export function resolverAeropuertoVuelo(valor: string, campo: string, cat?: Cata
   // 1. Código IATA, solo o entre paréntesis. Un código de ciudad se traduce a su aeropuerto principal.
   const codigoEscrito = /^[A-Za-z]{3}$/.test(entrada) ? entrada : entrada.match(/\(([A-Za-z]{3})\)\s*$/)?.[1];
   if (codigoEscrito) {
-    let principal: string | undefined;
+    let principal: { iata: string; ciudad: { id: string; pais: string } } | undefined;
     try { principal = catalogo ? aeropuertoDeCodigoCiudad(catalogo, codigoEscrito) : undefined; } catch { principal = undefined; }
-    if (principal) return { iata: principal, ...(catalogo ? datosAeropuerto(catalogo, principal) : {}), via: 'iata', entrada, aviso: `${codigoEscrito.toUpperCase()} es un código de ciudad: se usa su aeropuerto principal ${principal}.` };
-    return { iata: codigoEscrito.toUpperCase(), via: 'iata', entrada };
+    if (principal) return { iata: principal.iata, ...(catalogo ? datosAeropuerto(catalogo, principal.iata) : {}), via: 'iata', entrada, alcance: 'ciudad', ciudad: principal.ciudad, aviso: `${codigoEscrito.toUpperCase()} es un código de ciudad: se usa su aeropuerto principal ${principal.iata}.` };
+    return { iata: codigoEscrito.toUpperCase(), via: 'iata', entrada, alcance: 'aeropuerto' };
   }
 
   const base = nombreBaseCiudad(entrada);
@@ -175,12 +183,14 @@ export function resolverAeropuertoVuelo(valor: string, campo: string, cat?: Cata
     try {
       if (nombraAeropuerto(entrada)) {
         const a = aeropuertoPorNombre(catalogo, entrada);
-        if (a) return { iata: a.iata, nombre: a.nombre, via: 'catalogo-aeropuerto', entrada };
+        if (a) return { iata: a.iata, nombre: a.nombre, via: 'catalogo-aeropuerto', entrada, alcance: 'aeropuerto' };
       }
       const sinPalabra = quitarPalabrasAeropuerto(entrada);
       const candidatas = [...new Set([entrada, base, sinPalabra, quitarPalabrasAeropuerto(base), consultaProveedorParaCiudad(entrada)].filter((c) => c && c.length >= 3))];
       for (const c of candidatas) {
         const r = desdeCatalogo(catalogo, c);
+        // «Bratislava Airport» nombra un aeropuerto aunque se resuelva por la ciudad: se respeta ese aeropuerto, no se amplía.
+        if (r && nombraAeropuerto(entrada)) { delete r.ciudad; r.alcance = 'aeropuerto'; }
         if (r) return { ...r, via: c === consultaProveedorParaCiudad(entrada) && c !== entrada && c !== base ? 'catalogo-traduccion' : r.via, entrada };
       }
     } catch { /* catálogo no disponible o ilegible */ }

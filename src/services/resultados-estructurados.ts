@@ -55,6 +55,12 @@ export interface SegmentoVuelo {
   numeroVuelo: string | null;
 }
 export interface TramoVuelo { fecha: string | null; duracionMinutos: number | null; escalas: number | null; diasLlegada: number | null; segmentos: SegmentoVuelo[] }
+/**
+ * Aeropuerto REAL del lado del destino pedido (llegada de la ida; salida de la vuelta en «Solo vuelta»), según el proveedor.
+ * relacion: solicitado = el aeropuerto elegido o principal de la ciudad; propio = otro aeropuerto de la misma ciudad; cercano =
+ * aeropuerto de otra ciudad. distanciaKm = línea recta aproximada al centro de la ciudad pedida (catálogo geográfico), nunca del proveedor.
+ */
+export interface AeropuertoVueloInfo { codigo: string; nombre: string | null; relacion: 'solicitado' | 'propio' | 'cercano'; distanciaKm: number | null }
 export interface VueloOpcion {
   id: string;
   aerolineas: string[];
@@ -64,6 +70,7 @@ export interface VueloOpcion {
   precio: Importe & { porPersona: number | null };
   ida: TramoVuelo | null;
   vuelta: TramoVuelo | null;
+  aeropuertoDestino: AeropuertoVueloInfo | null;
   enlace: string | null;
   /** true si el enlace es una búsqueda en Google Flights y no una oferta concreta. */
   enlaceEsBusqueda: boolean;
@@ -245,6 +252,10 @@ export function bloqueVuelos(r: any): BloqueVuelos {
     if (vuelta && Number.isFinite(v.escalasVuelta)) vuelta.escalas = v.escalasVuelta;
     const enlace = url(v.enlace);
     const importe = positivo(v.precioTotal);
+    const ad = v.aeropuertoDestino;
+    const aeropuertoDestino: AeropuertoVueloInfo | null = ad && esIata(ad.iata)
+      ? { codigo: ad.iata, nombre: texto(ad.nombre), relacion: ad.relacion === 'propio' || ad.relacion === 'cercano' ? ad.relacion : 'solicitado', distanciaKm: Number.isFinite(ad.distanciaKm) ? Number(ad.distanciaKm) : null }
+      : null;
     const aerolineas = String(v.aerolinea ?? '').split(/\s*\+\s*/).map((a) => a.trim()).filter(Boolean);
     return {
       id: `vu-${huella(aerolineas.join('+'), v.tipo, ida?.fecha, vuelta?.fecha, ida?.segmentos[0]?.salida.hora, ida?.segmentos[0]?.numeroVuelo, importe, enlace)}`,
@@ -255,6 +266,7 @@ export function bloqueVuelos(r: any): BloqueVuelos {
       precio: { importe, moneda: importe === null ? null : monedaIso(v.moneda), porPersona: positivo(v.precioPorPersona) },
       ida,
       vuelta,
+      aeropuertoDestino,
       enlace,
       enlaceEsBusqueda: /google\.com\/travel\/flights/i.test(enlace ?? ''),
     };

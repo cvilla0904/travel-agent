@@ -130,7 +130,7 @@
     return leg;
   }
 
-  function tarjetaVuelo(v) {
+  function tarjetaVuelo(v, lugar) {
     var card = el('article', 'flight-card');
     var titulo = (v.aerolineas && v.aerolineas.length ? v.aerolineas.join(' + ') : 'Aerolínea no indicada');
     // Una opción de UN solo sentido nunca se presenta como viaje de ida y vuelta: ni en la etiqueta del precio ni en el Trip Builder.
@@ -147,6 +147,19 @@
     if (ida) it.appendChild(ida);
     if (vuelta) it.appendChild(vuelta);
     main.appendChild(it);
+    // Aeropuerto real del lado del destino pedido: si no es el solicitado, se dice cuál es, de qué ciudad y a qué distancia (línea recta
+    // aproximada, calculada con el catálogo; el proveedor no da distancias). Un vuelo a otro aeropuerto nunca se presenta como vuelo al pedido.
+    var ad = v.aeropuertoDestino;
+    if (ad && ad.codigo) card.dataset.aeropuerto = ad.codigo;
+    if (ad && ad.codigo && ad.relacion && ad.relacion !== 'solicitado') {
+      var verbo = tramoUnico === 'vuelta' ? 'Sale de' : 'Llega a';
+      var cual = (ad.nombre ? ad.nombre + ' ' : '') + '(' + ad.codigo + ')';
+      var donde = ad.relacion === 'propio' ? 'otro aeropuerto de ' + (lugar || 'la ciudad pedida')
+        : 'aeropuerto cercano a ' + (lugar || 'el destino pedido') + (num(ad.distanciaKm) !== null ? ' · a unos ' + Math.round(ad.distanciaKm) + ' km (línea recta aproximada)' : '');
+      var chip = el('div', 'flight-alt-airport', verbo + ' ' + cual + ' · ' + donde);
+      chip.dataset.relacion = ad.relacion;
+      main.appendChild(chip);
+    }
     var extra = [v.tipo, v.esDirecto === true ? 'Vuelo directo' : null,
       v.precio && num(v.precio.porPersona) !== null ? formatearImporte(v.precio.porPersona, v.precio.moneda) + ' por persona' : null].filter(Boolean);
     if (extra.length) main.appendChild(el('div', 'flight-extra', extra.join(' · ')));
@@ -186,7 +199,7 @@
     }
     if (bloque.opciones.length) {
       var lista = el('div', 'flight-results');
-      bloque.opciones.forEach(function (v) { lista.appendChild(tarjetaVuelo(v)); });
+      bloque.opciones.forEach(function (v) { lista.appendChild(tarjetaVuelo(v, c.destino && c.destino.texto)); });
       sec.appendChild(lista);
     }
     sec.appendChild(detallesBloque(bloque));

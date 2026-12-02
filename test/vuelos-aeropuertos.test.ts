@@ -36,18 +36,19 @@ test('un destino sin aeropuerto propio usa el de acceso y lo avisa; un destino d
   assert.throws(() => resolverAeropuertoVuelo('Xyzzyland', 'destino'), /No he podido identificar el aeropuerto IATA/);
 });
 
-const filas = (extra: Record<string, unknown> = {}) => [{
+/** Fila del actor para la búsqueda recibida: sale y llega de los primeros códigos pedidos (así el aeropuerto real coincide con lo buscado). */
+const filas = (entrada: any) => [{
   price: 120, currency: 'EUR', airlines: 'Aerolínea Ficticia',
-  departure_airport: { name: 'A', id: 'AAA', time: '2027-03-10 08:00' }, arrival_airport: { name: 'B', id: 'BBB', time: '2027-03-10 10:00' },
-  duration: '2 h', stops: 0, flight_number: 'XX 1', ...extra,
+  departure_airport: { name: 'A', id: String(entrada.departure_id).split(',')[0], time: '2027-03-10 08:00' }, arrival_airport: { name: 'B', id: String(entrada.arrival_id).split(',')[0], time: '2027-03-10 10:00' },
+  duration: '2 h', stops: 0, flight_number: 'XX 1',
 }];
 
 /** Cliente de Apify falso que registra el input real que recibiría el actor. */
 function conActorFalso() {
   const entradas: any[] = [];
   const cliente = {
-    actor: () => ({ call: async (input: any) => { entradas.push(input); return { id: 'r', status: 'SUCCEEDED', defaultDatasetId: 'd' }; } }),
-    dataset: () => ({ listItems: async () => ({ items: filas() }) }),
+    actor: () => ({ call: async (input: any) => { entradas.push(input); return { id: 'r', status: 'SUCCEEDED', defaultDatasetId: String(entradas.length - 1) }; } }),
+    dataset: (id: string) => ({ listItems: async () => ({ items: filas(entradas[Number(id)]) }) }),
   };
   process.env.APIFY_API_TOKEN = 'x';
   console.info = () => {};
@@ -57,20 +58,22 @@ function conActorFalso() {
 const viaje = (origen: string, destino: string, extra: Record<string, unknown> = {}) =>
   ({ origen, destino, fechaIda: '2027-03-10', fechaVuelta: '2027-03-17', pasajeros: 2, ...extra });
 
-test('Madrid → Bruselas: el actor recibe MAD→BRU (ida) y BRU→MAD (vuelta) con sus fechas y pasajeros', async () => {
+test('Madrid → Bruselas (ciudad): una sola ejecución por sentido; el actor recibe BRU primero y sus aeropuertos de la zona, con fechas y pasajeros', async () => {
   const { entradas, buscar } = conActorFalso();
   const r = await buscarVuelosConEstado(viaje('Madrid', 'Bruselas'), { buscar });
   assert.equal(r.estado, 'ok');
+  assert.equal(entradas.length, 2, 'ampliar aeropuertos no añade llamadas');
   const ida = entradas.find((e) => e.departure_id === 'MAD')!;
-  const vuelta = entradas.find((e) => e.departure_id === 'BRU')!;
-  assert.deepEqual([ida.arrival_id, ida.outbound_date, ida.adults], ['BRU', '2027-03-10', 2]);
-  assert.deepEqual([vuelta.arrival_id, vuelta.outbound_date, vuelta.adults], ['MAD', '2027-03-17', 2]);
+  const vuelta = entradas.find((e) => e.arrival_id === 'MAD')!;
+  assert.deepEqual([ida.arrival_id, ida.outbound_date, ida.adults], ['BRU,ANR,CRL', '2027-03-10', 2]);
+  assert.deepEqual([vuelta.departure_id, vuelta.outbound_date, vuelta.adults], ['BRU,ANR,CRL', '2027-03-17', 2]);
   assert.equal(r.aeropuertoDestino, 'BRU');
   assert.equal(r.aeropuertoOrigen, 'MAD');
 });
 
 test('Barcelona → Sarajevo: BCN↔SJJ; Madrid → París: MAD↔CDG; Madrid → Brussels Airport: MAD↔BRU', async () => {
-  for (const [o, d, a, b] of [['Barcelona', 'Sarajevo', 'BCN', 'SJJ'], ['Madrid', 'París', 'MAD', 'CDG'], ['Madrid', 'Brussels Airport', 'MAD', 'BRU']] as const) {
+  // París es una ciudad con varios aeropuertos (se amplía); «Brussels Airport» es un aeropuerto elegido expresamente (se respeta tal cual).
+  for (const [o, d, a, b] of [['Barcelona', 'Sarajevo', 'BCN', 'SJJ'], ['Madrid', 'París', 'MAD', 'CDG,ORY'], ['Madrid', 'Brussels Airport', 'MAD', 'BRU']] as const) {
     const { entradas, buscar } = conActorFalso();
     const r = await buscarVuelosConEstado(viaje(o, d), { buscar });
     assert.equal(r.estado, 'ok', `${o}→${d}`);
@@ -91,8 +94,10 @@ test('aeropuerto fijado por el servidor: el modelo no puede sustituir BRU/SJJ de
     const { entradas, buscar } = conActorFalso();
     const r = await conDestinoFijado(sel, () => buscarVuelosConEstado(viaje(o, d, extra), { buscar }));
     assert.equal(r.aeropuertoDestino, esperado, `${d} ${JSON.stringify(extra)}`);
-    assert.ok(entradas.every((e) => e.departure_id === esperado || e.arrival_id === esperado));
-    assert.equal(entradas.find((e) => e.departure_id !== esperado)!.departure_id, resolverAeropuertoVuelo(o, 'origen').iata, 'el origen no se toca');
+    // El principal es el del destino elegido (BRU/SJJ), siempre el primero; lo que escribió el modelo (CRL, ZYX, ZAG) no lo sustituye.
+    const principal = (v: string) => v.split(',')[0];
+    assert.ok(entradas.every((e) => principal(e.departure_id) === esperado || principal(e.arrival_id) === esperado));
+    assert.equal(entradas.find((e) => principal(e.departure_id) !== esperado)!.departure_id, resolverAeropuertoVuelo(o, 'origen').iata, 'el origen no se toca');
   }
 });
 

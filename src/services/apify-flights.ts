@@ -45,7 +45,19 @@ export type BuscarVuelosApifyParams = {
   fechaIda: string;
   fechaVuelta?: string;
   pasajeros: number;
+  /**
+   * Varios aeropuertos por extremo (códigos IATA, el solicitado primero). El actor los busca «en una sola ejecución» con los
+   * códigos separados por comas, así que NO añaden llamadas. Si faltan, se usa el único aeropuerto resuelto de `origen`/`destino`.
+   */
+  aeropuertosOrigen?: string[];
+  aeropuertosDestino?: string[];
 };
+
+/** «BTS,VIE»: solo códigos IATA válidos, sin repetidos y como mucho 4 (el actor no impone el tope; lo impone Mogavel). */
+export function codigosParaActor(codigos: string[] | undefined, unico: string): string {
+  const validos = [...new Set((codigos ?? []).map((c) => String(c).trim().toUpperCase()).filter((c) => /^[A-Z]{3}$/.test(c)))].slice(0, 4);
+  return validos.length ? validos.join(',') : unico;
+}
 
 export function resolverAeropuerto(value: string, campo: string): string {
   return resolverAeropuertoVuelo(value, campo).iata;
@@ -177,8 +189,8 @@ export async function buscarVuelosApify(
   // Ida y vuelta se consultan por separado desde buscar_vuelos, de modo que
   // cada ejecución representa una sola dirección y una fecha inequívoca.
   const actorInput = {
-    departure_id: origin,
-    arrival_id: destination,
+    departure_id: codigosParaActor(params.aeropuertosOrigen, origin),
+    arrival_id: codigosParaActor(params.aeropuertosDestino, destination),
     outbound_date: params.fechaIda,
     adults,
     currency: 'EUR',

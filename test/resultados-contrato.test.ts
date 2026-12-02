@@ -27,9 +27,16 @@ const filaVuelo = (extra: Record<string, unknown> = {}) => ({
   departs: '2027-03-10 08:05', arrives: '2027-03-10 10:30', ...extra,
 });
 function vuelosFalsos(filas: any[] | (() => any[]), registro: any[] = []) {
+  // Las filas describen la IDA; para la búsqueda en sentido contrario el actor devolvería el trayecto inverso (otro aeropuerto de salida y llegada).
+  const sentido = (fila: any, entrada: any) => {
+    const sale = fila?.departure_airport?.id;
+    if (!sale || String(entrada.departure_id).split(',')[0] === sale) return fila;
+    return { ...fila, departure_airport: fila.arrival_airport, arrival_airport: fila.departure_airport };
+  };
+  const entradas: any[] = [];
   const cliente = {
-    actor: () => ({ call: async (input: any) => { registro.push(input); return { id: 'r', status: 'SUCCEEDED', defaultDatasetId: 'd' }; } }),
-    dataset: () => ({ listItems: async () => ({ items: typeof filas === 'function' ? filas() : filas }) }),
+    actor: () => ({ call: async (input: any) => { registro.push(input); entradas.push(input); return { id: 'r', status: 'SUCCEEDED', defaultDatasetId: String(entradas.length - 1) }; } }),
+    dataset: (id: string) => ({ listItems: async () => ({ items: (typeof filas === 'function' ? filas() : filas).map((f) => sentido(f, entradas[Number(id)])) }) }),
   };
   return (p: any) => buscarVuelosApify(p, { crearCliente: () => cliente as any });
 }
