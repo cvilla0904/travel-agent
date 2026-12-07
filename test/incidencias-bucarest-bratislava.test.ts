@@ -138,7 +138,8 @@ test('interfaz: un vuelo de un solo sentido no se presenta como «Precio total»
     assert.doesNotMatch(s.precio!, /Precio total/);
     assert.match(s.precio!, /Solo vuelta · no incluye el otro sentido/);
     assert.equal(s.tramo, 'vuelta');
-    assert.match(s.titulo!, /\(solo vuelta\)/, 'el Trip Builder lo recibe como solo vuelta');
+    // Cambio deliberado (bloque A): en una búsqueda de ida y vuelta un trayecto aislado ya NO se ofrece al Trip Builder como opción válida.
+    assert.equal(s.titulo, undefined, 'el trayecto aislado no se puede añadir al viaje');
     assert.equal(s.parcial, true);
     assert.match(s.nota, /ningún itinerario completo de ida y vuelta/);
     assert.equal(s.detalles, true, 'los detalles de la búsqueda están disponibles');

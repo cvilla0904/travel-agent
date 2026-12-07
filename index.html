@@ -347,6 +347,51 @@ header{height:92px}
 .footer-brand{display:inline-flex;align-items:center;gap:0;line-height:0}
 .footer-brand .footer-logo{display:block;height:52px;width:auto}
 @media(max-width:720px){header{height:70px}.brand .brand-logo{height:50px}.footer-brand .footer-logo{height:46px}}
+
+/* Fechas del buscador: «Solo ida» y calendario de rango (public/calendario-rango.js). Mismo lenguaje visual que el formulario. */
+/* El calendario se despliega sobre el formulario y sobresale del bloque de la portada: se recorta solo en horizontal (sin scroll lateral). */
+.hero-redesign{overflow-x:clip;overflow-y:visible}
+.detail-grid{position:relative}
+.detail-grid .fechas-cabecera{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 -2px}
+.detail-grid .fechas-cabecera .solo-ida{display:inline-flex;flex-direction:row;align-items:center;gap:8px;width:auto;margin:0;font-size:12px;font-weight:650;color:#34495f;cursor:pointer}
+.detail-grid .fechas-cabecera .solo-ida input{width:16px;height:16px;min-width:0;padding:0;margin:0;border:0;accent-color:#e7775f;cursor:pointer}
+.detail-grid .fechas-cabecera .fechas-aviso{font-size:11px;font-weight:500;color:#7c8794}
+.detail-grid .fechas-cabecera .fechas-error{font-size:11px;font-weight:650;color:#b3392a}
+.detail-grid input[aria-invalid="true"]{border-color:#c0392b}
+.detail-grid label.is-fecha-activa input{border-color:#e7775f;outline:2px solid rgba(231,119,95,.22)}
+.detail-grid input[type=date]#ida,.detail-grid input[type=date]#vuelta{cursor:pointer;padding-right:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23697789' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E") no-repeat right 11px center}
+.detail-grid input[type=date]#ida::-webkit-calendar-picker-indicator,.detail-grid input[type=date]#vuelta::-webkit-calendar-picker-indicator{display:none}
+.cal-rango{position:absolute;z-index:60;box-sizing:border-box;padding:14px 16px 12px;background:#fff;border:1px solid #e1e5e8;border-radius:14px;box-shadow:0 22px 55px rgba(28,45,61,.22);color:#24364b;font:500 12px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;text-align:left}
+.cal-rango[hidden]{display:none}
+.cal-cabecera{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.cal-titulo{font-size:13px;font-weight:700;color:#142b48}
+.cal-cerrar{border:0;background:transparent;color:#697789;font-size:22px;line-height:1;cursor:pointer;padding:0 4px;border-radius:8px}
+.cal-cerrar:hover{background:#f3f6f9}
+.cal-nav{position:relative}
+.cal-flecha{position:absolute;top:-2px;z-index:1;width:30px;height:30px;border:1px solid #e1e5e8;border-radius:9px;background:#fff;color:#142b48;font-size:18px;line-height:1;cursor:pointer}
+.cal-flecha:first-child{left:0}
+.cal-flecha:last-child{right:0}
+.cal-flecha:hover:not(:disabled){background:#f3f6f9}
+.cal-flecha:disabled{opacity:.35;cursor:default}
+.cal-meses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+.cal-un-mes .cal-meses{grid-template-columns:minmax(0,1fr)}
+.cal-mes-titulo{height:30px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#142b48;text-transform:capitalize}
+.cal-semana{display:grid;grid-template-columns:repeat(7,1fr);margin:4px 0 2px;color:#8a96a5;font-size:10px;font-weight:650;text-align:center;text-transform:uppercase;letter-spacing:.04em}
+.cal-rejilla{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+.cal-dia{height:36px;padding:0;border:0;border-radius:0;background:transparent;color:#24364b;font:inherit;font-size:13px;cursor:pointer;position:relative}
+.cal-dia:hover:not(:disabled):not(.is-inicio):not(.is-fin){background:#eef3f7;border-radius:10px}
+.cal-dia:focus-visible{outline:2px solid #e7775f;outline-offset:-2px;border-radius:10px;z-index:1}
+.cal-dia.is-hoy{font-weight:800;text-decoration:underline;text-decoration-color:#e7775f;text-underline-offset:4px}
+.cal-dia.is-deshabilitado{color:#c3ccd6;cursor:not-allowed;text-decoration:line-through}
+.cal-dia.is-rango,.cal-dia.is-previa{background:#fdece7;color:#142b48}
+.cal-dia.is-inicio,.cal-dia.is-fin{background:#142b48;color:#fff;font-weight:700;border-radius:10px}
+.cal-dia.is-borde-izq{border-radius:10px 0 0 10px}
+.cal-dia.is-borde-der{border-radius:0 10px 10px 0}
+.cal-pie{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid #eee9e2}
+.cal-resumen{font-size:12px;color:#607086}
+.cal-listo{flex:0 0 auto;border:0;border-radius:9px;background:#142b48;color:#fff;padding:9px 16px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.cal-listo:hover{background:#193b60}
+@media(max-width:640px){.cal-rango{padding:12px 10px 10px}.cal-dia{height:42px;font-size:14px}.cal-pie{flex-direction:column;align-items:stretch}.cal-listo{width:100%;padding:12px}}
 </style>
 </head>
 <body>
@@ -376,6 +421,7 @@ header{height:92px}
         <div class="detail-grid">
           <label>Origen<div class="city-autocomplete"><input id="origen" class="city-input" placeholder="Ciudad o aeropuerto" autocomplete="off" aria-autocomplete="list" aria-expanded="false"><div class="city-suggestions" id="origen-suggestions" role="listbox"></div></div></label>
           <label>Destino<div class="city-autocomplete"><input id="destino" class="city-input" placeholder="¿A dónde quieres ir?" autocomplete="off" aria-autocomplete="list" aria-expanded="false"><div class="city-suggestions" id="destino-suggestions" role="listbox"></div></div></label>
+          <div class="fechas-cabecera" id="fechasCabecera"><label class="solo-ida"><input type="checkbox" id="soloIda"> Solo ida</label><span class="fechas-aviso" id="fechasAviso" hidden>Viaje de solo ida: no hace falta fecha de vuelta.</span><span class="fechas-error" id="fechasError" role="alert" hidden></span></div>
           <label>Fecha de ida<input id="ida" type="date"></label>
           <label>Fecha de vuelta<input id="vuelta" type="date"></label>
           <label>Viajeros<select id="viajeros" aria-label="Número de viajeros"><option value="1">1 viajero</option><option value="2" selected>2 viajeros</option><option value="3">3 viajeros</option><option value="4">4 viajeros</option><option value="5">5 viajeros</option><option value="6">6 viajeros</option></select></label>
@@ -475,6 +521,7 @@ header{height:92px}
   <footer><div class="footer-inner wrap"><span class="footer-brand"><img class="footer-logo" src="/brand/mogavel-logo.png" alt="Mogavel" width="78" height="52" loading="lazy" decoding="async"></span><span>Viajes pensados para ti.</span><nav class="footer-links" aria-label="Enlaces legales"><a href="#como-funciona">Cómo funciona</a><a href="#planifica-tu-viaje">Planifica tu viaje</a><a href="/sobre-mogavel.html">Sobre Mogavel</a><a href="mailto:holamogavel@gmail.com">Contacto</a><a href="#privacidad">Privacidad</a><a href="#cookies">Cookies</a><a href="#terminos">Términos y condiciones</a></nav></div><p class="footer-atribucion wrap">Datos geográficos de <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, con modificaciones: normalización, índice propio y asociación de aeropuertos) y <a href="https://ourairports.com/" target="_blank" rel="noopener">OurAirports</a> (dominio público).</p></footer>
   <script src="/render-resultados.js"></script>
   <script src="/render-datos.js"></script>
+  <script src="/calendario-rango.js"></script>
   <script src="/estado-busqueda.js"></script>
   <script>
     function prepararItinerario(destino, duracion, idea) {
@@ -510,6 +557,9 @@ header{height:92px}
         if (id !== 'origen' && etiqueta.firstChild && etiqueta.firstChild.nodeType === 3) etiqueta.firstChild.nodeValue = etiquetas[id];
       });
       document.querySelectorAll('#ida, #vuelta').forEach(el => el.removeAttribute('aria-invalid'));
+      // «Solo ida» solo tiene sentido donde se busca un vuelo (Viaje completo y Solo vuelos).
+      const cabeceraFechas = document.getElementById('fechasCabecera');
+      if (cabeceraFechas) cabeceraFechas.style.display = modo === 'complete' || modo === 'flights' ? '' : 'none';
       // Las actividades solo se buscan en «Viaje completo» y «Solo actividades»; en vuelos y hoteles el bloque no se muestra.
       const bloqueActividades = document.getElementById('actividadesForm');
       if (bloqueActividades) bloqueActividades.style.display = modo === 'flights' || modo === 'hotels' ? 'none' : '';
@@ -518,7 +568,29 @@ header{height:92px}
       if (ayuda) ayuda.textContent = modo === 'activities'
         ? 'Elige una o varias categorías, o «Cualquier tipo» para ver propuestas variadas. Si no marcas nada, buscaremos de todo un poco.'
         : 'Mogavel puede proponerte experiencias y actividades adaptadas al destino y a las fechas del viaje. Es opcional: si no marcas nada, no buscaremos actividades.';
+      aplicarSoloIda();
     }
+
+    /* «Solo ida»: solo en Viaje completo y Solo vuelos. Oculta la fecha de vuelta (conserva su valor por si se desmarca) y no se envía. */
+    function soloIdaActivo() {
+      return (modoBusqueda === 'complete' || modoBusqueda === 'flights') && !!document.getElementById('soloIda')?.checked;
+    }
+    /** Tipo de viaje que viaja al backend; undefined en los modos sin vuelo (hoteles, actividades). */
+    function leerTipoViaje() {
+      if (modoBusqueda !== 'complete' && modoBusqueda !== 'flights') return undefined;
+      return soloIdaActivo() ? 'solo_ida' : 'ida_vuelta';
+    }
+    function aplicarSoloIda() {
+      const activo = soloIdaActivo();
+      const visibles = CAMPOS_VISIBLES[modoBusqueda] || CAMPOS_VISIBLES.complete;
+      const etiquetaVuelta = document.querySelector('label:has(#vuelta)');
+      if (etiquetaVuelta) etiquetaVuelta.style.display = visibles.vuelta && !activo ? '' : 'none';
+      const aviso = document.getElementById('fechasAviso');
+      if (aviso) aviso.hidden = !activo;
+      document.getElementById('vuelta')?.removeAttribute('aria-invalid');
+      if (calendarioFechas) calendarioFechas.establecerSoloIda(activo);
+    }
+    let calendarioFechas = null;
     /* «Cualquier tipo» y las categorías concretas se excluyen entre sí. */
     document.querySelectorAll('.actividades-form input[type=checkbox]').forEach(caja => caja.addEventListener('change', () => {
       if (!caja.checked) return;
@@ -538,6 +610,7 @@ header{height:92px}
     function valorDeCampo(id) {
       const visibles = CAMPOS_VISIBLES[modoBusqueda] || CAMPOS_VISIBLES.complete;
       if (visibles[id] === false) return '';
+      if (id === 'vuelta' && soloIdaActivo()) return '';
       return document.getElementById(id)?.value || '';
     }
     document.querySelectorAll('.search-tab').forEach(tab => {
@@ -549,6 +622,8 @@ header{height:92px}
           item.setAttribute('aria-selected', activo ? 'true' : 'false');
         });
         aplicarCamposDelModo(modoBusqueda);
+        // En «Solo hoteles» la salida debe ser posterior a la entrada (una noche como mínimo); con vuelos puede ser el mismo día.
+        if (calendarioFechas) calendarioFechas.establecerMinNoches(modoBusqueda === 'hotels' ? 1 : 0);
         document.querySelector('.planner-bottom .primary').innerHTML = (modoBusqueda === 'complete' ? 'Crear mi viaje' : modoBusqueda === 'flights' ? 'Buscar vuelos' : modoBusqueda === 'hotels' ? 'Buscar hoteles' : 'Descubrir actividades') + ' <span aria-hidden="true">→</span>';
       });
     });
@@ -579,6 +654,7 @@ header{height:92px}
 
     async function consultarAgenteDatos(message, destinoSeleccionado) {
       const fIda = valorDeCampo('ida'), fVuelta = valorDeCampo('vuelta');
+      const tipoViaje = leerTipoViaje();
       const response =
         await fetch('/api/chat', {
           method: 'POST',
@@ -596,6 +672,7 @@ header{height:92px}
             modo: modoBusqueda,
             ...(destinoSeleccionado ? { destinoSeleccionado } : {}),
             ...(modoBusqueda === 'hotels' && fIda && fVuelta ? { fechas: { entrada: fIda, salida: fVuelta } } : {}),
+            ...(tipoViaje ? { tipoViaje } : {}),
             ...(leerActividades() ? { actividades: leerActividades() } : {})
           })
         });
@@ -967,7 +1044,8 @@ header{height:92px}
         return partes.join(' ');
       }
       if (f.origen || f.destino) partes.push('Quiero viajar' + (f.origen ? ' de ' + f.origen : '') + (f.destino ? ' a ' + (f.destinoEtiqueta || f.destino) : ''));
-      if (f.ida && f.vuelta) partes.push('del ' + f.ida + ' al ' + f.vuelta);
+      if (f.soloIda) partes.push(f.ida ? 'en un viaje de solo ida, con fecha de salida ' + f.ida + ' y sin vuelta' : 'en un viaje de solo ida, sin vuelta');
+      else if (f.ida && f.vuelta) partes.push('del ' + f.ida + ' al ' + f.vuelta);
       else if (f.ida) partes.push('con fecha de ida ' + f.ida);
       else if (f.vuelta) partes.push('con fecha de vuelta ' + f.vuelta);
       if (f.viajeros && incluirViajeros) partes.push('para ' + f.viajeros + ' personas');
@@ -983,7 +1061,7 @@ header{height:92px}
       const f = {
         idea: limpio(entrada.idea), origen: limpio(entrada.origen), destino: limpio(entrada.destino),
         ida: limpio(entrada.ida), vuelta: limpio(entrada.vuelta), viajeros: limpio(entrada.viajeros),
-        presupuesto: limpio(entrada.presupuesto), modo: limpio(entrada.modo),
+        presupuesto: limpio(entrada.presupuesto), modo: limpio(entrada.modo), soloIda: entrada.soloIda === true,
         destinoSeleccionado: ptDestinoSeleccionadoVigente(entrada.destinoSeleccionado, limpio(entrada.destino)),
         preferencias: Array.isArray(entrada.preferencias) ? entrada.preferencias.map(limpio).filter(Boolean) : [],
         viajerosTocado: !!entrada.viajerosTocado
@@ -1046,8 +1124,27 @@ header{height:92px}
         document.getElementById('results').removeAttribute('role');
       }
 
+      // «Viaje completo» y «Solo vuelos»: fechas coherentes antes de buscar (la vuelta nunca antes de la ida; con «Solo ida» no se exige vuelta).
+      if ((modoBusqueda === 'complete' || modoBusqueda === 'flights') && window.MogavelCalendario) {
+        const d = new Date();
+        const hoy = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        const v = window.MogavelCalendario.validarFechasViaje({ ida: valorDeCampo('ida'), vuelta: valorDeCampo('vuelta'), soloIda: soloIdaActivo(), hoy });
+        document.querySelectorAll('#ida, #vuelta').forEach(el => el.removeAttribute('aria-invalid'));
+        if (!v.ok) {
+          const r = document.getElementById('results');
+          r.style.display = 'block'; r.style.whiteSpace = '';
+          r.textContent = v.error;
+          r.setAttribute('role', 'alert');
+          document.getElementById(v.campo)?.setAttribute('aria-invalid', 'true');
+          document.getElementById(v.campo)?.focus();
+          return;
+        }
+        document.getElementById('results').removeAttribute('role');
+      }
+
       const peticion = componerPeticionViaje({
         modo: modoBusqueda,
+        soloIda: soloIdaActivo(),
         idea: document.getElementById('ideaViaje').value,
         origen: valorDeCampo('origen'),
         destino: document.getElementById('destino')?.value,
@@ -1092,6 +1189,7 @@ header{height:92px}
           destinoSeleccionado: destinoSeleccionado,
           ida: valorDeCampo('ida'),
           vuelta: valorDeCampo('vuelta'),
+          ...(leerTipoViaje() ? { tipoViaje: leerTipoViaje() } : {}),
           viajeros: document.getElementById('viajeros')?.value || '',
           presupuesto: document.getElementById('presupuesto')?.value || '',
           actividades: leerActividades()
@@ -1189,6 +1287,21 @@ header{height:92px}
           buscarViaje();
         }
       });
+
+    /* Fechas: calendario de rango sobre los campos existentes (#ida, #vuelta) y casilla «Solo ida». */
+    (function montarCalendarioFechas() {
+      const campoIda = document.getElementById('ida'), campoVuelta = document.getElementById('vuelta');
+      const rejilla = document.querySelector('.detail-grid');
+      document.getElementById('soloIda')?.addEventListener('change', aplicarSoloIda);
+      if (!window.MogavelCalendario || !campoIda || !campoVuelta || !rejilla) return;
+      // En pantallas táctiles el calendario sustituye al selector nativo del sistema (los campos siguen mostrando las fechas).
+      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { campoIda.readOnly = true; campoVuelta.readOnly = true; }
+      calendarioFechas = window.MogavelCalendario.montar({
+        ida: campoIda, vuelta: campoVuelta, contenedor: rejilla, ancla: campoIda,
+        alError: (mensaje) => { const e = document.getElementById('fechasError'); if (e) { e.textContent = mensaje; e.hidden = !mensaje; } }
+      });
+      aplicarSoloIda();
+    })();
   </script>
   <script src="/trip-builder.js" defer></script>
   <script src="/viaje-indicador.js" defer></script>

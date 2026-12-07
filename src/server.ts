@@ -3,6 +3,7 @@ import { run, MemorySession } from '@openai/agents';
 import { agenteParaModo } from './index.js';
 import { mensajeConDestinoSeleccionado } from './services/destino-seleccionado.js';
 import { opcionesDeTurno, turnoChat } from './services/chat-contrato.js';
+import { conTipoViaje, mensajeConTipoViaje, validarTipoViaje } from './services/tipo-viaje.js';
 import { resolverModo, validarModo, type ModoBusqueda, mensajeConActividades, mensajeConFechasHotel, validarActividades, validarFechasHotel } from './services/modo-busqueda.js';
 
 const app = express();
@@ -37,6 +38,8 @@ app.post('/api/chat', async (req, res) => {
     if (!fechasHotel.ok) return res.status(fechasHotel.status).json({ error: fechasHotel.error });
     const actividades = validarActividades(req.body?.actividades);
     if (!actividades.ok) return res.status(actividades.status).json({ error: actividades.error });
+    const tipoViaje = validarTipoViaje(req.body?.tipoViaje);
+    if (!tipoViaje.ok) return res.status(tipoViaje.status).json({ error: tipoViaje.error });
 
     let session = sessions.get(sessionId);
 
@@ -45,13 +48,14 @@ app.post('/api/chat', async (req, res) => {
       sessions.set(sessionId, session);
     }
 
-    const turno = await turnoChat(req.body?.destinoSeleccionado, () => run(
+    // El tipo de viaje (ida y vuelta | solo ida) se fija en el servidor para toda la ejecución (tipo-viaje.ts).
+    const turno = await conTipoViaje(tipoViaje.tipoViaje, () => turnoChat(req.body?.destinoSeleccionado, () => run(
       agenteParaModo(modo),
-      mensajeConActividades(mensajeConFechasHotel(mensajeConDestinoSeleccionado(userMessage, req.body?.destinoSeleccionado), fechasHotel.fechas), actividades.actividades),
+      mensajeConTipoViaje(mensajeConActividades(mensajeConFechasHotel(mensajeConDestinoSeleccionado(userMessage, req.body?.destinoSeleccionado), fechasHotel.fechas), actividades.actividades), tipoViaje.tipoViaje),
       {
         session,
       },
-    ), opcionesDeTurno(req.body, modo, actividades.actividades, (mensaje) => run(agenteParaModo(modo), mensaje, { session })));
+    ), opcionesDeTurno(req.body, modo, actividades.actividades, (mensaje) => run(agenteParaModo(modo), mensaje, { session }))));
 
     if (turno.status === 200) modos.set(sessionId, modo);
 

@@ -121,6 +121,10 @@
       "use": "@vercel/static"
     },
     {
+      "src": "public/calendario-rango.js",
+      "use": "@vercel/static"
+    },
+    {
       "src": "public/brand/favicon.ico",
       "use": "@vercel/static"
     },
@@ -269,6 +273,10 @@
     {
       "src": "/render-datos.js",
       "dest": "/public/render-datos.js"
+    },
+    {
+      "src": "/calendario-rango.js",
+      "dest": "/public/calendario-rango.js"
     },
     {
       "src": "/favicon.ico",

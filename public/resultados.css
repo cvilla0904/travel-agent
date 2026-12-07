@@ -206,3 +206,15 @@ header{height:92px}
 .footer-brand .footer-logo{display:block;height:52px;width:auto}
 @media(max-width:720px){header{height:70px}.brand .brand-logo{height:50px}.footer-brand .footer-logo{height:46px}}
 .flight-alt-airport{margin-top:9px;padding:7px 10px;border-radius:10px;background:#fff4ec;border:1px solid #f6d5bf;color:#8a4a1f;font-size:11.5px;font-weight:650;line-height:1.45}
+
+/* Vuelos: grupos por aeropuerto (solicitado primero, alternativas cercanas después) e información parcial de un solo sentido. */
+.flight-group{margin-top:18px}
+.flight-group:first-of-type{margin-top:10px}
+.flight-group-title{margin:0 0 4px;font-size:15px;font-weight:700;color:#142b48}
+.flight-group[data-grupo="alternativa"]{padding-top:14px;border-top:1px dashed #d9e0e8}
+.flight-group[data-grupo="alternativa"] .flight-group-title{color:#8a5a00}
+.flight-group-meta{margin:0 0 10px;font-size:12px;line-height:1.45;color:#607086}
+.flight-parciales{margin-top:18px;padding:10px 12px;border:1px dashed #e0b86a;border-radius:12px;background:#fffdf7}
+.flight-parciales>summary{cursor:pointer;font-size:13px;font-weight:650;color:#8a5a00}
+.flight-parciales .flight-results{margin-top:10px}
+.flight-card[data-parcial="true"]{opacity:.92}

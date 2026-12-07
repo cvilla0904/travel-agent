@@ -77,6 +77,8 @@ export interface VueloOpcion {
 }
 export type BloqueVuelos = BloqueBase<'vuelos', {
   origen: AeropuertoRef; destino: AeropuertoRef; destinoRegreso: string | null; fechaIda: string; fechaVuelta: string | null; pasajeros: number;
+  /** Lo que se buscó: sin fecha de vuelta es «solo_ida» (sus opciones de un solo sentido son completas para esa búsqueda). */
+  tipoViaje: 'ida_vuelta' | 'solo_ida';
 }, VueloOpcion>;
 
 /* ---------- Hoteles ---------- */
@@ -286,6 +288,7 @@ export function bloqueVuelos(r: any): BloqueVuelos {
       fechaIda: String(r?.fechaIda ?? ''),
       fechaVuelta: texto(r?.fechaVuelta),
       pasajeros: Number(r?.pasajeros) || 1,
+      tipoViaje: texto(r?.fechaVuelta) ? 'ida_vuelta' : 'solo_ida',
     },
     opciones,
     diagnostico: (() => {

@@ -167,3 +167,54 @@ export function resumenNumeros(valores: number[]): ResumenPrecios {
   const m = Math.floor(v.length / 2);
   return { n: v.length, min: v[0]!, mediana: v.length % 2 ? v[m]! : Math.round(((v[m - 1]! + v[m]!) / 2) * 100) / 100, max: v[v.length - 1]! };
 }
+
+/* =========================================================
+   Aeropuertos: coherencia por aeropuerto y prioridad del aeropuerto solicitado
+   ========================================================= */
+
+/**
+ * Evalúa la coherencia SEPARADAMENTE para cada aeropuerto (`claveDe`: normalmente el IATA real del vuelo). La regla relativa
+ * («más del triple que la alternativa más rápida») compara itinerarios del mismo aeropuerto: una alternativa rápida en otro
+ * aeropuerto (VIE) no puede hacer que un vuelo válido a BTS parezca «anómalo». Las reglas absolutas (72 h, escala de 24 h,
+ * llegada anterior a la salida) no cambian. El orden original de `coherentes` se conserva.
+ */
+export function evaluarCoherenciaPorAeropuerto<T>(registros: T[], claveDe: (r: T) => string): EvaluacionCoherencia<T> & { porAeropuerto: Record<string, { candidatos: number; descartados: number }> } {
+  const grupos = new Map<string, T[]>();
+  for (const r of registros) {
+    const k = claveDe(r) || '?';
+    grupos.set(k, [...(grupos.get(k) ?? []), r]);
+  }
+  const mantener = new Set<T>();
+  const descartados: EvaluacionCoherencia<T>['descartados'] = [];
+  const porAeropuerto: Record<string, { candidatos: number; descartados: number }> = {};
+  for (const [k, lista] of grupos) {
+    const ev = evaluarCoherencia(lista);
+    ev.coherentes.forEach((r) => mantener.add(r));
+    descartados.push(...ev.descartados);
+    porAeropuerto[k] = { candidatos: lista.length, descartados: ev.descartados.length };
+  }
+  return { coherentes: registros.filter((r) => mantener.has(r)), descartados, porAeropuerto };
+}
+
+/** Total máximo de opciones que se muestran y tope del grupo del aeropuerto solicitado (el resto queda para las alternativas). */
+export const MAX_OPCIONES = 10;
+export const MAX_OPCIONES_AEROPUERTO_SOLICITADO = 7;
+
+/**
+ * Orden por grupos de aeropuerto, no por precio global:
+ *  1. Opciones al aeropuerto solicitado (el elegido o de su misma ciudad), ordenadas por valor.
+ *  2. Alternativas en otro aeropuerto cercano, ordenadas por valor y siempre DESPUÉS.
+ * Las alternativas no se ocultan aunque el aeropuerto solicitado tenga opciones (el usuario ve la diferencia y decide): conservan
+ * al menos MAX_OPCIONES − MAX_OPCIONES_AEROPUERTO_SOLICITADO plazas cuando existen. Ningún umbral de calidad cambia: aquí solo
+ * se ordena y se reparte el espacio.
+ */
+export function ordenarPorGrupoAeropuerto<T>(
+  lista: T[], valor: (x: T) => Valorable, relacionDe: (x: T) => string | null | undefined,
+  max = MAX_OPCIONES, maxSolicitado = MAX_OPCIONES_AEROPUERTO_SOLICITADO,
+): T[] {
+  const solicitados = ordenarPorValor(lista.filter((x) => relacionDe(x) !== 'cercano'), valor);
+  const alternativas = ordenarPorValor(lista.filter((x) => relacionDe(x) === 'cercano'), valor);
+  const cupoAlternativas = Math.min(alternativas.length, max - Math.min(solicitados.length, maxSolicitado));
+  const cupoSolicitados = Math.min(solicitados.length, max - cupoAlternativas);
+  return [...solicitados.slice(0, cupoSolicitados), ...alternativas.slice(0, cupoAlternativas)];
+}

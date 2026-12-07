@@ -216,20 +216,20 @@ const buscarVuelos = tool({
       origen: { type: 'string', description: 'Ciudad, aeropuerto o código IATA de origen.' },
       destino: { type: 'string', description: 'Ciudad, aeropuerto o código IATA de destino.' },
       fechaIda: { type: 'string', description: 'Fecha de ida en formato YYYY-MM-DD.' },
-      fechaVuelta: { type: 'string', description: 'Fecha de vuelta en formato YYYY-MM-DD.' },
+      fechaVuelta: { type: 'string', description: 'Fecha de vuelta en formato YYYY-MM-DD. Omítela SOLO si el usuario ha pedido un viaje de solo ida.' },
       pasajeros: { type: 'number', description: 'Número de pasajeros adultos.' },
       aeropuertoDestino: { type: 'string', description: 'Opcional: código IATA de destino si ya está identificado.' },
       destinoRegreso: { type: 'string', description: 'Opcional: ciudad desde la que se vuelve al origen en un itinerario abierto.' },
     },
-    required: ['origen', 'destino', 'fechaIda', 'fechaVuelta', 'pasajeros'],
+    required: ['origen', 'destino', 'fechaIda', 'pasajeros'],
     additionalProperties: false,
   },
   execute: async (input) => {
     const {
-      origen, destino, fechaIda, fechaVuelta, pasajeros,
+      origen, destino, fechaIda, fechaVuelta = '', pasajeros,
       aeropuertoDestino, destinoRegreso,
     } = input as {
-      origen: string; destino: string; fechaIda: string; fechaVuelta: string;
+      origen: string; destino: string; fechaIda: string; fechaVuelta?: string;
       pasajeros: number; aeropuertoDestino?: string; destinoRegreso?: string;
     };
 

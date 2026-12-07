@@ -4,6 +4,7 @@ import { Redis } from '@upstash/redis';
 import { agenteParaModo } from '../src/index.js';
 import { mensajeConDestinoSeleccionado } from '../src/services/destino-seleccionado.js';
 import { opcionesDeTurno, turnoChat } from '../src/services/chat-contrato.js';
+import { conTipoViaje, mensajeConTipoViaje, validarTipoViaje } from '../src/services/tipo-viaje.js';
 import { claveModoSesion, resolverModo, validarModo, mensajeConActividades, mensajeConFechasHotel, validarActividades, validarFechasHotel } from '../src/services/modo-busqueda.js';
 
 const app = express();
@@ -38,8 +39,10 @@ app.post('/api/chat', async (req, res) => {
     if (!fechasHotel.ok) return res.status(fechasHotel.status).json({ error: fechasHotel.error });
     const actividades = validarActividades(req.body?.actividades);
     if (!actividades.ok) return res.status(actividades.status).json({ error: actividades.error });
+    const tipoViaje = validarTipoViaje(req.body?.tipoViaje);
+    if (!tipoViaje.ok) return res.status(tipoViaje.status).json({ error: tipoViaje.error });
 
-    const mensajeAgente = mensajeConActividades(mensajeConFechasHotel(mensajeConDestinoSeleccionado(userMessage, req.body?.destinoSeleccionado), fechasHotel.fechas), actividades.actividades);
+    const mensajeAgente = mensajeConTipoViaje(mensajeConActividades(mensajeConFechasHotel(mensajeConDestinoSeleccionado(userMessage, req.body?.destinoSeleccionado), fechasHotel.fechas), actividades.actividades), tipoViaje.tipoViaje);
 
     const history = await redis.get<AgentInputItem[]>(`chat:session:${sessionId}`);
     const session = new MemorySession({
@@ -49,13 +52,14 @@ app.post('/api/chat', async (req, res) => {
 
     // El destino elegido (validado por el servidor) se fija para toda la ejecución y los resultados de las herramientas se
     // recogen como datos estructurados (chat-contrato.ts): la web los pinta sin interpretar el texto del modelo.
-    const turno = await turnoChat(req.body?.destinoSeleccionado, () => run(
+    // El tipo de viaje (ida y vuelta | solo ida) se fija en el servidor para toda la ejecución (tipo-viaje.ts).
+    const turno = await conTipoViaje(tipoViaje.tipoViaje, () => turnoChat(req.body?.destinoSeleccionado, () => run(
       agenteParaModo(modo),
       mensajeAgente,
       {
         session,
       },
-    ), opcionesDeTurno(req.body, modo, actividades.actividades, (mensaje) => run(agenteParaModo(modo), mensaje, { session })));
+    ), opcionesDeTurno(req.body, modo, actividades.actividades, (mensaje) => run(agenteParaModo(modo), mensaje, { session }))));
 
     if (turno.status === 200) {
       await redis.set(

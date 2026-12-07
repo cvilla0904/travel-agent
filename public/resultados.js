@@ -381,10 +381,17 @@
     return a && typeof a === 'object' && Array.isArray(a.tipos) ? { solicitadas: !!a.solicitadas, tipos: a.tipos, cualquiera: !!a.cualquiera } : null;
   }
 
+  /** Tipo de viaje del formulario («ida_vuelta» | «solo_ida»); solo existe con vuelo (Viaje completo y Solo vuelos). Viaja en CADA petición, también en los seguimientos. */
+  function tipoViajeDeEstado(estado) {
+    var t = estado && estado.formulario && estado.formulario.tipoViaje;
+    var modo = estado && estado.modo;
+    return (modo === 'complete' || modo === 'flights') && (t === 'solo_ida' || t === 'ida_vuelta') ? t : undefined;
+  }
+
   var MODOS = { complete: 1, flights: 1, hotels: 1, activities: 1 };
 
   /** El modo elegido en la portada (complete | flights | hotels | activities) viaja en CADA petición, también en los seguimientos. */
-  async function consultarAgente(message, sessionId, destinoSeleccionado, modo, fechas, actividades, busquedaInicial) {
+  async function consultarAgente(message, sessionId, destinoSeleccionado, modo, fechas, actividades, busquedaInicial, tipoViaje) {
     var response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -394,6 +401,7 @@
         destinoSeleccionado ? { destinoSeleccionado: destinoSeleccionado } : {},
         modo === 'hotels' && fechas && fechas.entrada && fechas.salida ? { fechas: { entrada: fechas.entrada, salida: fechas.salida } } : {},
         modo !== 'flights' && modo !== 'hotels' && actividades ? { actividades: actividades } : {},
+        tipoViaje === 'solo_ida' || tipoViaje === 'ida_vuelta' ? { tipoViaje: tipoViaje } : {},
         // Solo la primera búsqueda del formulario: el servidor completa entonces las categorías de «Viaje completo» que el agente omitiera.
         busquedaInicial === true ? { busquedaInicial: true } : {}
       ))
@@ -452,7 +460,7 @@
     global.MogavelEstado.marcarEnCurso();
     try {
       // Primera petición: viaja también el destino elegido en el autocompletado (si lo hubo). Los seguimientos no lo repiten.
-      var turno = await consultarAgente(estado.mensaje, estado.sessionId, estado.formulario && estado.formulario.destinoSeleccionado, estado.modo, fechasDeEstado(estado), actividadesDeEstado(estado), true);
+      var turno = await consultarAgente(estado.mensaje, estado.sessionId, estado.formulario && estado.formulario.destinoSeleccionado, estado.modo, fechasDeEstado(estado), actividadesDeEstado(estado), true, tipoViajeDeEstado(estado));
       global.MogavelEstado.agregarRespuesta(turno.texto, turno.resultados);
       pintarAgente(turno.texto, aplicarRespuesta(turno.texto, turno.resultados));
       ajustarPestanaVacia();
@@ -489,7 +497,7 @@
     var burbuja = pintarUsuario(mensaje);
     burbuja.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     try {
-      var turno = await consultarAgente(mensaje, estado.sessionId, undefined, estado.modo, undefined, actividadesDeEstado(estado));
+      var turno = await consultarAgente(mensaje, estado.sessionId, undefined, estado.modo, undefined, actividadesDeEstado(estado), false, tipoViajeDeEstado(estado));
       global.MogavelEstado.agregarRespuesta(turno.texto, turno.resultados);
       var respuestaNodo = pintarAgente(turno.texto, aplicarRespuesta(turno.texto, turno.resultados));
       if (respuestaNodo && respuestaNodo.scrollIntoView) respuestaNodo.scrollIntoView({ behavior: 'smooth', block: 'start' });
