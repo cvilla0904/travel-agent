@@ -144,7 +144,7 @@ export function validarActividades(bruto: unknown): ValidacionActividades {
 export function mensajeConActividades(mensaje: string, act: ActividadesFormulario | null): string {
   if (!act) return mensaje;
   if (!act.solicitadas) {
-    return `${mensaje}\n\n[Actividades: el usuario NO ha pedido actividades en el formulario. No llames a activities_agent ni propongas actividades, salvo que las pida expresamente en este mensaje.]`;
+    return `${mensaje}\n\n[Actividades: el usuario NO ha pedido actividades en el formulario. No llames a activities_agent ni propongas actividades mientras no las pida. Esta nota describe SOLO el formulario: si en este mensaje o en uno posterior de la conversación el usuario pide actividades (por ejemplo «añade actividades en Cartagena»), esa petición explícita la anula y SÍ debes buscarlas.]`;
   }
   if (act.cualquiera || !act.tipos.length) {
     return `${mensaje}\n\n[Actividades solicitadas en el formulario: cualquier tipo. Llama a activities_agent con tipos = ${JSON.stringify([...CATEGORIAS_ACTIVIDADES])} para obtener propuestas variadas; no limites la búsqueda a una sola categoría.]`;

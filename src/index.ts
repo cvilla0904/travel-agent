@@ -15,6 +15,7 @@ import { buscarVuelosConEstado } from './services/vuelos.js';
 import { filtrarActividadesDeCiudad, actividadParaMultidestino } from './services/actividades-ciudad.js';
 import { parsearPrecio, extraerPrecio, esGratisVerificado } from './services/precios-actividades.js';
 import { buscarHotelesConEstado } from './services/hoteles.js';
+import { pedirCambioSeleccion, type PeticionAccion } from './services/acciones-seleccion.js';
 import { buscarRecursosMultidestino as buscarRecursosDeRuta, type RutaGuardada, type TipoRecurso } from './services/recursos-multidestino.js';
 import { crearPresupuestoApify } from './services/apify-hoteles.js';
 import { hotelApifyOutputSchema } from './schemas/hotels-apify.js';
@@ -764,6 +765,34 @@ const buscarRecursosMultidestino = tool({
   },
 });
 
+/**
+ * Cambia la selección de hotel/actividad de una ciudad de la ruta a petición de la persona en el chat. Solo registra una acción
+ * para la web (acciones-seleccion.ts): es la web, que conoce lo elegido, quien la aplica y muestra el resultado real.
+ */
+const actualizarSeleccion = tool({
+  name: 'actualizar_seleccion',
+  description:
+    'Elige o quita el hotel o una actividad de UNA ciudad de la ruta multidestino en la selección de la persona («Quita la actividad que elegí en Medellín», «Elige el hotel X en Bogotá»). No busca nada. La web aplica el cambio y muestra si se pudo; no afirmes que está hecho.',
+  parameters: {
+    type: 'object',
+    properties: {
+      rutaId: { type: 'string', description: 'rutaId devuelto por planificar_ruta.' },
+      accion: { type: 'string', enum: ['seleccionar', 'quitar'] },
+      tipo: { type: 'string', enum: ['hotel', 'actividad'] },
+      ciudad: { type: 'string', description: 'Ciudad de la ruta a la que se refiere el cambio.' },
+      nombre: { type: ['string', 'null'], description: 'Nombre exacto del hotel o actividad tal como aparece en los resultados. Obligatorio al seleccionar; al quitar, solo si la persona nombró una concreta.' },
+      proveedor: { type: ['string', 'null'], description: 'Proveedor de la oferta de hotel elegida, si la persona lo indicó.' },
+    },
+    required: ['rutaId', 'accion', 'tipo', 'ciudad', 'nombre', 'proveedor'],
+    additionalProperties: false,
+  },
+  execute: async (input) => {
+    const i = input as PeticionAccion;
+    const ruta = await routeStore.get<RutaGuardada>(`travel:route:${i.rutaId}`);
+    return pedirCambioSeleccion(i, ruta).mensaje;
+  },
+});
+
 /* =========================================================
    8. PRESUPUESTO CONTROLADO POR CÓDIGO
    ========================================================= */
@@ -1148,6 +1177,33 @@ export const travelAgent = new Agent({
     - si una ciudad devuelve cero hoteles o cero actividades,
       indícalo específicamente en esa ciudad, sin ocultar el resto.
 
+    VUELOS EN UNA RUTA MULTIDESTINO: en cuanto tengas el origen del
+    usuario y las fechas, llama también a flight_agent (origen, destino =
+    primera ciudad, destinoRegreso = última ciudad, fechaIda, fechaVuelta,
+    pasajeros). Si el origen coincide con la primera ciudad (mismo
+    aeropuerto), NO llames a flight_agent: dilo y pide el origen real. Si
+    flight_agent devuelve un aviso sobre el aeropuerto usado (por ejemplo
+    Eje Cafetero → Pereira), cítalo tal cual. No busques vuelos entre las
+    ciudades de la ruta salvo que el usuario lo pida.
+
+    PETICIONES POSTERIORES SOBRE LA MISMA RUTA (mismo rutaId, sin volver a
+    planificar y sin repetir lo ya buscado):
+    - «Busca hoteles para los cuatro destinos» → buscar_recursos_multidestino
+      con incluir ["hoteles"] y todas las ciudades.
+    - «Añade actividades en Cartagena» → buscar_recursos_multidestino con
+      incluir ["actividades"] y soloCiudades ["Cartagena"]. Esta petición
+      explícita prevalece sobre la nota del formulario «NO ha pedido
+      actividades».
+    - «Enséñame vuelos desde <origen>» → flight_agent como arriba.
+    - «Quiero cambiar el hotel de Bogotá» → no cambies nada tú: indica que
+      puede elegir otro en la lista de Bogotá o, si nombra uno concreto,
+      usa actualizar_seleccion (accion seleccionar, tipo hotel).
+    - «Quita la actividad que elegí en Medellín» → actualizar_seleccion
+      (accion quitar, tipo actividad, ciudad Medellín). La web aplica el
+      cambio y muestra si se pudo; no digas que ya está hecho.
+    Los resultados nuevos se SUMAN a los anteriores en la web: nunca
+    repitas las búsquedas de otras ciudades para «no perderlas».
+
     Cuando el usuario indique el destino elegido:
 
     utiliza el destino seleccionado.
@@ -1427,6 +1483,8 @@ export const travelAgent = new Agent({
     activitiesAgentTool,
 
     buscarRecursosMultidestino,
+
+    actualizarSeleccion,
 
     calcularPresupuesto,
 

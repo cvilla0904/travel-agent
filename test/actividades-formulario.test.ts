@@ -202,3 +202,9 @@ test('estado vacío de actividades: «no solicitadas» se distingue de «sin res
     assert.match(avisos[1]!, /Apify caído/);
   } finally { await t2.cerrar(); }
 });
+
+test('la nota «NO ha pedido actividades» solo describe el formulario: una petición explícita posterior la anula', () => {
+  const m = mensajeConActividades('Añade actividades en Cartagena', { solicitadas: false, tipos: [], cualquiera: false });
+  assert.match(m, /describe SOLO el formulario/);
+  assert.match(m, /petición explícita la anula y SÍ debes buscarlas/);
+});
