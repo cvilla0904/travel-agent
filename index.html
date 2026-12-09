@@ -317,19 +317,11 @@
 <style id="movil-ajustes">
 /* Ajustes SOLO móvil (≤600 px). Por encima de 600 px nada de este bloque se aplica: el escritorio no cambia. */
 @media(max-width:600px){
-  /* 1. Actividades: en Viaje completo / Solo actividades el bloque pasa justo debajo del cuadro de idea (antes de origen, destino y fechas). El control es el mismo, no se duplica. */
-  .hero-redesign .planner{display:flex;flex-direction:column}
-  .hero-redesign .planner>.search-tabs{order:1}
-  .hero-redesign .planner>.idea-field{order:2}
-  .hero-redesign .planner>.actividades-form{order:3}
-  .hero-redesign .planner>.detail-grid{order:4}
-  .hero-redesign .planner>.planner-bottom{order:5}
-  .hero-redesign .planner>.idea-field{margin-bottom:0}
-  .hero-redesign .actividades-form{margin:12px 12px 4px;padding:11px 12px 12px;border-radius:12px}
+  /* 1. Actividades: se mantienen al FINAL del formulario (después de viajeros y presupuesto, antes del botón); aquí solo se compacta su presentación en móvil. El control es el mismo, no se duplica. */
+  .hero-redesign .actividades-form{margin:14px 12px 4px;padding:11px 12px 12px;border-radius:12px}
   .hero-redesign .actividades-form legend{font-size:14px}
   .hero-redesign .actividades-form .act-ayuda{margin-bottom:9px;font-size:11.5px;line-height:1.45}
   .hero-redesign .actividades-form .preferences{padding:0;gap:7px}
-  .hero-redesign .planner>.detail-grid{margin-top:12px}
   /* 2. Foto del hero: una franja superior con las personas y Motxi, velada para no competir con el texto, que se funde con el fondo. */
   .hero-redesign .hero-photo{inset:0 0 auto 0;height:400px;background-image:linear-gradient(180deg,rgba(255,250,243,.62) 0%,rgba(255,250,243,.5) 45%,rgba(255,250,243,.78) 100%),url("https://raw.githubusercontent.com/cvilla0904/travel-agent/feat/mogavel-frontend-integration/Amanecer%20entre%20globos%20en%20Capadocia%281%29.png")!important;background-size:auto 560px;background-position:88% 78%;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
 }

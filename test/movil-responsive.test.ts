@@ -119,25 +119,35 @@ for (const w of ANCHOS_ESCRITORIO) {
 }
 
 const medirActividades = (p: any) => p.evaluate(() => {
-  const f = document.getElementById('actividadesForm') as HTMLElement; const g = document.querySelector('.detail-grid') as HTMLElement; const i = document.getElementById('ideaViaje') as HTMLElement;
-  const r = (e: Element) => e.getBoundingClientRect();
-  const visible = getComputedStyle(f).display !== 'none';
-  return { visible, topF: r(f).top, topG: r(g).top, botI: r(i).bottom, botF: r(f).bottom, checks: [...f.querySelectorAll('input[type=checkbox]')].map((c: any) => c.value), todas: document.querySelectorAll('#actividadesForm').length, cbTotal: document.querySelectorAll('input[value="cultura"]').length, titulo: document.getElementById('actividadesTitulo')!.textContent, docX: document.documentElement.scrollWidth > document.documentElement.clientWidth, ancho: r(f).width, vh: window.innerHeight, planner: getComputedStyle(document.querySelector('.planner')!).display };
+  const r = (e: Element | null) => e!.getBoundingClientRect();
+  const f = document.getElementById('actividadesForm') as HTMLElement;
+  const y = (sel: string) => { const e = document.querySelector(sel); return e && getComputedStyle(e).display !== 'none' ? r(e).top : null; };
+  const lbl = (id: string) => y(`label:has(#${id})`);
+  return {
+    visible: getComputedStyle(f).display !== 'none', topF: r(f).top, botF: r(f).bottom,
+    idea: y('#ideaViaje'), origen: lbl('origen'), destino: lbl('destino'), ida: lbl('ida'), vuelta: lbl('vuelta'), viajeros: lbl('viajeros'), presupuesto: lbl('presupuesto'),
+    boton: y('.planner-bottom'), botIdea: r(document.getElementById('ideaViaje')).bottom, botPresupuesto: r(document.getElementById('presupuesto')).bottom,
+    checks: [...f.querySelectorAll('input[type=checkbox]')].map((c: any) => c.value), todas: document.querySelectorAll('#actividadesForm').length, cbTotal: document.querySelectorAll('input[value="cultura"]').length,
+    titulo: document.getElementById('actividadesTitulo')!.textContent, docX: document.documentElement.scrollWidth > document.documentElement.clientWidth, planner: getComputedStyle(document.querySelector('.planner')!).display, vh: window.innerHeight,
+  };
 });
-for (const w of [320, 390, 414]) {
-  test(`móvil ${w}px · actividades en Viaje completo: justo bajo el cuadro de idea, antes de origen/destino/fechas, visibles sin desplazarse mucho`, { skip: omitir }, async () => {
+for (const w of ANCHOS_MOVIL) {
+  test(`móvil ${w}px · orden del formulario: idea, origen y destino, fechas, viajeros y presupuesto, actividades y botón`, { skip: omitir }, async () => {
     const t = await abrir(w, true);
     try {
       const m = await medirActividades(t.p);
       assert.equal(m.visible, true);
-      assert.ok(m.topF >= m.botI - 1 && m.topF < m.botI + 30, 'pegado al cuadro de idea');
-      assert.ok(m.botF <= m.topG + 1, 'termina antes de empezar origen/destino/fechas');
-      assert.ok(m.topF + 120 < m.vh, `las categorías empiezan dentro de la primera pantalla (${Math.round(m.topF)} de ${m.vh})`);
+      // Orden vertical de los campos esenciales (en 320–414 px cada pareja comparte fila: los «top» son iguales, nunca invertidos).
+      const orden = [m.idea, m.origen, m.destino, m.ida, m.vuelta, m.viajeros, m.presupuesto, m.topF, m.boton];
+      for (let i = 1; i < orden.length; i++) assert.ok(orden[i] >= orden[i - 1] - 1, `posición ${i} (${orden[i]}) no puede estar por encima de la anterior (${orden[i - 1]})`);
+      assert.ok(m.topF >= m.botPresupuesto - 1, 'las actividades empiezan después de viajeros y presupuesto');
+      assert.ok(m.boton >= m.botF - 1, 'el botón queda debajo del bloque de actividades');
+      assert.ok(m.origen > m.botIdea - 1 && m.topF > m.origen, 'origen y destino van antes que las actividades');
       assert.deepEqual(m.checks, ['cultura', 'gastronomía', 'naturaleza', 'aventura', 'cualquiera']);
       assert.equal(m.todas, 1, 'un solo bloque'); assert.equal(m.cbTotal, 1, 'sin controles duplicados');
       assert.match(m.titulo, /añadir actividades a tu viaje/);
+      assert.equal(m.planner, 'block', 'el planner conserva su disposición original');
       assert.equal(m.docX, false);
-      // Las categorías siguen funcionando.
       await t.p.check('#actividadesForm input[value="cultura"]'); assert.equal(await t.p.isChecked('#actividadesForm input[value="cultura"]'), true);
       assert.deepEqual(t.errores, []);
     } finally { await t.cerrar(); }
@@ -170,7 +180,7 @@ for (const w of ANCHOS_ESCRITORIO) {
     const t = await abrir(w, false);
     try {
       const m = await medirActividades(t.p);
-      assert.ok(m.topF >= m.topG, 'bloque de actividades debajo de la rejilla de campos');
+      assert.ok(m.topF >= m.botPresupuesto - 1, 'bloque de actividades debajo de la rejilla de campos');
       assert.notEqual(m.planner, 'flex');
       const css = await t.p.evaluate(() => { const f = getComputedStyle(document.getElementById('actividadesForm')!); return { margin: f.margin, order: f.order }; });
       assert.equal(css.order, '0'); assert.equal(css.margin, '16px 0px 0px');
