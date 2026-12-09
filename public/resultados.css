@@ -186,10 +186,15 @@ footer{background:#fff}
 .hotel-results[data-tab="economicos"] .hotel-motivos[data-cat="economicos"],
 .hotel-results[data-tab="especiales"] .hotel-motivos[data-cat="especiales"]{display:flex}
 .hotel-motivos li{padding:3px 9px;border-radius:999px;background:#eef5f0;border:1px solid #d6e6dc;color:#35604a;font-size:12px;font-weight:600}
+/* Móvil: las pestañas se reparten en rejilla de 2 columnas (2 filas con 4 pestañas) y se ven enteras, sin desplazamiento horizontal. */
 @media(max-width:600px){
-  .hotel-tabs{flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;padding:2px 0 6px;scrollbar-width:none}
-  .hotel-tabs::-webkit-scrollbar{display:none}
-  .hotel-tab{flex:0 0 auto;white-space:nowrap}
+  .hotel-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;max-width:100%;padding:2px 0 6px;overflow:visible}
+  .hotel-tab{justify-content:center;min-width:0;min-height:44px;padding:8px 10px;gap:6px;font-size:13.5px;text-align:center;white-space:normal}
+  .hotel-tab:last-child:nth-child(odd){grid-column:1/-1}
+}
+@media(max-width:360px){
+  .hotel-tab{padding:8px 6px;gap:5px;font-size:12.5px}
+  .hotel-tab-n{min-width:18px;padding:1px 5px;font-size:11px}
 }
 .flight-card.flight-parcial{border-style:dashed;border-color:#e0b86a;background:linear-gradient(135deg,#fffdf7 0%,#fff 100%)}
 .flight-card.flight-parcial .flight-price small{color:#8a5a00;font-weight:650}
