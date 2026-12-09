@@ -107,6 +107,8 @@
       if (hotel) est.push('🏨 elegido'); if (acts) est.push('◇ ' + acts);
       if (!hotel && !acts && revisada && !on) est.push('visto');
       if (est.length) b.appendChild(el('span', 'dest-estado', est.join(' · ')));
+      // Qué queda pendiente: destino con alojamientos disponibles y ninguno elegido todavía.
+      if (!hotel && t.hoteles) b.appendChild(el('span', 'dest-pend', '🏨 pendiente'));
       b.title = t.ciudad + (t.hoteles !== null ? ' · ' + t.hoteles + ' hoteles' : '') + (t.actividades !== null ? ' · ' + t.actividades + ' actividades' : '');
       b.addEventListener('click', function () { elegir(t.id); });
       nav.appendChild(b);

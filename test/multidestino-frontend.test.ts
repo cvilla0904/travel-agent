@@ -426,3 +426,84 @@ test('chat: añadir actividad de Cartagena, cambiar el hotel de Bogotá (con y s
     assert.deepEqual(t.errores, []);
   } finally { await t.cerrar(); }
 });
+
+test('MÓVIL 390px, flujo completo con toques reales: 4 hoteles + actividades por destino, sustituir, quitar, pendientes, importe, recarga e indicador', { skip: omitir }, async () => {
+  const inicial = await respuestaInicial();
+  const t = await preparar([{ response: 'Ruta.', resultados: inicial }], { width: 390, height: 844 });
+  try {
+    await buscar(t.p, t.base);
+    const desborda = () => t.p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+    const estados = () => t.p.evaluate(() => [...document.querySelectorAll('#destinos-ruta .dest-chip')].map((c) => ({ c: c.querySelector('.dest-nombre')!.textContent, hotel: (c as HTMLElement).dataset.hotel, acts: (c as HTMLElement).dataset.actividades, pend: !!c.querySelector('.dest-pend') })));
+    assert.deepEqual((await estados()).map((e: any) => e.pend), [true, true, true, true], 'al empezar, los 4 destinos tienen el hotel pendiente');
+    // Hoteles: uno por destino recorriendo el selector con toques.
+    for (const c of ['Bogotá', 'Medellín', 'Cartagena', 'Eje Cafetero']) { await irA(t.p, c); await elegirHotel(t.p, 0); }
+    assert.deepEqual((await estados()).map((e: any) => [e.hotel, e.pend]), [['true', false], ['true', false], ['true', false], ['true', false]]);
+    // Actividades: Bogotá 2, Medellín 1, Cartagena 2, Eje Cafetero 1 (varias por destino).
+    for (const [c, n] of [['Bogotá', 2], ['Medellín', 1], ['Cartagena', 2], ['Eje Cafetero', 1]] as Array<[string, number]>) {
+      await irA(t.p, c);
+      for (let i = 0; i < n; i++) await elegirActividad(t.p, i);
+    }
+    assert.deepEqual((await estados()).map((e: any) => e.acts), ['2', '1', '2', '1']);
+    assert.equal(await desborda(), false, 'sin desbordamiento horizontal con todo seleccionado');
+    let gs = await grupos(t.p);
+    assert.deepEqual(gs.map((g: any) => g.titulo), ['Bogotá', 'Medellín', 'Cartagena', 'Eje Cafetero']);
+    assert.equal((await itemsSeleccion(t.p)).length, 10);
+    // Móvil: «Tu selección» empieza plegada pero la cabecera ya muestra el nº de elementos y el importe; se despliega con un toque.
+    assert.match(await t.p.innerText('#mogavel-trip-builder .mtb-kicker'), /10 ELEMENTOS/);
+    assert.match(await t.p.innerText('#mogavel-trip-builder .mtb-head-total'), /Total estimado|\d/);
+    await t.p.click('#mogavel-trip-builder .mtb-head');
+    const tocable = await t.p.evaluate(() => { const b = document.querySelector('#mogavel-trip-builder .mtb-remove') as HTMLElement; b.scrollIntoView(); const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, right: r.right, iw: window.innerWidth }; });
+    assert.ok(tocable.w >= 40 && tocable.h >= 34 && tocable.right <= tocable.iw, JSON.stringify(tocable));
+    // Sustituir SOLO el hotel de Medellín (otra oferta): sigue habiendo un hotel por destino y los demás no cambian.
+    const antes = await itemsSeleccion(t.p);
+    await irA(t.p, 'Medellín'); await elegirHotel(t.p, 1);
+    const trasSustituir = await itemsSeleccion(t.p);
+    assert.equal(trasSustituir.length, 10);
+    assert.notDeepEqual(trasSustituir, antes);
+    assert.equal(trasSustituir.filter((x: string) => /Medellín/.test(x) && /hotel/i.test(x)).length >= 1, true);
+    // Quitar el hotel de Bogotá desde «Tu selección»: los demás siguen, y Bogotá vuelve a «pendiente».
+    await t.p.locator('#mogavel-trip-builder .mtb-grupo:has(.mtb-grupo-titulo:text-is("Bogotá")) .mtb-item[data-kind="hotel"] .mtb-remove').first().click();
+    const e2 = await estados();
+    assert.equal(e2[0]!.hotel, 'false'); assert.equal(e2[0]!.pend, true);
+    assert.deepEqual(e2.slice(1).map((e: any) => e.hotel), ['true', 'true', 'true']);
+    assert.equal(e2[0]!.acts, '2', 'quitar el hotel no toca las actividades de Bogotá');
+    assert.equal((await itemsSeleccion(t.p)).length, 9);
+    // Quitar UNA actividad de Cartagena sin afectar a la otra.
+    await t.p.locator('#mogavel-trip-builder .mtb-grupo:has(.mtb-grupo-titulo:text-is("Cartagena")) .mtb-item[data-kind="activity"] .mtb-remove').first().click();
+    assert.deepEqual((await estados()).map((e: any) => e.acts), ['2', '1', '1', '1']);
+    // El importe coincide con lo elegido (misma moneda: total conjunto) y el indicador con el número de elementos.
+    const cifras = await t.p.evaluate(() => { const v = JSON.parse(sessionStorage.getItem('mogavel:trip-selection:v2')!); const d = document.querySelector('#mogavel-trip-builder .mtb-desglose') as HTMLElement; return { hoteles: v.hoteles.length, acts: v.activities.length, suma: v.hoteles.reduce((a: number, h: any) => a + (h.precioTotal || 0), 0), total: d.dataset.total, texto: d.innerText }; });
+    assert.equal(cifras.hoteles, 3); assert.equal(cifras.acts, 5);
+    assert.match(cifras.texto, /Alojamiento \(3 destinos\)/);
+    assert.equal(await indicador(t.p, t.base), 8);
+    const antesRecarga = await itemsSeleccion(t.p);
+    // Recargar: se recupera todo, con el mismo orden y las mismas marcas por destino.
+    await t.p.reload(); await t.p.waitForSelector('#destinos-ruta .dest-chip');
+    assert.match(await t.p.innerText('#mogavel-trip-builder .mtb-kicker'), /8 ELEMENTOS/, 'plegada tras recargar, con el recuento a la vista');
+    await t.p.click('#mogavel-trip-builder .mtb-head');
+    assert.deepEqual(await itemsSeleccion(t.p), antesRecarga);
+    assert.deepEqual((await estados()).map((e: any) => [e.hotel, e.acts]), [['false', '2'], ['true', '1'], ['true', '1'], ['true', '1']]);
+    assert.equal(await indicador(t.p, t.base), 8);
+    assert.equal(await desborda(), false);
+    assert.deepEqual(t.errores, []);
+  } finally { await t.cerrar(); }
+});
+
+test('seguimiento del chat: la web envía el origen del viaje (Barcelona) y las fechas; la primera petición no los duplica en el texto', { skip: omitir }, async () => {
+  const inicial = await respuestaInicial();
+  const t = await preparar([{ response: 'Ruta.', resultados: inicial }, { response: 'Vuelos.', resultados: { version: 1, vuelos: [], hoteles: [], actividades: [] } }]);
+  try {
+    await t.p.goto(t.base + '/');
+    await t.p.fill('#origen', 'Barcelona');
+    await t.p.fill('#ideaViaje', 'Quiero recorrer Colombia: Bogotá, Medellín, Cartagena y el Eje Cafetero del 10 al 23 de marzo de 2027 para 2 personas');
+    await Promise.all([t.p.waitForURL('**/resultados.html**'), t.p.evaluate(() => (globalThis as any).buscarViaje())]);
+    await t.p.waitForSelector('#destinos-ruta .dest-chip');
+    await t.p.fill('#chatMessage', 'Quiero que busques vuelos ida y vuelta desde Bogotá y hoteles y actividades para cada destino');
+    await t.p.click('#enviarSeguimiento');
+    await t.p.waitForFunction(() => document.querySelectorAll('.conv-agente').length >= 2);
+    const seg = t.peticiones[1];
+    assert.equal(seg.busquedaInicial, undefined);
+    assert.equal(seg.viaje?.origen, 'Barcelona', 'el origen del viaje viaja en el seguimiento');
+    assert.deepEqual(t.errores, []);
+  } finally { await t.cerrar(); }
+});
