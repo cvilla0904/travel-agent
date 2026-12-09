@@ -2,7 +2,16 @@ import { ApifyClient } from 'apify-client';
 import { consultasActividadesParaDestino as consultasParaDestino } from './actividades-ciudad.js';
 
 export const ACTOR_ID = 'scrapesage/tours-activities-scraper';
-const MAX_RESULTS_PER_QUERY = 10;
+/** Resultados por consulta que se piden al actor (su valor por defecto es 60; Mogavel pide 10 para acotar coste y tiempo). */
+export const MAX_RESULTS_PER_QUERY = 10;
+export const MAX_RESULTS_PER_QUERY_TOPE = 60;
+
+/** APIFY_ACTIVIDADES_MAX_POR_CONSULTA (1–60); vacío o inválido → 10 (sin cambios). Permite una prueba real controlada con más resultados sin tocar el código. */
+export function maxPorConsulta(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.APIFY_ACTIVIDADES_MAX_POR_CONSULTA);
+  if (!Number.isFinite(n) || n <= 0) return MAX_RESULTS_PER_QUERY;
+  return Math.min(MAX_RESULTS_PER_QUERY_TOPE, Math.max(1, Math.round(n)));
+}
 /** Espera inicial de actor.call() (las búsquedas rápidas terminan aquí). */
 export const WAIT_SECS = 20;
 
@@ -30,15 +39,15 @@ export { PLATAFORMAS_DISPONIBLES, PLATAFORMAS_ACTIVAS, etiquetaPlataformas, vali
 import { PLATAFORMAS_ACTIVAS, validarPlataformas } from './plataformas-actividades.js';
 import { TOPE_COSTE_ACTIVIDADES_USD_POR_DEFECTO, opcionesLimite, topeCoste } from './apify-limites.js';
 /** Input exacto que recibe el actor (compartido con el script de diagnóstico para que no se desvíen). */
-export function inputActor(consultas: string[], plataformas: readonly string[] = PLATAFORMAS_ACTIVAS) {
+export function inputActor(consultas: string[], plataformas: readonly string[] = PLATAFORMAS_ACTIVAS, porConsulta: number = maxPorConsulta()) {
   return {
     searchQueries: consultas,
     platforms: validarPlataformas(plataformas),
     currency: 'EUR',
     language: 'es',
     includeActivityDetails: true,
-    maxResults: Math.max(10, consultas.length * MAX_RESULTS_PER_QUERY),
-    maxResultsPerQuery: MAX_RESULTS_PER_QUERY,
+    maxResults: Math.max(10, consultas.length * porConsulta),
+    maxResultsPerQuery: porConsulta,
   };
 }
 

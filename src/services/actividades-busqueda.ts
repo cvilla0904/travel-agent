@@ -12,11 +12,11 @@ import type { EjecucionActor } from './apify.js';
 import { filtrarActividadesDeCiudad, type DiagnosticoActividades } from './actividades-ciudad.js';
 import { extraerPrecio, esGratisVerificado, extraerMoneda, parsearPrecio } from './precios-actividades.js';
 import { normalizarTexto } from './ciudades.js';
-import { plataformaPermitida } from './plataformas-actividades.js';
+import { plataformaPermitida, etiquetaPlataformas } from './plataformas-actividades.js';
 import { bloqueActividades, registrarBloque } from './resultados-estructurados.js';
 
 export type EstadoActividades = 'ok' | 'parcial' | 'sin_resultados' | 'error';
-export type MotivoSinResultados = 'proveedor_sin_resultados' | 'descartadas_por_ubicacion' | 'sin_titulo_o_url';
+export type MotivoSinResultados = 'proveedor_sin_resultados' | 'descartadas_por_ubicacion' | 'descartadas_por_plataforma' | 'sin_titulo_o_url';
 
 const TRADUCCIONES_TIPO: Record<string, string[]> = {
   naturaleza: ['nature', 'outdoor', 'nature tours'],
@@ -43,6 +43,7 @@ function construirSalida(args: {
   diagnostico: DiagnosticoActividades | null;
   validas: any[];
   preferencias: string[];
+  descartadasPorPlataforma?: number;
 }) {
   const { validas, diagnostico } = args;
   const conPreferencia = validas.map((actividad: any) => ({
@@ -63,6 +64,7 @@ function construirSalida(args: {
     diagnosticoBusqueda: {
       consultas: [args.destino],
       resultadosProveedor: args.resultadosProveedor,
+      descartadasPorPlataforma: args.descartadasPorPlataforma ?? 0,
       resultadosConTitulo: validas.length,
       resultadosConPrecioNumerico: validas.filter((a: any) => parsearPrecio(a.priceFrom) !== null).length,
       sinTituloOUrl: diagnostico?.sinTituloOUrl ?? 0,
@@ -150,12 +152,14 @@ async function buscarActividadesDestinoInterno(
     mensaje = 'El proveedor no había terminado de buscar cuando se leyó el resultado; no se han podido verificar actividades todavía.';
   } else {
     estado = 'sin_resultados';
-    if (items.length === 0) { motivo = 'proveedor_sin_resultados'; mensaje = `El proveedor respondió sin actividades para este destino${consultasEnviadas.length ? ` (consultas enviadas: ${consultasEnviadas.map((c) => `«${c}»`).join(', ')})` : ''}.`; }
+    // Si TODO lo que devolvió el actor era de otra plataforma, no es «sin resultados»: el proveedor respondió y Mogavel lo descartó.
+    if (items.length === 0 && descartadasPorPlataforma > 0) { motivo = 'descartadas_por_plataforma'; mensaje = `El proveedor devolvió ${ejecucion.items.length} resultado${ejecucion.items.length === 1 ? '' : 's'}, pero ninguno es de una plataforma activa (${etiquetaPlataformas()}).`; }
+    else if (items.length === 0) { motivo = 'proveedor_sin_resultados'; mensaje = `El proveedor respondió sin actividades para este destino${consultasEnviadas.length ? ` (consultas enviadas: ${consultasEnviadas.map((c) => `«${c}»`).join(', ')})` : ''}.`; }
     else if (diagnostico.descartadasPorCiudad > 0) { motivo = 'descartadas_por_ubicacion'; mensaje = `El proveedor devolvió ${items.length} resultados, pero ninguno se pudo verificar como del destino (ciudades recibidas: ${diagnostico.ciudadesDescartadas.join(', ') || 'sin ciudad'}).`; }
     else { motivo = 'sin_titulo_o_url'; mensaje = 'El proveedor devolvió resultados sin título o enlace válido.'; }
   }
 
-  const salida = construirSalida({ destino, tipos, estado, motivo, mensaje, proveedor, resultadosProveedor: items.length, diagnostico, validas, preferencias });
+  const salida = construirSalida({ destino, tipos, estado, motivo, mensaje, proveedor, resultadosProveedor: items.length, diagnostico, validas, preferencias, descartadasPorPlataforma });
   console.info('[ACTIVITIES_DIAG] Tool output', JSON.stringify({ destino, estado, motivo, returnedActivities: salida.actividades.length }));
   return salida;
 }
