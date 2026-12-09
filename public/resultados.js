@@ -139,6 +139,36 @@
     observadorPanel.observe(panel);
   }
 
+  /** Bloques a pintar: los guardados (ya fusionados por tramo) de cada tipo que trae la respuesta; si no hay estado, los de la respuesta. */
+  function fusionados(resultados) {
+    var out = Object.assign({}, resultados);
+    var e = null;
+    try { e = global.MogavelEstado && global.MogavelEstado.leer(); } catch (_) { e = null; }
+    if (e && e.ultimos) TABS.forEach(function (t) {
+      if (Array.isArray(resultados[t]) && resultados[t].length && Array.isArray(e.ultimos[t]) && e.ultimos[t].length) out[t] = e.ultimos[t];
+    });
+    return out;
+  }
+
+  function actualizarDestinos() {
+    try { if (global.MogavelDestinos) global.MogavelDestinos.actualizar(); } catch (_) { /* el selector es una ayuda: no rompe los resultados */ }
+  }
+
+  /**
+   * Acciones de selección pedidas en el chat (resultados.acciones): las aplica trip-builder.js sobre la selección real y devuelve lo que
+   * pasó con cada una. Se refleja en una nota visible: nunca se da por hecho lo que no se pudo hacer.
+   */
+  function aplicarAcciones(resultados) {
+    var lista = resultados && resultados.acciones;
+    if (!Array.isArray(lista) || !lista.length) return [];
+    var tb = global.MogavelTripBuilder;
+    if (!tb || typeof tb.aplicarAcciones !== 'function') return [];
+    var hechos = tb.aplicarAcciones(lista);
+    actualizarContadores();
+    actualizarDestinos();
+    return hechos;
+  }
+
   function mostrar(nodos, panel) {
     panel.replaceChildren.apply(panel, nodos);
   }
@@ -152,11 +182,16 @@
    */
   function aplicarRespuesta(texto, resultados) {
     if (resultados !== undefined && global.MogavelDatos) {
-      var p = global.MogavelDatos.paneles(resultados);
+      // Los bloques de una ruta multidestino se SUMAN a los ya mostrados (estado-busqueda.js los fusiona por tramo): se pinta lo
+      // acumulado de los tipos que trae esta respuesta, no solo lo nuevo. Sin tramos (un solo destino) es lo de siempre.
+      var visibles = fusionados(resultados);
+      var p = global.MogavelDatos.paneles(visibles);
       var hay = false;
       TABS.forEach(function (t) { if (p[t].length) { mostrar(p[t], $('panel-' + t)); hay = true; } });
       actualizarContadores();
-      return { notas: [], hayPestanas: hay, datos: true };
+      actualizarDestinos();
+      var acciones = aplicarAcciones(resultados);
+      return { notas: [], hayPestanas: hay, datos: true, acciones: acciones };
     }
     var staging = document.createElement('div');
     global.renderResultados(texto, staging);
@@ -312,6 +347,17 @@
         if (i) t2.appendChild(document.createElement('br')); conectarTexto(t2, l);
       });
       cuerpo.appendChild(t2);
+    }
+    // Resultado REAL de los cambios de selección pedidos en el chat (lo que trip-builder.js pudo o no aplicar).
+    if (info.acciones && info.acciones.length) {
+      var ul = document.createElement('ul'); ul.className = 'mtb-acciones'; ul.setAttribute('role', 'status');
+      info.acciones.forEach(function (r) {
+        var li = document.createElement('li'); li.dataset.aplicada = r.aplicada ? 'true' : 'false';
+        var que = (r.accion === 'quitar' ? 'Quitado' : 'Elegido') + ': ' + (r.tipo === 'hotel' ? 'hotel' : 'actividad') + ' de ' + r.ciudad + (r.nombre ? ' (' + r.nombre + ')' : '');
+        li.textContent = r.aplicada ? '✓ ' + que + '.' : '✗ No se ha cambiado la selección de ' + r.ciudad + '. ' + (r.motivo || '');
+        ul.appendChild(li);
+      });
+      cuerpo.appendChild(ul);
     }
     if (!cuerpo.childNodes.length) {
       var respondeAPeticion = d.previousElementSibling && d.previousElementSibling.classList.contains('conv-usuario');

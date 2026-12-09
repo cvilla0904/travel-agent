@@ -45,6 +45,10 @@
       "use": "@vercel/static"
     },
     {
+      "src": "public/destinos-ruta.js",
+      "use": "@vercel/static"
+    },
+    {
       "src": "public/render-resultados.js",
       "use": "@vercel/static"
     },
@@ -197,6 +201,10 @@
     {
       "src": "/trip-builder.js",
       "dest": "/public/trip-builder.js"
+    },
+    {
+      "src": "/destinos-ruta.js",
+      "dest": "/public/destinos-ruta.js"
     },
     {
       "src": "/resultados.html",
