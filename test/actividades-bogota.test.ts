@@ -40,17 +40,18 @@ test('Bogotá, una respuesta con la forma esperada: se aceptan las de la ciudad;
     act('Tour por el cerro de Monserrate'),
     act('Excursión al Parque Natural Chicaque', { latitude: 4.57, longitude: -74.3 }),            // ~25 km: excursión cercana
     act('Excursión a la Catedral de Sal de Zipaquirá', { city: 'Zipaquirá', latitude: 5.02, longitude: -74.0 }), // etiqueta propia
-    act('Excursión a Villa de Leyva', { latitude: 5.63, longitude: -73.52 }),                       // etiqueta Bogotá, a ~119 km
-    act('Tour de 4 días por Boyacá', { latitude: 5.54, longitude: -72.9 }),                         // etiqueta Bogotá, a ~160 km
+    act('Excursión a Villa de Leyva', { latitude: 5.63, longitude: -73.52 }),                       // etiqueta Bogotá, a ~119 km: excursión de un día
+    act('Tour de 4 días por Boyacá', { latitude: 5.54, longitude: -72.9 }),                         // etiqueta Bogotá, a ~160 km: viaje de varios días, fuera del radio
     act('Atracción sin ciudad ni coordenadas', { city: undefined, latitude: undefined, longitude: undefined }),
   ];
   const r = await buscarActividadesDestino({ destino: 'Bogotá', tipos: [] }, async () => ej(items));
   assert.equal(r.estado, 'ok');
   assert.equal(r.diagnosticoBusqueda.resultadosProveedor, 8);
-  assert.equal(r.actividades.length, 4, 'recibidas 8 → mostradas 4');
+  assert.equal(r.actividades.length, 5, 'recibidas 8 → mostradas 5 (la excursión a Villa de Leyva, a ~119 km con etiqueta Bogotá, se acepta como excursión)');
+  assert.equal(r.actividades.find((a) => /Villa de Leyva/.test(a.nombre))?.verificacionUbicacion, 'excursion');
   assert.deepEqual(r.diagnosticoBusqueda.descartesPorMotivo, {
     ciudad_distinta_y_coordenadas_lejos: 1,
-    coordenadas_contradicen_etiqueta: 2,
+    coordenadas_contradicen_etiqueta: 1,
     sin_ciudad_ni_mencion: 1,
   } as any);
 });
@@ -64,10 +65,11 @@ test('PUNTO DE DESCARTE DOCUMENTADO: si el actor no informa ciudad ni coordenada
   assert.match(r.mensaje ?? '', /devolvió 4 resultados/);
 });
 
-test('el actor responde con 0 elementos → «proveedor_sin_resultados» y se ven las consultas enviadas', async () => {
+test('el actor responde con 0 elementos → «proveedor_sin_resultados»; el mensaje es llano y las consultas quedan en el diagnóstico interno', async () => {
   const r = await buscarActividadesDestino({ destino: 'Bogotá', tipos: [] }, async () => ej([]));
   assert.equal(r.motivo, 'proveedor_sin_resultados');
-  assert.match(r.mensaje ?? '', /consultas enviadas: «Bogotá»/);
+  assert.doesNotMatch(r.mensaje ?? '', /consultas|Apify|runId/i);
+  assert.deepEqual(r.proveedor.consultas, ['Bogotá'], 'el diagnóstico interno conserva las consultas');
 });
 
 test('CORREGIDO: si TODO lo devuelto es de otra plataforma, ya no se dice que el proveedor «respondió sin actividades»', async () => {

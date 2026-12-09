@@ -507,3 +507,30 @@ test('seguimiento del chat: la web envía el origen del viaje (Barcelona) y las 
     assert.deepEqual(t.errores, []);
   } finally { await t.cerrar(); }
 });
+
+test('INTERFAZ PÚBLICA: no existe «Detalles de la búsqueda» ni JSON técnico en vuelos, hoteles ni actividades (multidestino, con resultados, sin ellos y tras el chat)', { skip: omitir }, async () => {
+  const inicial: any = await respuestaInicial();
+  // Una ciudad sin resultados de actividades (bloque vacío con diagnóstico) y otra de hoteles vacía: los casos en los que antes se mostraba el apartado.
+  const vacio = JSON.parse(JSON.stringify(inicial));
+  const a = vacio.actividades.find((b: any) => b.tramo?.id === 'r-col:4'); if (a) { a.opciones = []; a.total = 0; a.estado = 'sin_resultados'; a.mensaje = 'El proveedor respondió sin actividades para Eje Cafetero.'; }
+  const t = await preparar([{ response: 'Ruta.', resultados: vacio }, { response: 'Más.', resultados: await respuestaActividadesCartagena() }]);
+  const tecnico = () => t.p.evaluate(() => ({
+    nodos: document.querySelectorAll('details.detalles-busqueda, .detalles-busqueda, pre').length,
+    texto: /Detalles de la búsqueda|runId|datasetId|"estado"|"diagnostico"|"proveedor"\s*:|\{\s*"/.test(document.body.innerText),
+  }));
+  try {
+    await buscar(t.p, t.base);
+    for (const tab of ['vuelos', 'hoteles', 'actividades']) {
+      await t.p.click('#tab-' + tab);
+      for (const c of ['Bogotá', 'Medellín', 'Cartagena', 'Eje Cafetero']) { await irA(t.p, c); assert.deepEqual(await tecnico(), { nodos: 0, texto: false }, `${tab} · ${c}`); }
+    }
+    // Eje Cafetero sin actividades: el viajero ve un mensaje llano, no un bloque técnico.
+    await t.p.click('#tab-actividades'); await irA(t.p, 'Eje Cafetero');
+    assert.match(await t.p.innerText('#panel-actividades .multicity-section:not([hidden])'), /Sin actividades: Civitatis.*respondió sin opciones/);
+    // Tras un seguimiento del chat que añade resultados.
+    await t.p.fill('#chatMessage', 'Añade actividades en Cartagena'); await t.p.click('#enviarSeguimiento');
+    await t.p.waitForFunction(() => document.querySelectorAll('.conv-agente').length >= 2);
+    assert.deepEqual(await tecnico(), { nodos: 0, texto: false });
+    assert.deepEqual(t.errores, []);
+  } finally { await t.cerrar(); }
+});

@@ -21,8 +21,15 @@ function escaparRegex(texto: string): string {
 
 /** Radio (km) alrededor del centro de la ciudad en el que una actividad se considera «en el destino». */
 export const RADIO_DESTINO_KM = 30;
-/** Si la etiqueta de ciudad coincide pero las coordenadas caen más lejos que esto, se descarta por incoherente. */
+/** Con la etiqueta de ciudad coincidente, las coordenadas hasta esta distancia se aceptan como parte de la ciudad (alrededores). */
 export const RADIO_INCOHERENCIA_KM = 60;
+/**
+ * Excursiones de un día: Civitatis las lista bajo la ciudad de salida (p. ej. Zipaquirá, Guatavita o Villa de Leyva desde Bogotá) con
+ * las coordenadas del lugar visitado. Con la etiqueta de la ciudad coincidente, hasta esta distancia se aceptan como EXCURSIÓN desde
+ * el destino (verificacion «excursion»); más lejos (viajes de varios días a otras regiones) o con otra etiqueta, se descartan. Una
+ * etiqueta de OTRA ciudad nunca se acepta por esta vía: no puede mezclar destinos.
+ */
+export const RADIO_EXCURSION_KM = 150;
 
 export function distanciaKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = (g: number) => (g * Math.PI) / 180;
@@ -46,6 +53,7 @@ export function coordenadasActividad(actividad: any): { lat: number; lng: number
 export type VerificacionUbicacion =
   | 'ciudad' // la etiqueta del proveedor coincide con el destino (y las coordenadas, si las hay, no la contradicen)
   | 'coordenadas' // la etiqueta no coincide, pero las coordenadas caen dentro del radio del destino
+  | 'excursion' // la etiqueta coincide y las coordenadas están a más de RADIO_INCOHERENCIA_KM pero a menos de RADIO_EXCURSION_KM: excursión desde el destino
   | 'titulo'; // sin ciudad ni coordenadas: el título menciona el destino como palabra completa
 
 export type MotivoDescarte =
@@ -89,7 +97,9 @@ export function evaluarUbicacionActividad(actividad: any, ciudad: string): Evalu
   if (etiqueta) {
     if (coincideEtiqueta) {
       if (distancia !== undefined && distancia > RADIO_INCOHERENCIA_KM) {
-        return { ok: false, motivo: 'coordenadas_contradicen_etiqueta', ciudadProveedor, distanciaKm: redondeada };
+        return distancia <= RADIO_EXCURSION_KM
+          ? { ok: true, verificacion: 'excursion', ciudadProveedor, distanciaKm: redondeada }
+          : { ok: false, motivo: 'coordenadas_contradicen_etiqueta', ciudadProveedor, distanciaKm: redondeada };
       }
       return { ok: true, verificacion: 'ciudad', ciudadProveedor, distanciaKm: redondeada };
     }

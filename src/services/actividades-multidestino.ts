@@ -90,7 +90,11 @@ export function actividadesDeTramo(args: {
 
   const activas = items.filter((a) => plataformaPermitida(a?.platform));
   const inactivas = items.filter((a) => !plataformaPermitida(a?.platform));
-  const { validas, diagnostico } = filtrarActividadesDeCiudad(activas, ciudad);
+  const { validas: conRepetidas, diagnostico } = filtrarActividadesDeCiudad(activas, ciudad);
+  // Una ciudad se consulta con varios nombres (p. ej. «Cartagena» y «Cartagena de Indias») y el actor devuelve la misma actividad
+  // por cada uno: se queda una sola por enlace (o por título si no hay enlace), conservando el orden.
+  const vistas = new Set<string>();
+  const validas = conRepetidas.filter((a) => { const k = String(a?.url || a?.title || '').trim().toLowerCase(); if (vistas.has(k)) return false; vistas.add(k); return true; });
   const otras = ciudadesRuta.filter((c) => c !== ciudad);
   // De las que no son de esta ciudad: ¿son de otra ciudad de la ruta? Entonces no se descartan, pertenecen a otro tramo.
   const conDatos = activas.filter(tieneTituloYUrl);
@@ -145,14 +149,14 @@ function fin(obs: ObservabilidadActividadesTramo, validas: any[]): ActividadesDe
       const motivo = d.porUbicacion ? 'descartadas_por_ubicacion' : d.porPlataforma ? 'descartadas_por_plataforma' : 'sin_titulo_o_url';
       return {
         validas, observabilidad: obs, estado: 'sin_resultados', motivo,
-        mensaje: `El proveedor devolvió ${obs.resultadosEjecucion} resultado${obs.resultadosEjecucion === 1 ? '' : 's'} en total, pero ninguno se pudo aceptar para ${obs.ciudad}: ${partes.join('; ')}. El detalle (consultas, ejecución y descartes) está en «Detalles de la búsqueda».`,
+        mensaje: `El proveedor devolvió ${obs.resultadosEjecucion} resultado${obs.resultadosEjecucion === 1 ? '' : 's'} en total, pero ninguno se pudo aceptar para ${obs.ciudad}: ${partes.join('; ')}.`,
       };
     }
     case 'proveedor_vacio':
     default:
       return {
         validas, observabilidad: obs, estado: 'sin_resultados', motivo: 'proveedor_sin_resultados',
-        mensaje: `El proveedor respondió sin actividades para ${obs.ciudad}. El detalle (consultas y ejecución) está en «Detalles de la búsqueda».`,
+        mensaje: `El proveedor respondió sin actividades para ${obs.ciudad}.`,
       };
   }
 }

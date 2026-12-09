@@ -6,7 +6,7 @@
  * lanzan las búsquedas pedidas y se registra un bloque por tramo con su clave canónica. Pedir solo algunas ciudades o solo un
  * tipo de recurso NO borra ni vuelve a buscar el resto: cada bloque lleva su tramo y la web los fusiona por tramo.
  */
-import { calcularTramos, resolverTramo, type TramoConFechas } from './tramos-ruta.js';
+import { calcularTramos, claveCiudad, resolverTramo, type TramoConFechas } from './tramos-ruta.js';
 import { buscarHotelesTramo } from './hoteles-multidestino.js';
 import { actividadParaMultidestino } from './actividades-ciudad.js';
 import { actividadesDeTramo, type EjecucionMultidestino } from './actividades-multidestino.js';
@@ -19,11 +19,20 @@ export interface RutaGuardada {
   ruta: Array<{ orden: number; ciudad: string; dias: number; diaInicio?: number; diaFin?: number }>;
 }
 
+/** Ciudades que se consultan a la vez como máximo (cada una es una ejecución del actor). */
+export const CONCURRENCIA_ACTIVIDADES = 4;
+
 export type TipoRecurso = 'hoteles' | 'actividades';
 
 export interface DependenciasRecursos {
-  /** Una ejecución del actor para varias ciudades (proveedor de actividades). */
-  buscarActividades: (ciudades: string[]) => Promise<EjecucionMultidestino>;
+  /**
+   * Una ejecución del actor POR ciudad, con la misma configuración (consultas, espera y tope de coste) que la búsqueda individual
+   * que ya funciona: cada destino tiene su propio presupuesto y su propio resultado, y un fallo o un resultado parcial de una
+   * ciudad no afecta a las demás. Es la vía normal.
+   */
+  buscarActividadesCiudad?: (ciudad: string) => Promise<EjecucionMultidestino>;
+  /** Alternativa: UNA ejecución compartida para varias ciudades (todas comparten espera y tope de coste). Solo si no hay `buscarActividadesCiudad`. */
+  buscarActividades?: (ciudades: string[]) => Promise<EjecucionMultidestino>;
   hoteles?: DependenciasHoteles;
 }
 
@@ -60,14 +69,25 @@ export async function buscarRecursosMultidestino(pedido: PedidoRecursos, deps: D
   }
   const ciudadesRuta = plan.tramos.map((t) => t.ciudad);
 
-  // Actividades: UNA ejecución para todas las ciudades pedidas (menos coste y menos mezcla entre ciudades).
+  // Actividades: una ejecución del actor POR ciudad (independientes, en paralelo y con tope de simultáneas): cada destino conserva su
+  // propia consulta, su presupuesto y su resultado. Con la alternativa compartida, una sola ejecución sirve a todas las ciudades.
   let ejecucion: EjecucionMultidestino | null = null;
   let errorActividades: string | null = null;
+  const porCiudad = new Map<string, { ejecucion: EjecucionMultidestino | null; error: string | null }>();
   if (incluir.has('actividades') && seleccion.length) {
-    try {
-      ejecucion = await deps.buscarActividades(seleccion.map((t) => t.ciudad));
-    } catch (error: any) {
-      errorActividades = String(error?.message ?? 'No se pudieron consultar las actividades.');
+    const msg = (e: any) => String(e?.message ?? 'No se pudieron consultar las actividades.');
+    if (deps.buscarActividadesCiudad) {
+      const unicas = seleccion.filter((t, i) => seleccion.findIndex((o) => claveCiudad(o.ciudad) === claveCiudad(t.ciudad)) === i);
+      for (let i = 0; i < unicas.length; i += CONCURRENCIA_ACTIVIDADES) {
+        await Promise.all(unicas.slice(i, i + CONCURRENCIA_ACTIVIDADES).map(async (t) => {
+          try { porCiudad.set(claveCiudad(t.ciudad), { ejecucion: await deps.buscarActividadesCiudad!(t.ciudad), error: null }); }
+          catch (error: any) { porCiudad.set(claveCiudad(t.ciudad), { ejecucion: null, error: msg(error) }); }
+        }));
+      }
+    } else if (deps.buscarActividades) {
+      try { ejecucion = await deps.buscarActividades(seleccion.map((t) => t.ciudad)); } catch (error: any) { errorActividades = msg(error); }
+    } else {
+      errorActividades = 'No hay proveedor de actividades configurado.';
     }
   }
 
@@ -94,7 +114,8 @@ export async function buscarRecursosMultidestino(pedido: PedidoRecursos, deps: D
     let actividades: any[] = [];
     let observabilidad: unknown = null;
     if (incluir.has('actividades')) {
-      const r = actividadesDeTramo({ ciudad, ciudadesRuta, ejecucion, error: errorActividades });
+      const propia = porCiudad.get(claveCiudad(ciudad));
+      const r = actividadesDeTramo({ ciudad, ciudadesRuta, ejecucion: propia ? propia.ejecucion : ejecucion, error: propia ? propia.error : errorActividades });
       console.info('[ACTIVITIES_DIAG] Multidestino city filter', JSON.stringify(r.observabilidad));
       actividades = r.validas.slice(0, 10).map((a: any) => actividadParaMultidestino(a, tipos));
       observabilidad = r.observabilidad;
@@ -103,7 +124,7 @@ export async function buscarRecursosMultidestino(pedido: PedidoRecursos, deps: D
 
     resultados.push({
       tramo: refTramo, ciudad, dias, noches: tramo.noches, fechaEntrada, fechaSalida, hoteles, actividades,
-      errores: { alojamientos: errorAlojamientos, actividades: errorActividades },
+      errores: { alojamientos: errorAlojamientos, actividades: porCiudad.get(claveCiudad(ciudad))?.error ?? errorActividades },
       observabilidadActividades: observabilidad,
       diagnosticoErrorAlojamientos,
     });

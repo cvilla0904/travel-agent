@@ -53,7 +53,7 @@ test('actividades: la herramienta envía las dos consultas al actor y las deja v
   assert.deepEqual(enviadas, [['Bucharest', 'Bucarest']]);
   const b = resultados.actividades[0]!;
   assert.equal(b.estado, 'sin_resultados');
-  assert.match(b.avisos.join(' '), /consultas enviadas: «Bucharest», «Bucarest»/);
+  assert.doesNotMatch(b.avisos.join(' '), /consultas enviadas|Detalles de la búsqueda/, 'el viajero no ve parámetros internos');
   assert.deepEqual((b.diagnostico as any).proveedor.consultas, ['Bucharest', 'Bucarest']);
 });
 
@@ -142,7 +142,7 @@ test('interfaz: un vuelo de un solo sentido no se presenta como «Precio total»
     assert.equal(s.titulo, undefined, 'el trayecto aislado no se puede añadir al viaje');
     assert.equal(s.parcial, true);
     assert.match(s.nota, /ningún itinerario completo de ida y vuelta/);
-    assert.equal(s.detalles, true, 'los detalles de la búsqueda están disponibles');
+    assert.equal(s.detalles, false, 'ya no hay apartado de detalles técnicos en la interfaz');
   } finally { await b.close(); }
 });
 

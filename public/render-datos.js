@@ -95,22 +95,6 @@
     return notas;
   }
 
-  /**
-   * Detalles técnicos de una búsqueda (consulta enviada, qué devolvió el proveedor, descartes, estado): plegados por defecto.
-   * Son los datos reales del bloque; sirven para comprobar una búsqueda sin acceso a los logs del servidor. Solo texto.
-   */
-  function detallesBloque(bloque) {
-    var datos = { estado: bloque.estado, total: bloque.total, consulta: bloque.consulta || null, proveedor: bloque.proveedor && bloque.proveedor.nombre || null, error: bloque.error || null, diagnostico: bloque.diagnostico || null };
-    var texto;
-    try { texto = JSON.stringify(datos, null, 2); } catch (e) { texto = 'No se pudieron mostrar los detalles.'; }
-    if (texto.length > 6000) texto = texto.slice(0, 6000) + '\n… (recortado)';
-    var d = el('details', 'detalles-busqueda');
-    d.appendChild(el('summary', null, 'Detalles de la búsqueda'));
-    var pre = el('pre', null, texto);
-    d.appendChild(pre);
-    return d;
-  }
-
   /* ---------- VUELOS ---------- */
 
   function tramoDOM(etiqueta, tramo) {
@@ -267,7 +251,6 @@
       det.appendChild(lp);
       sec.appendChild(det);
     }
-    sec.appendChild(detallesBloque(bloque));
     return sec;
   }
 
@@ -513,7 +496,7 @@
     sec.style.marginTop = '24px';
     sec.appendChild(el('h3', 'result-section-title hotels', 'Alojamientos'));
     notaEstado(bloque).forEach(function (n) { sec.appendChild(n); });
-    if (!bloque.opciones.length) { sec.appendChild(detallesBloque(bloque)); return sec; }
+    if (!bloque.opciones.length) return sec;
 
     var clas, errorClasif = null;
     try { clas = clasificarHoteles(bloque.opciones, bloque); }
@@ -589,7 +572,6 @@
     }
     if (errorClasif) contenedor.appendChild(el('p', 'hotel-tab-ausentes', 'No se pudo clasificar los alojamientos (' + errorClasif + '); se muestran todos.'));
     contenedor.appendChild(lista);
-    contenedor.appendChild(detallesBloque(bloque));
     sec.appendChild(contenedor);
     activar(disponibles.length ? disponibles[0].id : 'todos');
     return sec;
@@ -631,7 +613,6 @@
       bloque.opciones.forEach(function (a) { lista.appendChild(tarjetaActividad(a)); });
       sec.appendChild(lista);
     }
-    sec.appendChild(detallesBloque(bloque));
     return sec;
   }
 

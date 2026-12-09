@@ -154,8 +154,8 @@ async function buscarActividadesDestinoInterno(
     estado = 'sin_resultados';
     // Si TODO lo que devolvió el actor era de otra plataforma, no es «sin resultados»: el proveedor respondió y Mogavel lo descartó.
     if (items.length === 0 && descartadasPorPlataforma > 0) { motivo = 'descartadas_por_plataforma'; mensaje = `El proveedor devolvió ${ejecucion.items.length} resultado${ejecucion.items.length === 1 ? '' : 's'}, pero ninguno es de una plataforma activa (${etiquetaPlataformas()}).`; }
-    else if (items.length === 0) { motivo = 'proveedor_sin_resultados'; mensaje = `El proveedor respondió sin actividades para este destino${consultasEnviadas.length ? ` (consultas enviadas: ${consultasEnviadas.map((c) => `«${c}»`).join(', ')})` : ''}.`; }
-    else if (diagnostico.descartadasPorCiudad > 0) { motivo = 'descartadas_por_ubicacion'; mensaje = `El proveedor devolvió ${items.length} resultados, pero ninguno se pudo verificar como del destino (ciudades recibidas: ${diagnostico.ciudadesDescartadas.join(', ') || 'sin ciudad'}).`; }
+    else if (items.length === 0) { motivo = 'proveedor_sin_resultados'; mensaje = 'El proveedor respondió sin actividades para este destino.'; }
+    else if (diagnostico.descartadasPorCiudad > 0) { motivo = 'descartadas_por_ubicacion'; mensaje = `El proveedor devolvió ${items.length} resultados, pero ninguno se pudo verificar como del destino, así que no se muestran.`; }
     else { motivo = 'sin_titulo_o_url'; mensaje = 'El proveedor devolvió resultados sin título o enlace válido.'; }
   }
 

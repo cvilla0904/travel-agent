@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import { z } from 'zod';
 import { buscarLugaresGeoapify } from './services/geoapify.js';
-import { buscarActividadesApifyMultidestinoDetallado, etiquetaPlataformas } from './services/apify.js';
+import { buscarActividadesApifyDetallado, etiquetaPlataformas } from './services/apify.js';
 import { plataformaPermitida } from './services/plataformas-actividades.js';
 import { bloqueActividadesMultidestino, registrarBloque } from './services/resultados-estructurados.js';
 import { buscarActividadesDestino } from './services/actividades-busqueda.js';
@@ -751,7 +751,8 @@ const buscarRecursosMultidestino = tool({
     return buscarRecursosDeRuta(
       { rutaId, ruta: rutaGuardada, fechaIda, fechaVuelta, adultos, tipos, ...(soloCiudades?.length ? { soloCiudades } : {}), ...(incluir?.length ? { incluir } : {}) },
       {
-        buscarActividades: (ciudades) => buscarActividadesApifyMultidestinoDetallado(ciudades),
+        // Una ejecución del actor por ciudad: misma configuración que la búsqueda individual (consulta, espera y tope de coste).
+        buscarActividadesCiudad: (ciudad) => buscarActividadesApifyDetallado({ destino: ciudad }),
         hoteles: {
           // Un presupuesto de Apify por itinerario: todas las ciudades comparten el mismo tope.
           apify: {

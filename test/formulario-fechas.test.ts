@@ -205,6 +205,9 @@ test('7) «Solo ida» llega al backend: tipoViaje=solo_ida, sin fecha de vuelta,
   try {
     await t.p.fill('#origen', 'Madrid');
     await t.p.fill('#destino', 'Bratislava');
+    // Se sale del campo de destino: su desplegable de sugerencias (respuesta asíncrona de /api/geo) no debe quedar encima de los controles siguientes.
+    await t.p.press('#destino', 'Tab');
+    await t.p.waitForFunction(() => !document.querySelector('.city-suggestions.is-open, [role=listbox].is-open'));
     await t.p.fill('#ida', IDA); await t.p.fill('#vuelta', VUELTA); // la vuelta escrita antes NO debe viajar
     await t.p.check('#soloIda');
     await buscarYEsperar(t);

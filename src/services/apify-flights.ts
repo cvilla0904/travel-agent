@@ -268,12 +268,18 @@ export async function buscarVuelosApify(
       throw new ErrorVuelos('proveedor', 'Apify sigue ejecutando la búsqueda y todavía no ha guardado vuelos reconocibles.');
     }
     // Dataset realmente vacío tras terminar con éxito: es "sin resultados", no un fallo.
-    if (items.length === 0) return [];
+    if (items.length === 0) {
+      const vacio: Record<string, any>[] = [];
+      muestrasDelActor.set(vacio, { runId: run.id ?? null, datasetId: run.defaultDatasetId ?? null, estadoEjecucion: String(run.status ?? ''), origen: origin, destino: destination, fecha: params.fechaIda, adultosEnviados: adults, registrosDataset: 0, vuelosExtraidos: 0, muestra: [] });
+      return vacio;
+    }
     throw new ErrorVuelos('formato', 'Apify terminó, pero no se reconocieron vuelos en el JSON del dataset. Revisa la estructura del resultado del actor.');
   }
 
   const candidatos = flights.slice(0, MAX_CANDIDATOS);
   muestrasDelActor.set(candidatos, {
+    // Identifica la ejecución en la consola de Apify (cada sentido es una ejecución distinta).
+    runId: run.id ?? null, datasetId: run.defaultDatasetId ?? null, estadoEjecucion: String(run.status ?? ''),
     origen: origin, destino: destination, fecha: params.fechaIda, adultosEnviados: adults, registrosDataset: items.length, vuelosExtraidos: flights.length,
     muestra: flights.slice(0, 3).map((f) => ({ price: f.price, currency: f.currency, duration: f.duration ?? f.duration_minutes ?? f.total_duration ?? null, stops: f.stops ?? null, departs: f.departs ?? null, arrives: f.arrives ?? null, airlines: f.airlines ?? null })),
   });

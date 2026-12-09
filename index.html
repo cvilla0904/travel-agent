@@ -823,7 +823,8 @@ header{height:92px}
           // Sin catálogo no se inventan sugerencias: la única fuente de destinos es /api/geo.
           opciones = [];
         }
-        if (token === secuencia) mostrar();
+        // Una respuesta tardía no reabre el desplegable si el campo ya perdió el foco (antes tapaba los controles siguientes).
+        if (token === secuencia && document.activeElement === input) mostrar();
       }
       input.addEventListener('input',()=>{
         delete input.dataset.codigoCiudad;
