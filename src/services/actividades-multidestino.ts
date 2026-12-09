@@ -121,7 +121,6 @@ export function actividadesDeTramo(args: {
 }
 
 function fin(obs: ObservabilidadActividadesTramo, validas: any[]): ActividadesDeTramo {
-  const q = obs.consultas.length ? ` (consultas enviadas: ${obs.consultas.map((c) => `«${c}»`).join(', ')})` : '';
   const d = obs.descartes;
   switch (obs.caso) {
     case 'ok':
@@ -139,21 +138,21 @@ function fin(obs: ObservabilidadActividadesTramo, validas: any[]): ActividadesDe
       return { validas, observabilidad: obs, estado: 'sin_resultados', motivo: null, mensaje: `La búsqueda de actividades de ${obs.ciudad} no se ha ejecutado todavía.` };
     case 'descartadas': {
       const partes = [
-        d.porUbicacion ? `${d.porUbicacion} sin ubicación verificable en ${obs.ciudad}${d.ciudadesDescartadas.length ? ` (ciudades recibidas: ${d.ciudadesDescartadas.join(', ')})` : ''}` : null,
+        d.porUbicacion ? `${d.porUbicacion} sin ubicación verificable en ${obs.ciudad}` : null,
         d.porPlataforma ? `${d.porPlataforma} de una plataforma no activa` : null,
         d.sinTituloOUrl ? `${d.sinTituloOUrl} sin título o enlace válido` : null,
       ].filter(Boolean);
       const motivo = d.porUbicacion ? 'descartadas_por_ubicacion' : d.porPlataforma ? 'descartadas_por_plataforma' : 'sin_titulo_o_url';
       return {
         validas, observabilidad: obs, estado: 'sin_resultados', motivo,
-        mensaje: `El proveedor devolvió ${obs.resultadosEjecucion} resultado${obs.resultadosEjecucion === 1 ? '' : 's'} en total, pero ninguno se pudo aceptar para ${obs.ciudad}: ${partes.join('; ')}${q}.`,
+        mensaje: `El proveedor devolvió ${obs.resultadosEjecucion} resultado${obs.resultadosEjecucion === 1 ? '' : 's'} en total, pero ninguno se pudo aceptar para ${obs.ciudad}: ${partes.join('; ')}. El detalle (consultas, ejecución y descartes) está en «Detalles de la búsqueda».`,
       };
     }
     case 'proveedor_vacio':
     default:
       return {
         validas, observabilidad: obs, estado: 'sin_resultados', motivo: 'proveedor_sin_resultados',
-        mensaje: `El proveedor respondió sin actividades para ${obs.ciudad}${q}.`,
+        mensaje: `El proveedor respondió sin actividades para ${obs.ciudad}. El detalle (consultas y ejecución) está en «Detalles de la búsqueda».`,
       };
   }
 }
