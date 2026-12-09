@@ -11,7 +11,8 @@
 (function (global) {
   'use strict';
 
-  var CLAVE_SELECCION = 'mogavel:trip-selection:v1';
+  var CLAVE_SELECCION = 'mogavel:trip-selection:v2';
+  var CLAVE_SELECCION_V1 = 'mogavel:trip-selection:v1'; // formato anterior (un hotel, sin destino): se sigue leyendo
   var CLAVE_BUSQUEDA = 'mogavel:search:v1';
 
   function almacen() { try { return global.sessionStorage || null; } catch (_) { return null; } }
@@ -23,8 +24,9 @@
   /** { elementos, busqueda } a partir del almacén (puede inyectarse en pruebas). */
   function leer(alm) {
     alm = alm || almacen();
-    var sel = json(CLAVE_SELECCION, alm) || {};
-    var elementos = (sel.flight ? 1 : 0) + (sel.hotel ? 1 : 0) + (Array.isArray(sel.activities) ? sel.activities.length : 0);
+    var sel = json(CLAVE_SELECCION, alm) || json(CLAVE_SELECCION_V1, alm) || {};
+    var hoteles = Array.isArray(sel.hoteles) ? sel.hoteles.length : (sel.hotel ? 1 : 0);
+    var elementos = (sel.flight ? 1 : 0) + hoteles + (Array.isArray(sel.activities) ? sel.activities.length : 0);
     var b = json(CLAVE_BUSQUEDA, alm);
     var busqueda = !!(b && b.v === 1 && typeof b.sessionId === 'string' && (b.respuestas && b.respuestas.length || b.estado === 'en_curso' || b.estado === 'pendiente'));
     return { elementos: elementos, busqueda: busqueda };
@@ -32,7 +34,7 @@
 
   function nuevoViaje(alm) {
     alm = alm || almacen();
-    try { if (alm) { alm.removeItem(CLAVE_SELECCION); alm.removeItem(CLAVE_BUSQUEDA); } } catch (_) { /* nada */ }
+    try { if (alm) { alm.removeItem(CLAVE_SELECCION); alm.removeItem(CLAVE_SELECCION_V1); alm.removeItem(CLAVE_BUSQUEDA); } } catch (_) { /* nada */ }
     try { if (global.MogavelTripBuilder && typeof global.MogavelTripBuilder.reset === 'function') global.MogavelTripBuilder.reset(); } catch (_) { /* nada */ }
   }
 

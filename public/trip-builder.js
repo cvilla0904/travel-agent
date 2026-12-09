@@ -1,9 +1,24 @@
 /* Mogavel — constructor de viaje (capa UI aislada, sin llamadas a proveedores). */
 (() => {
-  const chosen = { flight: null, hotel: null, activities: new Map() };
-  const storageKey = 'mogavel:trip-selection:v1';
-  const persist = () => { try { sessionStorage.setItem(storageKey, JSON.stringify({ flight: chosen.flight, hotel: chosen.hotel, activities: [...chosen.activities.values()] })); } catch (_) {} };
-  const restore = () => { try { const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); if (saved) { chosen.flight = saved.flight || null; chosen.hotel = saved.hotel || null; chosen.activities = new Map((saved.activities || []).map(item => [item.id, item])); } } catch (_) {} };
+  // Un viaje puede tener varios destinos (tramos de una ruta). Alojamiento y actividades se eligen POR destino: `hoteles` guarda un
+  // hotel por tramo (clave = id canónico del tramo; '' = viaje de un solo destino) y `activities` se indexa por tramo + id.
+  const chosen = { flight: null, hoteles: new Map(), activities: new Map() };
+  const storageKey = 'mogavel:trip-selection:v2';
+  const legacyKey = 'mogavel:trip-selection:v1'; // formato anterior: { flight, hotel, activities[] }, sin destino
+  const claveActividad = item => (item.tramo || '') + '|' + item.id;
+  const persist = () => { try { sessionStorage.setItem(storageKey, JSON.stringify({ v: 2, flight: chosen.flight, hoteles: [...chosen.hoteles.values()], activities: [...chosen.activities.values()] })); } catch (_) {} };
+  const restore = () => {
+    try {
+      const v2 = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+      const saved = v2 || JSON.parse(sessionStorage.getItem(legacyKey) || 'null');
+      if (!saved) return;
+      chosen.flight = saved.flight || null;
+      // v1: un único hotel sin destino → clave ''. v2: uno por tramo.
+      const hoteles = Array.isArray(saved.hoteles) ? saved.hoteles : (saved.hotel ? [saved.hotel] : []);
+      chosen.hoteles = new Map(hoteles.filter(Boolean).map(item => [item.tramo || '', item]));
+      chosen.activities = new Map((saved.activities || []).filter(Boolean).map(item => [claveActividad(item), item]));
+    } catch (_) {}
+  };
   const labels = { flight: 'Vuelo', hotel: 'Alojamiento', activity: 'Experiencia' };
   let panel;
   // Importe mostrado al usuario: conserva la naturaleza "desde" y distingue gratuita de pendiente.
@@ -175,6 +190,7 @@
       .flight-card>.mtb-select{grid-column:1/-1}
       .hotel-card>.mtb-select,.activity-card>.mtb-select{align-self:stretch;justify-self:stretch;flex-basis:100%}
       .mtb-continue:disabled{opacity:.6;cursor:wait}
+      .mtb-grupo{margin:10px 0 4px}.mtb-grupo-titulo{margin:0 0 4px;font:700 12px/1.2 Inter,sans-serif;letter-spacing:.9px;text-transform:uppercase;color:#d26c49}.mtb-enlace{font-size:12px;font-weight:700;color:#203d60}.mtb-desglose{margin:8px 0 0;font-size:12px;color:#516176}.mtb-desglose[hidden]{display:none}
       .mtb-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.mtb-head>div{display:grid;gap:3px}.mtb-head strong{font-size:18px;color:#142b48}.mtb-kicker{font-size:10px;letter-spacing:1.3px;color:#728498;font-weight:700}.mtb-close{border:1px solid #dce4ea;background:#fff;border-radius:8px;width:32px;height:32px;font-size:20px;color:#203d60;cursor:pointer}.mtb-items{display:grid;gap:10px}.mtb-item{display:flex;align-items:center;gap:11px;padding:13px;background:linear-gradient(110deg,#f5f8fa,#fff);border:1px solid #e7edf2;border-radius:13px;box-shadow:0 2px 8px #142b4808}.mtb-item-copy{display:grid;gap:3px}.mtb-item-icon{flex-basis:40px;height:40px;font-size:19px}.mtb-item span{font-size:13px}.mtb-item small{font-size:12px}.mtb-item-copy{flex:1;min-width:0}.mtb-item-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;background:#e8f0f4;border-radius:10px;font-size:16px}.mtb-item b{display:block;font-size:10px;letter-spacing:.35px;color:#718093;text-transform:uppercase}.mtb-item span{display:block;font-size:12px;font-weight:700;overflow-wrap:anywhere;line-height:1.35}.mtb-item small{display:block;color:#536b84;font-size:11px;font-weight:650;margin-top:3px}.mtb-remove{border:0;background:transparent;color:#a33;cursor:pointer;font-size:12px;align-self:center}.mtb-total{margin-top:14px;padding:13px;background:#f2f6f9;border:1px solid #e5ecf2;border-radius:12px;font-size:12px;color:#536b84}.mtb-total strong{display:block;color:#142b48;font-size:24px}.mtb-foot{font-size:10px;color:#778494;margin:8px 0}.mtb-continue{width:100%;padding:12px;border:0;border-radius:10px;background:#142b48;color:#fff;font-weight:700;cursor:pointer}.mtb-select{display:inline-flex;align-items:center;justify-content:center;margin-top:12px;padding:9px 13px;border:1px solid #203d60;border-radius:9px;background:#fff;color:#203d60;font-weight:700;cursor:pointer}.mtb-select[aria-pressed="true"]{background:#203d60;color:#fff}.mtb-collapsed .mtb-items,.mtb-collapsed .mtb-total,.mtb-collapsed .mtb-foot,.mtb-collapsed .mtb-continue{display:none}
       @media(max-width:700px){#mogavel-trip-builder{left:0;right:0;bottom:0;width:100%;max-height:72vh;border-radius:18px 18px 0 0;border-bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 34px #142b4824}.mtb-collapsed .mtb-head{margin-bottom:0}.mtb-item span{max-width:none}}
     `;
@@ -190,9 +206,43 @@
     if (x.condiciones) partes.push(x.condiciones);
     return '<small class="mtb-detalle" data-proveedor="' + esc(x.proveedor) + '">' + esc(partes.join(' · ')) + '</small>';
   }
-  function allSelected() {
-    return [chosen.flight, chosen.hotel, ...chosen.activities.values()].filter(Boolean);
+  // Orden de «Tu selección»: vuelo, y por destino (en el orden de la ruta) su hotel y sus actividades.
+  const ordenDe = x => (x.orden === undefined || x.orden === null ? 0 : Number(x.orden)) || 0;
+  const hrefSeguro = u => /^https?:\/\//i.test(u || '') ? u : '';
+  // Actividad elegida: proveedor tal como lo dio el dato y enlace, sin inventar nada.
+  function detalleActividad(x) {
+    if (x.kind !== 'activity' || !x.proveedor) return '';
+    return '<small class="mtb-detalle" data-proveedor="' + esc(x.proveedor) + '">' + esc('Proveedor: ' + x.proveedor) + '</small>';
   }
+  function enlaceOferta(x) {
+    const href = hrefSeguro(x.url);
+    return href && x.kind !== 'flight' ? '<a class="mtb-enlace" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + (x.kind === 'hotel' ? 'Ver oferta ↗' : 'Ver actividad ↗') + '</a>' : '';
+  }
+  // Desglose por destino: noches y total de alojamiento (solo si TODOS comparten moneda y tienen total) y número de actividades.
+  function desglose(items) {
+    const hoteles = items.filter(x => x.kind === 'hotel');
+    if (!hoteles.length) return null;
+    const conTotal = hoteles.filter(x => Number.isFinite(x.precioTotal) && x.precioTotal > 0 && x.moneda);
+    const monedas = new Set(conTotal.map(x => x.moneda));
+    const completo = conTotal.length === hoteles.length && monedas.size === 1;
+    const suma = completo ? Math.round(conTotal.reduce((n, x) => n + x.precioTotal, 0) * 100) / 100 : null;
+    const nombreMoneda = completo ? conTotal[0].moneda : null;
+    const nHot = hoteles.length;
+    return { hoteles: nHot, total: suma, moneda: nombreMoneda, texto: completo
+      ? 'Alojamiento (' + nHot + (nHot === 1 ? ' destino' : ' destinos') + '): ' + formatMoney(suma, nombreMoneda)
+      : 'Alojamiento: ' + nHot + (nHot === 1 ? ' hotel elegido' : ' hoteles elegidos') + ', sin total conjunto (importes sin total, en monedas distintas o sin moneda confirmada).' };
+  }
+  function allSelected() {
+    const porOrden = (a, b) => ordenDe(a) - ordenDe(b);
+    const hoteles = [...chosen.hoteles.values()].sort(porOrden);
+    const actividades = [...chosen.activities.values()];
+    const tramos = [...new Set([...hoteles, ...actividades].map(x => x.tramo || ''))]
+      .sort((a, b) => ordenDe([...hoteles, ...actividades].find(x => (x.tramo || '') === a) || {}) - ordenDe([...hoteles, ...actividades].find(x => (x.tramo || '') === b) || {}));
+    const lista = [chosen.flight];
+    tramos.forEach(t => { lista.push(...hoteles.filter(x => (x.tramo || '') === t), ...actividades.filter(x => (x.tramo || '') === t)); });
+    return lista.filter(Boolean);
+  }
+  const hotelDe = tramo => chosen.hoteles.get(tramo || '') || null;
   function render() {
     setupPanel();
     persist();
@@ -200,16 +250,36 @@
     panel.hidden = items.length === 0;
     panel.querySelector('.mtb-kicker').textContent = items.length ? 'TU VIAJE · ' + items.length + (items.length === 1 ? ' ELEMENTO' : ' ELEMENTOS') : 'TU VIAJE';
     try { document.dispatchEvent(new CustomEvent('mogavel:seleccion')); } catch (_) {}
-    panel.querySelector('.mtb-items').innerHTML = items.length ? items.map((x, i) => {
+    // Agrupado por destino cuando el viaje tiene varios: cada grupo lleva su ciudad y solo sus elementos.
+    const itemHtml = (x, i) => {
       const icon = x.kind === 'flight' ? '✈️' : x.kind === 'hotel' ? '🏨' : '◇';
       const amount = amountLabel(x.price);
-      return '<div class="mtb-item"><div class="mtb-item-icon" aria-hidden="true">' + icon + '</div><div class="mtb-item-copy"><b>' + x.type + '</b><span>' + esc(x.name) + '</span><small>' + esc(amount) + '</small>' + detalleHotel(x) + '</div><button type="button" class="mtb-remove" data-i="' + i + '">Quitar</button></div>';
-    }).join('') : '<p style="color:#718093;font-size:12px;margin:0">Elige un vuelo, un alojamiento y las experiencias que te interesen.</p>';
+      return '<div class="mtb-item" data-kind="' + x.kind + '"><div class="mtb-item-icon" aria-hidden="true">' + icon + '</div><div class="mtb-item-copy"><b>' + x.type + '</b><span>' + esc(x.name) + '</span><small>' + esc(amount) + '</small>' + detalleHotel(x) + detalleActividad(x) + enlaceOferta(x) + '</div><button type="button" class="mtb-remove" data-i="' + i + '">Quitar</button></div>';
+    };
+    const hayDestinos = items.some(x => x.tramo);
+    let html = '';
+    if (!items.length) html = '<p style="color:#718093;font-size:12px;margin:0">Elige un vuelo, un alojamiento y las experiencias que te interesen.</p>';
+    else if (!hayDestinos) html = items.map(itemHtml).join('');
+    else {
+      let actual = null;
+      items.forEach((x, i) => {
+        const grupo = x.kind === 'flight' ? '__vuelo' : (x.tramo || '__sin');
+        if (grupo !== actual) {
+          if (actual !== null) html += '</section>';
+          actual = grupo;
+          const titulo = x.kind === 'flight' ? 'Vuelos' : (x.ciudad || 'Otros');
+          html += '<section class="mtb-grupo" data-tramo="' + esc(x.kind === 'flight' ? '' : (x.tramo || '')) + '"><h4 class="mtb-grupo-titulo">' + esc(titulo) + '</h4>';
+        }
+        html += itemHtml(x, i);
+      });
+      html += '</section>';
+    }
+    panel.querySelector('.mtb-items').innerHTML = html;
     panel.querySelectorAll('.mtb-remove').forEach(btn => btn.addEventListener('click', () => {
       const item = items[Number(btn.dataset.i)];
       if (item.kind === 'flight') chosen.flight = null;
-      else if (item.kind === 'hotel') chosen.hotel = null;
-      else chosen.activities.delete(item.id);
+      else if (item.kind === 'hotel') chosen.hoteles.delete(item.tramo || '');
+      else chosen.activities.delete(claveActividad(item));
       document.querySelectorAll('.mtb-select').forEach(b => refreshButton(b));
       render();
     }));
@@ -221,11 +291,18 @@
       : resumen.total
         ? '<small>' + (items.length > 1 ? 'Total estimado' : 'Importe') + '</small><strong>' + esc(totalLabel(resumen.total)) + '</strong>'
         : esc(resumen.aviso);
+    // Alojamiento por destinos: línea aparte, con su propia regla (totales de estancia comparables en la misma moneda).
+    let desg = panel.querySelector('.mtb-desglose');
+    if (!desg) { desg = document.createElement('p'); desg.className = 'mtb-desglose'; totalEl.insertAdjacentElement('beforebegin', desg); }
+    const d = hayDestinos ? desglose(items) : null;
+    desg.hidden = !d; desg.textContent = d ? d.texto : '';
+    if (d) { desg.dataset.total = d.total === null ? '' : String(d.total); desg.dataset.moneda = d.moneda || ''; }
   }
   function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function refreshButton(button) {
-    const kind=button.dataset.kind, id=button.dataset.id, oferta=button.dataset.oferta;
-    const active=kind==='flight'?chosen.flight?.id===id:kind==='hotel'?(chosen.hotel?.id===id && (!oferta || chosen.hotel?.offerId===oferta)):chosen.activities.has(id);
+    const kind=button.dataset.kind, id=button.dataset.id, oferta=button.dataset.oferta, tramo=button.dataset.tramo||'';
+    const hotel=hotelDe(tramo);
+    const active=kind==='flight'?chosen.flight?.id===id:kind==='hotel'?(hotel?.id===id && (!oferta || hotel?.offerId===oferta)):chosen.activities.has(tramo+'|'+id);
     button.setAttribute('aria-pressed',String(Boolean(active)));
     button.textContent=oferta?(active?'✓ Oferta elegida':'Elegir esta oferta'):(active?'✓ Seleccionado':'Añadir a mi viaje');
     const fila=button.closest('.hotel-offer'); if(fila) fila.dataset.elegida=String(Boolean(active));
@@ -247,6 +324,22 @@
     vistos.set(base, n);
     return n > 1 ? base + '#' + n : base;
   }
+  // Destino (tramo de la ruta) al que pertenece una tarjeta: lo marca render-datos.js en su sección. Sin tramo = un solo destino.
+  function tramoDe(card) {
+    const sec = card.closest ? card.closest('[data-tramo-id]') : null;
+    return sec ? { tramo: sec.dataset.tramoId || '', ciudad: sec.dataset.ciudad || '', orden: Number(sec.dataset.orden) || 0 } : { tramo: '', ciudad: '', orden: 0 };
+  }
+  // Selecciones guardadas por la versión anterior (sin destino): cuando su tarjeta aparece dentro de un destino, se les asigna ese destino.
+  function adoptarSeleccionAnterior(kind, id, ctx) {
+    if (!ctx.tramo) return;
+    if (kind === 'hotel') {
+      const h = chosen.hoteles.get('');
+      if (h && h.id === id && !chosen.hoteles.has(ctx.tramo)) { chosen.hoteles.delete(''); chosen.hoteles.set(ctx.tramo, Object.assign(h, { tramo: ctx.tramo, ciudad: ctx.ciudad, orden: ctx.orden })); }
+    } else if (kind === 'activity') {
+      const a = chosen.activities.get('|' + id);
+      if (a && !chosen.activities.has(ctx.tramo + '|' + id)) { chosen.activities.delete('|' + id); chosen.activities.set(ctx.tramo + '|' + id, Object.assign(a, { tramo: ctx.tramo, ciudad: ctx.ciudad, orden: ctx.orden })); }
+    }
+  }
   function decorate() {
     const results=document.getElementById('results'); if(!results) return;
     const categories=[
@@ -257,6 +350,8 @@
       results.querySelectorAll(selector).forEach((card)=>{
         const price=moneyOf(card,kind);
         const id=stableId(card,kind,price,vistos);
+        const ctx=tramoDe(card);
+        adoptarSeleccionAnterior(kind,id,ctx);
         // Hotel con ofertas de proveedores: se elige UNA oferta concreta (proveedor, importe, moneda y enlace), nunca la primera ni la más barata por defecto.
         const filas=kind==='hotel'?[...card.querySelectorAll('.hotel-offer')]:[];
         if(filas.length){
@@ -264,17 +359,19 @@
             if(fila.querySelector('.mtb-select')||fila.dataset.importe===undefined) return; // sin precio: no se ofrece elegirla
             const d=fila.dataset;
             const valor=Number(d.importe);
-            const item={id,kind,type:labels[kind],name:titleOf(card,kind),
+            const item={id,kind,type:labels[kind],name:titleOf(card,kind),tramo:ctx.tramo,ciudad:ctx.ciudad,orden:ctx.orden,
               price:Number.isFinite(valor)&&valor>0?{value:valor,currency:d.moneda||null,basis:d.base||'total'}:null,
               url:d.url||'',offerId:d.ofertaId||'',proveedor:d.proveedor||'',
               precioNoche:d.porNoche?Number(d.porNoche):null,precioTotal:d.total?Number(d.total):null,moneda:d.moneda||null,
               impuestosIncluidos:d.impuestos==='si'?true:d.impuestos==='no'?false:null,
               entrada:card.dataset.entrada||'',salida:card.dataset.salida||'',condiciones:(c=>c?textOf(c):'')(card.querySelector('.hotel-cond'))||null};
             const boton=document.createElement('button');boton.type='button';boton.className='mtb-select mtb-select-oferta';
-            boton.dataset.kind='hotel';boton.dataset.id=id;boton.dataset.oferta=item.offerId;
+            boton.dataset.kind='hotel';boton.dataset.id=id;boton.dataset.oferta=item.offerId;boton.dataset.tramo=ctx.tramo;
             fila.appendChild(boton);refreshButton(boton);
             boton.addEventListener('click',()=>{
-              chosen.hotel=(chosen.hotel?.id===id&&chosen.hotel.offerId===item.offerId)?null:item;
+              // Un hotel por destino: elegir otro oferta u hotel del mismo destino sustituye al anterior; volver a pulsar lo quita.
+              const actual=hotelDe(ctx.tramo);
+              if(actual&&actual.id===id&&actual.offerId===item.offerId) chosen.hoteles.delete(ctx.tramo); else chosen.hoteles.set(ctx.tramo,item);
               document.querySelectorAll('.mtb-select').forEach(refreshButton);render();
             });
           });
@@ -282,13 +379,15 @@
         }
         let button=card.querySelector('.mtb-select'); if(button) return;
         const item={id,kind,type:labels[kind],name:titleOf(card,kind),price,url:externalUrlOf(card)};
-        button=document.createElement('button');button.type='button';button.className='mtb-select';button.dataset.kind=kind;button.dataset.id=id;
+        if(kind!=='flight'){item.tramo=ctx.tramo;item.ciudad=ctx.ciudad;item.orden=ctx.orden;}
+        if(kind==='activity'&&card.dataset.proveedor) item.proveedor=card.dataset.proveedor;
+        button=document.createElement('button');button.type='button';button.className='mtb-select';button.dataset.kind=kind;button.dataset.id=id;button.dataset.tramo=kind==='flight'?'':ctx.tramo;
         card.appendChild(button);
         refreshButton(button);
         button.addEventListener('click',()=>{
           if(kind==='flight') chosen.flight=chosen.flight?.id===id?null:item;
-          else if(kind==='hotel') chosen.hotel=chosen.hotel?.id===id?null:item;
-          else if(chosen.activities.has(id)) chosen.activities.delete(id); else chosen.activities.set(id,item);
+          else if(kind==='hotel'){ if(hotelDe(ctx.tramo)?.id===id) chosen.hoteles.delete(ctx.tramo); else chosen.hoteles.set(ctx.tramo,item); }
+          else if(chosen.activities.has(claveActividad(item))) chosen.activities.delete(claveActividad(item)); else chosen.activities.set(claveActividad(item),item);
           document.querySelectorAll('.mtb-select').forEach(refreshButton);render();
         });
       });
@@ -299,16 +398,62 @@
   function contextoSeleccion(message) {
     const selected = window.MogavelTripBuilder.snapshot();
     if (!selected.length) return message;
-    const selection = selected.map(item => '- ' + item.type + ': ' + item.name + (item.price ? (item.price.free ? ' (gratuita según el proveedor)' : item.price.basis === 'desde' ? ' (precio orientativo "desde" del proveedor: ' + item.price.value + ' ' + (item.price.currency || 'moneda no confirmada') + '; no es un precio final garantizado)' : ' (importe mostrado: ' + item.price.value + ' ' + (item.price.currency || 'moneda no confirmada') + (item.price.basis === 'noche' ? ' por noche' : '') + ')') : ' (importe no identificado)') + (item.proveedor ? ' [proveedor elegido: ' + item.proveedor + (item.precioTotal ? '; total de la estancia ' + item.precioTotal + ' ' + (item.moneda || 'moneda no confirmada') : '') + ']' : '')).join('\n');
+    const selection = selected.map(item => '- ' + item.type + (item.ciudad ? ' (' + item.ciudad + ')' : '') + ': ' + item.name + (item.price ? (item.price.free ? ' (gratuita según el proveedor)' : item.price.basis === 'desde' ? ' (precio orientativo "desde" del proveedor: ' + item.price.value + ' ' + (item.price.currency || 'moneda no confirmada') + '; no es un precio final garantizado)' : ' (importe mostrado: ' + item.price.value + ' ' + (item.price.currency || 'moneda no confirmada') + (item.price.basis === 'noche' ? ' por noche' : '') + ')') : ' (importe no identificado)') + (item.proveedor ? ' [proveedor elegido: ' + item.proveedor + (item.precioTotal ? '; total de la estancia ' + item.precioTotal + ' ' + (item.moneda || 'moneda no confirmada') : '') + ']' : '')).join('\n');
     return message + '\n\n[Selección actual del viaje en la web; úsala como contexto. Si pido cambiar o quitar un elemento, actualiza la propuesta y confirma claramente el cambio. No inventes precios ni des por reservados los elementos.]\n' + selection;
   }
+  // Acciones pedidas desde el chat (resultados.acciones). Se aplican sobre la selección REAL y se devuelve qué ocurrió con cada una:
+  // nunca se da por hecho un cambio que no se haya podido hacer (nombre no encontrado, varias coincidencias, tramo sin resultados).
+  const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  function aplicarAccion(a) {
+    const ciudad = (a.tramo && a.tramo.ciudad) || '';
+    const tramo = (a.tramo && a.tramo.id) || '';
+    const res = (aplicada, motivo) => ({ accion: a.accion, tipo: a.tipo, ciudad, nombre: a.nombre || null, aplicada, motivo: motivo || null });
+    if (a.accion === 'quitar') {
+      if (a.tipo === 'hotel') {
+        if (!hotelDe(tramo)) return res(false, 'No había ningún hotel elegido en ' + ciudad + '.');
+        chosen.hoteles.delete(tramo); return res(true);
+      }
+      const enTramo = [...chosen.activities.values()].filter(x => (x.tramo || '') === tramo);
+      if (!enTramo.length) return res(false, 'No había actividades elegidas en ' + ciudad + '.');
+      const objetivo = a.nombre ? enTramo.filter(x => norm(x.name) === norm(a.nombre)) : enTramo;
+      if (objetivo.length === 1) { chosen.activities.delete(claveActividad(objetivo[0])); return res(true); }
+      if (!objetivo.length) return res(false, 'No hay una actividad elegida en ' + ciudad + ' llamada «' + a.nombre + '».');
+      return res(false, 'Hay ' + objetivo.length + ' actividades elegidas en ' + ciudad + ': indica cuál quitar.');
+    }
+    // seleccionar: solo entre las tarjetas que se muestran en ESE destino (nada inventado ni de otra ciudad).
+    const secciones = tramo ? [...document.querySelectorAll('[data-tramo-id]')].filter(sec => sec.dataset.tramoId === tramo) : [];
+    const tarjetas = secciones.flatMap(sec => [...sec.querySelectorAll(a.tipo === 'hotel' ? '.hotel-card' : '.activity-card')]);
+    const coinciden = tarjetas.filter(c => norm(titleOf(c, a.tipo === 'hotel' ? 'hotel' : 'activity')) === norm(a.nombre));
+    if (!coinciden.length) return res(false, 'No hay ' + (a.tipo === 'hotel' ? 'ningún hotel' : 'ninguna actividad') + ' llamado «' + a.nombre + '» en los resultados de ' + ciudad + '.');
+    if (coinciden.length > 1) return res(false, 'Hay varias tarjetas llamadas «' + a.nombre + '» en ' + ciudad + ': elige una en la lista.');
+    const tarjeta = coinciden[0];
+    let boton;
+    if (a.tipo === 'hotel') {
+      let ofertas = [...tarjeta.querySelectorAll('.hotel-offer')].filter(f => f.querySelector('.mtb-select'));
+      if (a.proveedor) ofertas = ofertas.filter(f => norm(f.dataset.proveedor) === norm(a.proveedor));
+      if (ofertas.length !== 1) return res(false, ofertas.length ? 'Ese hotel tiene ' + ofertas.length + ' ofertas: elige la oferta en la lista (no elijo la más barata por ti).' : 'Ese hotel no tiene una oferta con precio que se pueda elegir.');
+      boton = ofertas[0].querySelector('.mtb-select');
+    } else boton = tarjeta.querySelector('.mtb-select');
+    if (!boton) return res(false, 'Esa tarjeta aún no se puede elegir.');
+    if (boton.getAttribute('aria-pressed') !== 'true') boton.click();
+    return res(true);
+  }
+  function aplicarAcciones(acciones) {
+    const resultados = (Array.isArray(acciones) ? acciones : []).map(aplicarAccion);
+    document.querySelectorAll('.mtb-select').forEach(refreshButton);
+    render();
+    return resultados;
+  }
   window.MogavelTripBuilder = {
+    aplicarAcciones,
     contexto: contextoSeleccion,
     resumenPrecios,
     rellenarPropuesta: fillReview,
     snapshot: () => allSelected().map(item => Object.assign({ kind: item.kind, type: item.type, name: item.name, price: item.price },
+      item.tramo ? { tramo: item.tramo, ciudad: item.ciudad || null, orden: item.orden || 0 } : {},
+      item.kind === 'activity' ? { proveedor: item.proveedor || null, enlace: item.url || null } : {},
       item.kind === 'hotel' && item.proveedor ? { proveedor: item.proveedor, offerId: item.offerId, precioNoche: item.precioNoche, precioTotal: item.precioTotal, moneda: item.moneda, impuestosIncluidos: item.impuestosIncluidos, enlace: item.url || null, entrada: item.entrada, salida: item.salida, condiciones: item.condiciones } : {})),
-    reset: () => { chosen.flight = null; chosen.hotel = null; chosen.activities.clear(); try { sessionStorage.removeItem(storageKey); } catch (_) {} document.querySelectorAll('.mtb-select').forEach(refreshButton); render(); }
+    reset: () => { chosen.flight = null; chosen.hoteles.clear(); chosen.activities.clear(); try { sessionStorage.removeItem(storageKey); sessionStorage.removeItem(legacyKey); } catch (_) {} document.querySelectorAll('.mtb-select').forEach(refreshButton); render(); }
   };
   restore();
   const observer=new MutationObserver(()=>decorate());

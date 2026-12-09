@@ -26,6 +26,21 @@
     });
   }
 
+  /**
+   * Fusiona los bloques de una respuesta con los ya guardados. Sin tramos (un solo destino, vuelos) la respuesta SUSTITUYE a los
+   * anteriores, como siempre. Con tramos de una ruta multidestino (bloque.tramo.id = «<rutaId>:<orden>»), cada bloque sustituye
+   * solo al de SU tramo y los de las demás ciudades se conservan; si cambia la ruta (otro rutaId) se descartan los de la anterior.
+   */
+  function fusionarBloques(previos, nuevos) {
+    var conTramo = function (b) { return b && b.tramo && b.tramo.id; };
+    if (!Array.isArray(nuevos) || !nuevos.some(conTramo)) return nuevos;
+    var ruta = nuevos.filter(conTramo)[0].tramo.rutaId;
+    var mapa = {};
+    (Array.isArray(previos) ? previos : []).forEach(function (b) { if (conTramo(b) && b.tramo.rutaId === ruta) mapa[b.tramo.id] = b; });
+    nuevos.forEach(function (b) { if (conTramo(b) && b.tramo.rutaId === ruta) mapa[b.tramo.id] = b; });
+    return Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) { return (a.tramo.orden || 0) - (b.tramo.orden || 0); });
+  }
+
   function crear(almacen) {
     function leer() {
       try {
@@ -94,12 +109,20 @@
           d.ultimos = d.ultimos || {};
           ['vuelos', 'hoteles', 'actividades'].forEach(function (tipo) {
             var bloques = resultados[tipo];
-            if (Array.isArray(bloques) && bloques.length) { d.ultimos[tipo] = quitarImagenes(bloques); mensaje.hayDatos = true; }
+            if (Array.isArray(bloques) && bloques.length) { d.ultimos[tipo] = fusionarBloques(d.ultimos[tipo], quitarImagenes(bloques)); mensaje.hayDatos = true; }
           });
         }
         d.mensajes.push(mensaje);
         if (d.mensajes.length > MAX_MENSAJES) d.mensajes = d.mensajes.slice(-MAX_MENSAJES);
         d.estado = 'completa'; d.error = null;
+        return escribir(d);
+      },
+
+      /** Destino (tramo) que se está viendo y destinos ya revisados, para recuperarlos tras recargar. */
+      fijarTramoActivo: function (id) {
+        var d = leer(); if (!d) return false;
+        d.tramoActivo = id || null;
+        if (id) { d.revisadas = d.revisadas || {}; d.revisadas[id] = true; }
         return escribir(d);
       },
 
@@ -142,5 +165,6 @@
 
   var api = crear(almacenPorDefecto());
   api.crear = crear;
+  api.fusionarBloques = fusionarBloques;
   global.MogavelEstado = api;
 })(typeof window !== 'undefined' ? window : globalThis);

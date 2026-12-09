@@ -616,6 +616,8 @@
     card.appendChild(badge);
     var href = urlSegura(a.enlace);
     if (href) { card.dataset.url = href; card.appendChild(enlace('activity-link', href, 'Ver actividad ↗')); }
+    // Proveedor tal como lo dio el dato (nunca inventado): lo usa «Tu selección».
+    if (a.plataforma) card.dataset.proveedor = String(a.plataforma);
     return card;
   }
 
@@ -637,13 +639,24 @@
 
   var SECCION = { vuelos: seccionVuelos, hoteles: seccionHoteles, actividades: seccionActividades };
 
-  /** Varias secciones del mismo tipo (p. ej. una por ciudad) se agrupan bajo el título de su destino. */
+  /**
+   * Varias secciones del mismo tipo (p. ej. una por ciudad) se agrupan bajo el título de su destino. Un bloque que pertenece a un
+   * tramo de una ruta multidestino (bloque.tramo, ver src/services/tramos-ruta.ts) SIEMPRE va en su sección, aunque sea el único
+   * (p. ej. «Añade actividades en Cartagena»): lleva la clave canónica del tramo en data-tramo-id para que la web una resultados,
+   * selecciones y navegación por destino sin comparar textos.
+   */
   function nodosDeTipo(tipo, bloques) {
     if (!bloques.length) return [];
-    if (tipo === 'vuelos' || bloques.length === 1) return bloques.map(SECCION[tipo]);
+    var conTramo = bloques.some(function (b) { return b && b.tramo && b.tramo.id; });
+    if (tipo === 'vuelos' || (bloques.length === 1 && !conTramo)) return bloques.map(SECCION[tipo]);
     return bloques.map(function (b) {
       var sec = el('section', 'multicity-section'); sec.style.marginTop = '28px';
-      sec.appendChild(el('h3', 'multicity-title', (b.consulta && b.consulta.destino) || 'Destino'));
+      if (b.tramo && b.tramo.id) {
+        sec.dataset.tramoId = b.tramo.id; sec.dataset.ciudad = b.tramo.ciudad || '';
+        sec.dataset.orden = String(b.tramo.orden || 0); sec.dataset.rutaId = b.tramo.rutaId || '';
+        if (b.tramo.noches) sec.dataset.noches = String(b.tramo.noches);
+      }
+      sec.appendChild(el('h3', 'multicity-title', (b.tramo && b.tramo.ciudad) || (b.consulta && b.consulta.destino) || 'Destino'));
       sec.appendChild(SECCION[tipo](b));
       return sec;
     });

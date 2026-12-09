@@ -128,3 +128,33 @@ test('estado: sin búsqueda activa no se guardan mensajes; un mensaje vacío se 
   const s = E.leer();
   assert.deepEqual(J(s.mensajes.map((m: any) => [m.tipo, m.texto])), [['agente', 'A'], ['agente', 'B']]);
 });
+
+test('fusionarBloques: sin tramos la respuesta sustituye; con tramos solo se sustituye el tramo y se conserva el resto, ordenado', () => {
+  const E = cargar();
+  const b = (id: string, orden: number, extra: Record<string, unknown> = {}) => ({ tipo: 'actividades', tramo: { id, rutaId: 'r', orden, ciudad: 'C' + orden }, opciones: [], ...extra });
+  const previos = [b('r:1', 1, { marca: 'a' }), b('r:2', 2, { marca: 'b' }), b('r:3', 3, { marca: 'c' })];
+  const nuevos = [b('r:3', 3, { marca: 'nuevo' })];
+  const f = E.fusionarBloques(previos, nuevos);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.map((x: any) => x.marca))), ['a', 'b', 'nuevo']);
+  // Sin tramos: sustituye.
+  assert.deepEqual(E.fusionarBloques(previos, [{ tipo: 'actividades', opciones: [] }]).length, 1);
+  // Otra ruta: se descartan los de la anterior.
+  const otraRuta = E.fusionarBloques(previos, [{ ...b('z:1', 1), tramo: { id: 'z:1', rutaId: 'z', orden: 1, ciudad: 'X' } }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(otraRuta.map((x: any) => x.tramo.id))), ['z:1']);
+});
+
+test('agregarRespuesta: los bloques de otro tramo se suman a los guardados; un bloque sin tramo sigue sustituyendo; el tramo activo y los revisados se guardan', () => {
+  const E = cargar().crear(almacenMemoria());
+  E.iniciar(DATOS);
+  const act = (id: string, orden: number, m: string) => ({ tipo: 'actividades', tramo: { id, rutaId: 'r', orden, ciudad: 'C' + orden }, opciones: [{ id: m }] });
+  E.agregarRespuesta('uno', { version: 1, vuelos: [], hoteles: [], actividades: [act('r:1', 1, 'a'), act('r:2', 2, 'b')] });
+  E.agregarRespuesta('dos', { version: 1, vuelos: [], hoteles: [], actividades: [act('r:2', 2, 'nuevo')] });
+  const u = E.leer().ultimos;
+  assert.deepEqual(JSON.parse(JSON.stringify(u.actividades.map((b: any) => b.opciones[0].id))), ['a', 'nuevo']);
+  E.agregarRespuesta('tres', { version: 1, vuelos: [], hoteles: [], actividades: [{ tipo: 'actividades', opciones: [{ id: 'sin-tramo' }] }] });
+  assert.deepEqual(JSON.parse(JSON.stringify(E.leer().ultimos.actividades.map((b: any) => b.opciones[0].id))), ['sin-tramo']);
+  E.fijarTramoActivo('r:2');
+  const d = E.leer();
+  assert.equal(d.tramoActivo, 'r:2');
+  assert.deepEqual(JSON.parse(JSON.stringify(d.revisadas)), { 'r:2': true });
+});
