@@ -73,6 +73,9 @@ const ZONAS: DestinoEditorial[] = [
   zona('positano', 'Positano', ['positano'], 'IT', 'Italia', 'Campania', ['amalfi', 'costa amalfitana', 'salerno'], { lat: 40.63, lon: 14.48, radioKm: 12 }, ['NAP'], 'Pueblo de la Costa Amalfitana sin aeropuerto; el acceso habitual es Nápoles.'),
   zona('dolomitas', 'Dolomitas', ['dolomitas', 'dolomites', 'dolomiti'], 'IT', 'Italia', 'Trentino-Alto Adigio', ['trentino', 'alto adigio', 'sudtirol', 'bolzano'], { lat: 46.4, lon: 11.85, radioKm: 60 }, ['VRN', 'VCE'], 'Macizo alpino sin aeropuerto propio; accesos habituales por Verona y Venecia.'),
   zona('bali', 'Bali', ['bali'], 'ID', 'Indonesia', 'Bali', ['denpasar', 'ubud', 'kuta'], { lat: -8.4, lon: 115.19, radioKm: 60 }, ['DPS'], 'Isla indonesia; aeropuerto de Denpasar (Ngurah Rai).'),
+  // Región turística de Colombia (Caldas, Quindío y Risaralda): no es una ciudad ni tiene aeropuerto propio. El primero de la lista
+  // (Pereira, PEI) es el aeropuerto con el que se busca; Armenia (AXM) es el alternativo del mismo eje. Manizales (MZL) no se usa: sin vuelos comerciales regulares fiables.
+  zona('eje-cafetero', 'Eje Cafetero', ['eje cafetero', 'zona cafetera', 'triangulo del cafe'], 'CO', 'Colombia', 'Eje Cafetero', ['caldas', 'quindio', 'risaralda', 'pereira', 'armenia', 'manizales'], { lat: 4.75, lon: -75.75, radioKm: 60 }, ['PEI', 'AXM'], 'Región cafetera de Colombia (Caldas, Quindío y Risaralda); se accede por el aeropuerto de Pereira (PEI) o el de Armenia (AXM).'),
   zona('isla-de-pascua', 'Isla de Pascua', ['isla de pascua', 'easter island', 'rapa nui'], 'CL', 'Chile', 'Valparaíso', ['rapa nui'], { lat: -27.11, lon: -109.37, radioKm: 20 }, ['IPC'], 'Isla chilena en el Pacífico; aeropuerto Mataveri.'),
 ];
 for (const z of ZONAS) DESTINOS_EDITORIALES[z.id] = z;

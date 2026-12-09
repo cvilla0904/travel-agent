@@ -16,6 +16,7 @@
  */
 import { catalogoGeoActual } from './ciudades.js';
 import { distanciaKm } from '../geo/normalizar.js';
+import { destinoEditorial } from '../geo/destinos-editoriales.js';
 import type { Catalogo } from '../geo/catalogo.js';
 import type { AeropuertoResuelto } from './aeropuertos-vuelos.js';
 
@@ -49,6 +50,19 @@ export function planAeropuertos(ap: AeropuertoResuelto, lugar: string, catalogo?
     aeropuertos: [{ iata: ap.iata, nombre: ap.nombre ?? null, relacion: 'solicitado', distanciaKm: null }],
   });
   if (ap.alcance !== 'ciudad' || !ap.ciudad) return solo();
+  // Región editorial (Eje Cafetero): los alternativos son los aeropuertos de acceso declarados de la región, no los «cercanos» a un centro inventado.
+  const zona = ap.ciudad.id.startsWith('ed:') ? destinoEditorial(ap.ciudad.id) : undefined;
+  if (zona) {
+    let c0: Catalogo | undefined = catalogo;
+    try { c0 ??= catalogoGeoActual(); } catch { c0 = undefined; }
+    return {
+      alcance: 'ciudad', lugar,
+      aeropuertos: zona.aeropuertos.slice(0, 1 + MAX_ALTERNATIVOS).map((iata, i): AeropuertoDeBusqueda => ({
+        iata, nombre: (iata === ap.iata ? ap.nombre : undefined) ?? c0?.aeropuertoPorIata(iata)?.nombre ?? null,
+        relacion: i === 0 && iata === ap.iata ? 'solicitado' : 'cercano', distanciaKm: null,
+      })),
+    };
+  }
   let cat = catalogo;
   try { cat ??= catalogoGeoActual(); } catch { return solo(); }
   const ciudad = cat.ciudad(ap.ciudad.id, ap.ciudad.pais);

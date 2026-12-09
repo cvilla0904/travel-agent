@@ -24,6 +24,7 @@ const CANONICO: Record<string, { nombre: string; pais: string; codigoPais: strin
   'ed:corcega': { nombre: 'Córcega', pais: 'Francia', codigoPais: 'FR', region: 'Córcega', etiqueta: 'Córcega, Francia' },
   'ed:creta': { nombre: 'Creta', pais: 'Grecia', codigoPais: 'GR', region: 'Creta', etiqueta: 'Creta, Grecia' },
   'ed:dolomitas': { nombre: 'Dolomitas', pais: 'Italia', codigoPais: 'IT', region: 'Trentino-Alto Adigio', etiqueta: 'Dolomitas, Trentino-Alto Adigio, Italia' },
+  'ed:eje-cafetero': { nombre: 'Eje Cafetero', pais: 'Colombia', codigoPais: 'CO', region: 'Eje Cafetero', etiqueta: 'Eje Cafetero, Colombia' },
   'ed:fuerteventura': { nombre: 'Fuerteventura', pais: 'España', codigoPais: 'ES', region: 'Canarias', etiqueta: 'Fuerteventura, Canarias, España' },
   'ed:gran-canaria': { nombre: 'Gran Canaria', pais: 'España', codigoPais: 'ES', region: 'Canarias', etiqueta: 'Gran Canaria, Canarias, España' },
   'ed:isla-de-pascua': { nombre: 'Isla de Pascua', pais: 'Chile', codigoPais: 'CL', region: 'Valparaíso', etiqueta: 'Isla de Pascua, Valparaíso, Chile' },

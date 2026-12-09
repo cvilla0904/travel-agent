@@ -44,6 +44,13 @@ export interface AeropuertoResuelto {
   ciudad?: { id: string; pais: string };
 }
 
+/** Aviso de una región sin aeropuerto propio: dice qué aeropuerto se usa y cuáles son sus alternativas (nunca un aeropuerto inventado). */
+export function avisoZonaEditorial(zona: string, iatas: string[], nombre: (iata: string) => string | undefined): string {
+  const txt = (i: string) => `${nombre(i) ?? i} (${i})`;
+  const [principal, ...otros] = iatas;
+  return `${zona} es una región sin aeropuerto propio: se busca con ${txt(principal!)}${otros.length ? ` y, como alternativa de la misma región, ${otros.map(txt).join(' y ')}` : ''}.`;
+}
+
 const PALABRAS_AEROPUERTO = /\b(?:airport|aeropuerto|aeroport|aeroporto|aeroporto|flughafen|aeroport internacional|international|internacional|intl)\b/g;
 
 function sinAcentos(t: string): string { return normalizarTexto(t); }
@@ -104,7 +111,11 @@ function desdeCatalogo(cat: Catalogo, consulta: string, pais?: string): Aeropuer
     if (r.coincidencia !== 'exacta' && !nombres.includes(claveConsulta)) continue;
     if (r.aeropuertos?.length) {
       const iata = elegirPrincipal(r.aeropuertos)!;
-      return { iata, ...datosAeropuerto(cat, iata), via: 'catalogo-ciudad', entrada: consulta, alcance: 'ciudad', ...(r.codigoPais ? { ciudad: { id: r.id, pais: r.codigoPais } } : {}) };
+      const ed = r.id.startsWith('ed:') ? destinoEditorial(r.id) : undefined;
+      return {
+        iata, ...datosAeropuerto(cat, iata), via: 'catalogo-ciudad', entrada: consulta, alcance: 'ciudad', ...(r.codigoPais ? { ciudad: { id: r.id, pais: r.codigoPais } } : {}),
+        ...(ed ? { aviso: avisoZonaEditorial(ed.nombre, ed.aeropuertos, (i) => datosAeropuerto(cat, i).nombre) } : {}),
+      };
     }
     if (r.codigoPais) {
       const ciudad = cat.ciudad(r.id, r.codigoPais);
@@ -131,7 +142,7 @@ export function aeropuertoDeDestinoSeleccionado(d: DestinoSeleccionado, cat: Cat
   if (d.id.startsWith('ed:')) {
     const ed = destinoEditorial(d.id);
     const iata = ed?.aeropuertos[0];
-    return iata ? { iata, ...datosAeropuerto(cat, iata), via: 'fijado', entrada, alcance: 'aeropuerto', aviso: `${ed!.nombre} no tiene aeropuerto propio: se usa ${iata}.` } : undefined;
+    return iata ? { iata, ...datosAeropuerto(cat, iata), via: 'fijado', entrada, alcance: 'aeropuerto', aviso: avisoZonaEditorial(ed!.nombre, ed!.aeropuertos, (i) => datosAeropuerto(cat, i).nombre) } : undefined;
   }
   if (d.id.startsWith('gn:') && d.codigoPais) {
     const ciudad = cat.ciudad(d.id, d.codigoPais.toUpperCase());

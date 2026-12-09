@@ -371,6 +371,17 @@ async function buscarVuelosConEstadoInterno(
       ...base, estado: 'error_parametros', error: errorResolucion.message, direccionesConError: [], avisos: [errorResolucion.message], vuelos: [],
     };
   }
+  // Mismo aeropuerto en los dos extremos de un sentido (BOG→BOG): no es un vuelo. Se rechaza ANTES de llamar al proveedor, con un
+  // mensaje que dice qué dato corregir (en un viaje multidestino suele ser un origen que coincide con la primera ciudad).
+  const tramoSinSentido = origenProveedor === destinoProveedor
+    ? { de: p.origen, a: p.destino, iata: origenProveedor, campo: 'destino' }
+    : hayVuelta && regresoProveedor === origenProveedor
+      ? { de: p.destinoRegreso || p.destino, a: p.origen, iata: origenProveedor, campo: abierto ? 'destino de regreso' : 'destino' }
+      : null;
+  if (tramoSinSentido) {
+    const error = `El origen («${tramoSinSentido.de}») y el destino («${tramoSinSentido.a}») usan el mismo aeropuerto (${tramoSinSentido.iata}): no hay vuelo que buscar. Indica un origen distinto del ${tramoSinSentido.campo}; si no tienes que volar hasta allí, pídeme solo hoteles y actividades.`;
+    return { ...base, estado: 'error_parametros', error, direccionesConError: [], avisos: [error], vuelos: [] };
+  }
   const avisosAeropuerto: string[] = [apOrigen, apDestino, apRegreso]
     .filter((x): x is AeropuertoResuelto => !(x instanceof ErrorVuelos) && !!x.aviso)
     .map((x) => x.aviso!);
