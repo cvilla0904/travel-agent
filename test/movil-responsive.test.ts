@@ -159,7 +159,7 @@ test('móvil · las categorías marcadas viajan al buscar un viaje completo (mis
   try {
     await t.p.fill('#origen', 'Madrid'); await t.p.fill('#destino', 'Bratislava');
     await t.p.check('#actividadesForm input[value="cultura"]'); await t.p.check('#actividadesForm input[value="gastronomía"]');
-    await t.p.evaluate(([i, v]) => { for (const [id, val] of [['ida', i], ['vuelta', v]] as const) { const e = document.getElementById(id) as HTMLInputElement; e.readOnly = false; e.value = val; e.dispatchEvent(new Event('change', { bubbles: true })); } }, [IDA, VUELTA]);
+    await t.p.evaluate(([i, v]: [string, string]) => { for (const [id, val] of [['ida', i], ['vuelta', v]] as const) { const e = document.getElementById(id) as HTMLInputElement; e.readOnly = false; e.value = val; e.dispatchEvent(new Event('change', { bubbles: true })); } }, [IDA, VUELTA]);
     await Promise.all([t.p.waitForURL('**/resultados.html**'), t.p.evaluate(() => (globalThis as any).buscarViaje())]);
     for (let i = 0; i < 40 && !t.peticiones.length; i++) await t.p.waitForTimeout(100);
     assert.deepEqual(t.peticiones[0].actividades, { solicitadas: true, tipos: ['cultura', 'gastronomía'], cualquiera: false });
@@ -241,7 +241,7 @@ test('móvil · rango: la vuelta anterior a la ida se marca y NO se busca; solo 
   const t = await abrir(390, true);
   try {
     await t.p.evaluate(() => { (document.getElementById('origen') as HTMLInputElement).value = 'Madrid'; (document.getElementById('destino') as HTMLInputElement).value = 'Bratislava'; });
-    await t.p.evaluate(([i, v]) => { for (const [id, val] of [['ida', i], ['vuelta', v]] as const) { const e = document.getElementById(id) as HTMLInputElement; e.readOnly = false; e.value = val; e.dispatchEvent(new Event('change', { bubbles: true })); } }, [mas(60), mas(50)]);
+    await t.p.evaluate(([i, v]: [string, string]) => { for (const [id, val] of [['ida', i], ['vuelta', v]] as const) { const e = document.getElementById(id) as HTMLInputElement; e.readOnly = false; e.value = val; e.dispatchEvent(new Event('change', { bubbles: true })); } }, [mas(60), mas(50)]);
     assert.equal(await t.p.getAttribute('#vuelta', 'aria-invalid'), 'true');
     assert.match(await t.p.locator('#fechasError').innerText(), /no puede ser anterior/);
     await t.p.evaluate(() => (globalThis as any).buscarViaje()); await t.p.waitForTimeout(300);
@@ -256,7 +256,7 @@ test('móvil · rango: la vuelta anterior a la ida se marca y NO se busca; solo 
   const u = await abrir(390, true);
   try {
     await u.p.evaluate(() => { (document.getElementById('origen') as HTMLInputElement).value = 'Madrid'; (document.getElementById('destino') as HTMLInputElement).value = 'Bratislava'; });
-    await u.p.evaluate(([i, v]) => { for (const [id, val] of [['ida', i], ['vuelta', v]] as const) { const e = document.getElementById(id) as HTMLInputElement; e.readOnly = false; e.value = val; e.dispatchEvent(new Event('change', { bubbles: true })); } }, [IDA, VUELTA]);
+    await u.p.evaluate(([i, v]: [string, string]) => { for (const [id, val] of [['ida', i], ['vuelta', v]] as const) { const e = document.getElementById(id) as HTMLInputElement; e.readOnly = false; e.value = val; e.dispatchEvent(new Event('change', { bubbles: true })); } }, [IDA, VUELTA]);
     await Promise.all([u.p.waitForURL('**/resultados.html**'), u.p.evaluate(() => (globalThis as any).buscarViaje())]);
     for (let i = 0; i < 40 && !u.peticiones.length; i++) await u.p.waitForTimeout(100);
     assert.equal(u.peticiones[0].tipoViaje, 'ida_vuelta'); assert.match(u.peticiones[0].message, new RegExp(VUELTA));
