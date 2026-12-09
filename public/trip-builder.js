@@ -6,7 +6,7 @@
   const storageKey = 'mogavel:trip-selection:v2';
   const legacyKey = 'mogavel:trip-selection:v1'; // formato anterior: { flight, hotel, activities[] }, sin destino
   const claveActividad = item => (item.tramo || '') + '|' + item.id;
-  const persist = () => { try { sessionStorage.setItem(storageKey, JSON.stringify({ v: 2, flight: chosen.flight, hoteles: [...chosen.hoteles.values()], activities: [...chosen.activities.values()] })); } catch (_) {} };
+  const persist = () => { try { sessionStorage.setItem(storageKey, JSON.stringify({ v: 2, flight: chosen.flight, hoteles: [...chosen.hoteles.values()], activities: [...chosen.activities.values()] })); sessionStorage.removeItem(legacyKey); } catch (_) {} }; // v2 sustituye a v1: no quedan dos fuentes que puedan duplicar
   const restore = () => {
     try {
       const v2 = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
@@ -327,18 +327,38 @@
   // Destino (tramo de la ruta) al que pertenece una tarjeta: lo marca render-datos.js en su sección. Sin tramo = un solo destino.
   function tramoDe(card) {
     const sec = card.closest ? card.closest('[data-tramo-id]') : null;
-    return sec ? { tramo: sec.dataset.tramoId || '', ciudad: sec.dataset.ciudad || '', orden: Number(sec.dataset.orden) || 0 } : { tramo: '', ciudad: '', orden: 0 };
+    return sec ? { tramo: sec.dataset.tramoId || '', ciudad: sec.dataset.ciudad || '', orden: Number(sec.dataset.orden) || 0, rutaId: sec.dataset.rutaId || '' } : { tramo: '', ciudad: '', orden: 0, rutaId: '' };
   }
   // Selecciones guardadas por la versión anterior (sin destino): cuando su tarjeta aparece dentro de un destino, se les asigna ese destino.
   function adoptarSeleccionAnterior(kind, id, ctx) {
     if (!ctx.tramo) return;
     if (kind === 'hotel') {
       const h = chosen.hoteles.get('');
-      if (h && h.id === id && !chosen.hoteles.has(ctx.tramo)) { chosen.hoteles.delete(''); chosen.hoteles.set(ctx.tramo, Object.assign(h, { tramo: ctx.tramo, ciudad: ctx.ciudad, orden: ctx.orden })); }
+      if (h && h.id === id && !chosen.hoteles.has(ctx.tramo)) { chosen.hoteles.delete(''); chosen.hoteles.set(ctx.tramo, Object.assign(h, { tramo: ctx.tramo, ciudad: ctx.ciudad, orden: ctx.orden, rutaId: ctx.rutaId })); }
     } else if (kind === 'activity') {
       const a = chosen.activities.get('|' + id);
-      if (a && !chosen.activities.has(ctx.tramo + '|' + id)) { chosen.activities.delete('|' + id); chosen.activities.set(ctx.tramo + '|' + id, Object.assign(a, { tramo: ctx.tramo, ciudad: ctx.ciudad, orden: ctx.orden })); }
+      if (a && !chosen.activities.has(ctx.tramo + '|' + id)) { chosen.activities.delete('|' + id); chosen.activities.set(ctx.tramo + '|' + id, Object.assign(a, { tramo: ctx.tramo, ciudad: ctx.ciudad, orden: ctx.orden, rutaId: ctx.rutaId })); }
     }
+  }
+  // Ruta (rutaId) que se está mostrando; '' si es un solo destino o no hay resultados.
+  function rutaActual() {
+    const raiz = document.getElementById('results');
+    const sec = raiz ? raiz.querySelector('[data-ruta-id]') : null;
+    return sec ? (sec.dataset.rutaId || '') : '';
+  }
+  // Una selección pertenece a UNA ruta. Si lo que se muestra es otro viaje (otro rutaId, o un solo destino), lo elegido en la ruta
+  // anterior se retira: no se mezcla en «Tu selección» ni suma importes. No se reasigna por parecido de nombres (solo por id de
+  // tarjeta, y solo la selección v1 que no pertenece a ninguna ruta); no hay función para recuperarla.
+  function depurarPorRuta() {
+    const raiz = document.getElementById('results');
+    if (!raiz || !raiz.querySelector('.flight-card,.hotel-card,.activity-card')) return false; // aún sin resultados: no hay con qué comparar
+    const R = rutaActual();
+    let cambio = false;
+    const ajena = x => (x.rutaId || '') !== R && !(R === '' && !x.rutaId);
+    for (const [k, h] of [...chosen.hoteles]) if (ajena(h) || (R && !h.rutaId)) { chosen.hoteles.delete(k); cambio = true; }
+    for (const [k, a] of [...chosen.activities]) if (ajena(a) || (R && !a.rutaId)) { chosen.activities.delete(k); cambio = true; }
+    if (chosen.flight && chosen.flight.rutaId && chosen.flight.rutaId !== R) { chosen.flight = null; cambio = true; }
+    return cambio;
   }
   function decorate() {
     const results=document.getElementById('results'); if(!results) return;
@@ -359,7 +379,7 @@
             if(fila.querySelector('.mtb-select')||fila.dataset.importe===undefined) return; // sin precio: no se ofrece elegirla
             const d=fila.dataset;
             const valor=Number(d.importe);
-            const item={id,kind,type:labels[kind],name:titleOf(card,kind),tramo:ctx.tramo,ciudad:ctx.ciudad,orden:ctx.orden,
+            const item={id,kind,type:labels[kind],name:titleOf(card,kind),tramo:ctx.tramo,ciudad:ctx.ciudad,orden:ctx.orden,rutaId:ctx.rutaId,
               price:Number.isFinite(valor)&&valor>0?{value:valor,currency:d.moneda||null,basis:d.base||'total'}:null,
               url:d.url||'',offerId:d.ofertaId||'',proveedor:d.proveedor||'',
               precioNoche:d.porNoche?Number(d.porNoche):null,precioTotal:d.total?Number(d.total):null,moneda:d.moneda||null,
@@ -379,7 +399,7 @@
         }
         let button=card.querySelector('.mtb-select'); if(button) return;
         const item={id,kind,type:labels[kind],name:titleOf(card,kind),price,url:externalUrlOf(card)};
-        if(kind!=='flight'){item.tramo=ctx.tramo;item.ciudad=ctx.ciudad;item.orden=ctx.orden;}
+        if(kind!=='flight'){item.tramo=ctx.tramo;item.ciudad=ctx.ciudad;item.orden=ctx.orden;item.rutaId=ctx.rutaId;} else item.rutaId=rutaActual();
         if(kind==='activity'&&card.dataset.proveedor) item.proveedor=card.dataset.proveedor;
         button=document.createElement('button');button.type='button';button.className='mtb-select';button.dataset.kind=kind;button.dataset.id=id;button.dataset.tramo=kind==='flight'?'':ctx.tramo;
         card.appendChild(button);
@@ -392,6 +412,7 @@
         });
       });
     });
+    if(depurarPorRuta()){ persist(); document.querySelectorAll('.mtb-select').forEach(refreshButton); }
     if(results.querySelector('.flight-card,.hotel-card,.activity-card')) {setupPanel();render();}
   }
   // Texto de contexto que se añade al mensaje enviado al agente. Mismo formato que usa index.html.

@@ -25,8 +25,9 @@ export function clienteHoteles() {
       llamadas.push(input);
       const q = String(input.searchQueries[0]).toLowerCase();
       const clave = q.includes('bogot') ? 'bogot' : q.includes('medell') ? 'medell' : q.includes('cartagena') ? 'cartagena' : 'salento';
+      const consultada = String(input.searchQueries[0]).split(',')[0]!.trim();
       // Cada ciudad recibe SUS filas, con las fechas de SU tramo; el nombre lleva la ciudad para distinguirlas en las pruebas.
-      const ciudad = clave === 'bogot' ? 'Bogotá' : clave === 'medell' ? 'Medellín' : clave === 'cartagena' ? 'Cartagena' : 'Eje Cafetero';
+      const ciudad = clave === 'bogot' ? 'Bogotá' : clave === 'medell' ? 'Medellín' : clave === 'cartagena' ? 'Cartagena' : (q.includes('eje cafetero') ? 'Eje Cafetero' : consultada);
       ultimo = COLOMBIA.filter((f) => String(f.searchQuery).toLowerCase().includes(clave))
         .map((f, i) => {
           const noches = Math.round((Date.parse(input.checkOutDate) - Date.parse(input.checkInDate)) / 86_400_000);
@@ -70,4 +71,24 @@ export async function respuestaActividadesCartagena(): Promise<ResultadosChat> {
     { buscarActividades: async () => ({ items: [civ('Castillo de San Felipe', 'Cartagena de Indias', 15), civ('Getsemaní a pie', 'Cartagena de Indias', 0)], status: 'SUCCEEDED', runId: 'run-2', completa: true }) },
   ));
   return r.resultados;
+}
+
+/** Otra ruta (otro rutaId y otro país) con proveedores simulados: sirve para probar el cambio de ruta. */
+export const RUTA_ITALIA: RutaGuardada = {
+  pais: 'Italia', duracionDias: 9,
+  ruta: [{ orden: 1, ciudad: 'Roma', dias: 3 }, { orden: 2, ciudad: 'Florencia', dias: 3 }, { orden: 3, ciudad: 'Venecia', dias: 3 }],
+};
+export async function respuestaItalia(): Promise<ResultadosChat> {
+  const r = await conColectorResultados(() => buscarRecursosMultidestino(
+    { rutaId: 'r-ita', ruta: RUTA_ITALIA, fechaIda: '2027-05-01', fechaVuelta: '2027-05-10', adultos: 2, tipos: [], incluir: ['actividades'] },
+    { buscarActividades: async () => ({ items: [civ('Coliseo y Foro', 'Roma', 30), civ('Galería Uffizi', 'Florencia', 25), civ('Góndola', 'Venecia', 35)], status: 'SUCCEEDED', runId: 'run-ita', completa: true }) },
+  ));
+  // Hoteles: bloques de la ruta anterior reetiquetados para Italia (ids propios), porque el proveedor falso solo trae filas de Colombia.
+  const base = (await respuestaInicial()).hoteles.slice(0, 3);
+  const hoteles = base.map((b, i) => {
+    const ciudad = RUTA_ITALIA.ruta[i]!.ciudad;
+    const txt = JSON.stringify(b).replace(/Bogotá|Medellín|Cartagena/g, ciudad).replace(/"(ho-|of-)([^"]+)"/g, '"$1ita$2"').replace(/r-col/g, 'r-ita');
+    return JSON.parse(txt);
+  });
+  return { ...r.resultados, hoteles };
 }

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { servirFrontend } from './servidor-frontend.ts';
-import { respuestaInicial, respuestaActividadesCartagena } from './utils/ruta-colombia.ts';
+import { respuestaInicial, respuestaActividadesCartagena, respuestaItalia } from './utils/ruta-colombia.ts';
 
 const require = createRequire(import.meta.url);
 let chromium: any = null;
@@ -47,6 +47,11 @@ const ciudadActiva = (p: any) => p.evaluate(() => document.querySelector('#desti
 const chips = (p: any) => p.evaluate(() => [...document.querySelectorAll('#destinos-ruta .dest-chip .dest-nombre')].map((e) => e.textContent));
 const irA = async (p: any, ciudad: string) => { await p.click(`#destinos-ruta .dest-chip:has(.dest-nombre:text-is("${ciudad}"))`); };
 const visibles = (p: any, panel: string) => p.evaluate((id: string) => [...document.querySelectorAll(`#${id} .multicity-section[data-tramo-id]`)].filter((s) => !(s as HTMLElement).hidden).map((s) => (s as HTMLElement).dataset.ciudad), panel);
+// El indicador del viaje vive en la portada: se carga su script en la página para leer lo mismo que mostraría.
+const indicador = async (p: any, base: string) => {
+  if (!(await p.evaluate(() => !!(globalThis as any).MogavelViajeIndicador))) await p.addScriptTag({ url: base + '/viaje-indicador.js' });
+  return p.evaluate(() => (globalThis as any).MogavelViajeIndicador.leer().elementos);
+};
 const itemsSeleccion = (p: any) => p.evaluate(() => [...document.querySelectorAll('#mogavel-trip-builder .mtb-item')].map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim()));
 const grupos = (p: any) => p.evaluate(() => [...document.querySelectorAll('#mogavel-trip-builder .mtb-grupo')].map((g) => ({ titulo: g.querySelector('.mtb-grupo-titulo')!.textContent, items: [...g.querySelectorAll('.mtb-item')].map((i) => (i as HTMLElement).dataset.kind) })));
 const elegirHotel = async (p: any, indice = 0) => { await p.click('#tab-hoteles'); await p.locator('#panel-hoteles .multicity-section:not([hidden]) .hotel-offer .mtb-select').nth(indice).click(); };
@@ -215,9 +220,11 @@ test('selección guardada por la versión anterior (v1, sin destino) se sigue le
     await t.p.fill('#ideaViaje', 'Colombia del 10 al 23 de marzo de 2027 para 2 personas');
     await Promise.all([t.p.waitForURL('**/resultados.html**'), t.p.evaluate(() => (globalThis as any).buscarViaje())]);
     await t.p.waitForSelector('#destinos-ruta .dest-chip');
-    assert.ok(await t.p.evaluate(() => !!sessionStorage.getItem('mogavel:trip-selection:v1')), 'había selección v1');
+    assert.equal(await t.p.evaluate(() => sessionStorage.getItem('mogavel:trip-selection:v1')), null, 'v2 sustituye a v1: ya no hay dos fuentes');
     const gs = await grupos(t.p);
     assert.deepEqual(gs.map((g: any) => [g.titulo, g.items]), [['Medellín', ['activity']]], 'la actividad v1 pasó a su destino (Medellín)');
+    await t.p.reload(); await t.p.waitForSelector('#destinos-ruta .dest-chip');
+    assert.equal((await itemsSeleccion(t.p)).length, 1, 'tras recargar no se duplica');
     assert.deepEqual(t.errores, []);
   } finally { await t.cerrar(); }
 });
@@ -294,3 +301,128 @@ for (const ancho of [320, 390, 600]) {
     } finally { await t.cerrar(); }
   });
 }
+
+test('cambio de ruta (Colombia → Italia): la selección antigua NO contamina el viaje nuevo ni sus importes, ni se reasigna por nombres', { skip: omitir }, async () => {
+  const colombia = await respuestaInicial();
+  const italia = await respuestaItalia();
+  const t = await preparar([{ response: 'Colombia.', resultados: colombia }, { response: 'Italia.', resultados: italia }]);
+  try {
+    await buscar(t.p, t.base);
+    for (const c of ['Bogotá', 'Medellín', 'Cartagena', 'Eje Cafetero']) { await irA(t.p, c); await elegirHotel(t.p, 0); }
+    await irA(t.p, 'Bogotá'); await elegirActividad(t.p, 0);
+    await irA(t.p, 'Medellín'); await elegirActividad(t.p, 0);
+    assert.equal((await itemsSeleccion(t.p)).length, 6);
+    // El usuario cambia de viaje desde el chat: llega una ruta nueva (otro rutaId).
+    await t.p.fill('#chatMessage', 'Mejor vámonos a Italia: Roma, Florencia y Venecia');
+    await t.p.click('#enviarSeguimiento');
+    await t.p.waitForFunction(() => document.querySelectorAll('.conv-agente').length >= 2);
+    assert.deepEqual(await chips(t.p), ['Roma', 'Florencia', 'Venecia']);
+    assert.equal((await itemsSeleccion(t.p)).length, 0, 'ningún elemento de Colombia en la selección de Italia');
+    assert.equal(await indicador(t.p, t.base), 0, 'el indicador no cuenta lo de Colombia');
+    assert.equal(await t.p.evaluate(() => document.querySelector('#mogavel-trip-builder .mtb-desglose')?.hasAttribute('hidden')), true, 'sin importes heredados');
+    const claves = await t.p.evaluate(() => JSON.parse(sessionStorage.getItem('mogavel:trip-selection:v2') || '{}'));
+    assert.deepEqual([claves.hoteles?.length, claves.activities?.length], [0, 0]);
+    // Nueva selección en Italia: solo Italia.
+    for (const c of ['Roma', 'Florencia']) { await irA(t.p, c); await elegirHotel(t.p, 0); }
+    await irA(t.p, 'Roma'); await elegirActividad(t.p, 0);
+    const gs = await grupos(t.p);
+    assert.deepEqual(gs.map((g: any) => g.titulo), ['Roma', 'Florencia']);
+    assert.equal(await indicador(t.p, t.base), 3);
+    const ids = await t.p.evaluate(() => JSON.parse(sessionStorage.getItem('mogavel:trip-selection:v2')!).hoteles.map((h: any) => h.tramo));
+    assert.deepEqual(ids, ['r-ita:1', 'r-ita:2']);
+    await t.p.reload();
+    await t.p.waitForSelector('#destinos-ruta .dest-chip');
+    assert.deepEqual((await grupos(t.p)).map((g: any) => g.titulo), ['Roma', 'Florencia'], 'tras recargar sigue sin Colombia');
+    assert.deepEqual(t.errores, []);
+  } finally { await t.cerrar(); }
+});
+
+test('Trip Builder: quitar una actividad no afecta a otras; re-renderizar o cambiar de pestaña no duplica botones ni elementos', { skip: omitir }, async () => {
+  const inicial = await respuestaInicial();
+  const t = await preparar([{ response: 'Ruta.', resultados: inicial }, { response: 'Otra vez lo mismo.', resultados: inicial }]);
+  try {
+    await buscar(t.p, t.base);
+    await irA(t.p, 'Bogotá'); await elegirActividad(t.p, 0); await elegirActividad(t.p, 1);
+    await irA(t.p, 'Medellín'); await elegirActividad(t.p, 0);
+    const antes = await itemsSeleccion(t.p);
+    assert.equal(antes.length, 3);
+    // Quitar la primera actividad de Bogotá (primer «Quitar»): quedan la segunda de Bogotá y la de Medellín.
+    await t.p.locator('#mogavel-trip-builder .mtb-remove').first().click();
+    const tras = await itemsSeleccion(t.p);
+    assert.deepEqual(tras, antes.slice(1));
+    // Cambiar de pestaña y de destino, y re-renderizar con la misma respuesta: ni duplicados ni botones dobles.
+    await t.p.click('#tab-vuelos'); await t.p.click('#tab-hoteles'); await irA(t.p, 'Cartagena');
+    await t.p.fill('#chatMessage', 'Repite lo anterior');
+    await t.p.click('#enviarSeguimiento');
+    await t.p.waitForFunction(() => document.querySelectorAll('.conv-agente').length >= 2);
+    assert.deepEqual(await itemsSeleccion(t.p), tras);
+    const dobles = await t.p.evaluate(() => [...document.querySelectorAll('.activity-card, .hotel-offer')].filter((c) => c.querySelectorAll('.mtb-select').length > 1).length);
+    assert.equal(dobles, 0);
+    assert.equal(await t.p.evaluate(() => JSON.parse(sessionStorage.getItem('mogavel:trip-selection:v2')!).activities.length), 2);
+    assert.deepEqual(t.errores, []);
+  } finally { await t.cerrar(); }
+});
+
+test('importes: se suman los totales de alojamiento comparables y NO se mezclan monedas distintas', { skip: omitir }, async () => {
+  const inicial = await respuestaInicial();
+  const mixto = JSON.parse(JSON.stringify(inicial));
+  // Medellín en otra moneda (datos simulados del proveedor).
+  for (const o of mixto.hoteles[1].opciones) for (const f of o.ofertas ?? []) f.moneda = 'COP';
+  const t = await preparar([{ response: 'Ruta.', resultados: mixto }]);
+  try {
+    await buscar(t.p, t.base);
+    await irA(t.p, 'Bogotá'); await elegirHotel(t.p, 0);
+    await irA(t.p, 'Cartagena'); await elegirHotel(t.p, 0);
+    const comparable = await t.p.evaluate(() => { const d = document.querySelector('#mogavel-trip-builder .mtb-desglose') as HTMLElement; return { texto: d.innerText, total: d.dataset.total, moneda: d.dataset.moneda }; });
+    assert.match(comparable.texto, /Alojamiento \(2 destinos\)/);
+    assert.equal(comparable.moneda, 'EUR');
+    // Con Medellín (COP) en la selección ya no hay total conjunto, y se dice por qué.
+    await irA(t.p, 'Medellín'); await elegirHotel(t.p, 0);
+    const mezcla = await t.p.evaluate(() => { const d = document.querySelector('#mogavel-trip-builder .mtb-desglose') as HTMLElement; return { texto: d.innerText, total: d.dataset.total }; });
+    assert.equal(mezcla.total, '');
+    assert.match(mezcla.texto, /sin total conjunto/);
+    const total = await t.p.evaluate(() => (document.querySelector('#mogavel-trip-builder .mtb-total') as HTMLElement).innerText);
+    assert.doesNotMatch(total, /\d+\s*(€|EUR)\s*\+|COP.*EUR/, 'no hay un total que mezcle monedas');
+    assert.deepEqual(t.errores, []);
+  } finally { await t.cerrar(); }
+});
+
+test('chat: añadir actividad de Cartagena, cambiar el hotel de Bogotá (con y sin proveedor) y no tocar otras ciudades', { skip: omitir }, async () => {
+  const inicial = await respuestaInicial();
+  const bogota = inicial.hoteles.find((b) => b.tramo?.id === 'r-col:1')!;
+  const nombreHotel = bogota.opciones[1]!.nombre; // un hotel distinto del primero
+  const act = (tipo: 'hotel' | 'actividad', ciudad: string, orden: number, nombre: string | null, proveedor: string | null = null, accion = 'seleccionar') => ({ version: 1, vuelos: [], hoteles: [], actividades: [], acciones: [{ accion, tipo, nombre, proveedor, tramo: { id: `r-col:${orden}`, rutaId: 'r-col', orden, ciudad } }] });
+  const t = await preparar([
+    { response: 'Ruta.', resultados: inicial },
+    { response: 'Pedido.', resultados: act('actividad', 'Cartagena', 3, 'Islas del Rosario') },
+    { response: 'Pedido.', resultados: act('actividad', 'Cartagena', 3, 'Monserrate y centro histórico') }, // existe, pero es de Bogotá
+    { response: 'Pedido.', resultados: act('hotel', 'Bogotá', 1, nombreHotel) }, // dos ofertas, sin proveedor
+    { response: 'Pedido.', resultados: act('hotel', 'Bogotá', 1, nombreHotel, 'Expedia') },
+  ]);
+  const enviar = async (n: number) => { await t.p.fill('#chatMessage', 'petición ' + n); await t.p.click('#enviarSeguimiento'); await t.p.waitForFunction((k: number) => document.querySelectorAll('.mtb-acciones').length >= k, n); };
+  const ultima = () => t.p.evaluate(() => [...document.querySelectorAll('.mtb-acciones li')].pop()!.textContent);
+  try {
+    await buscar(t.p, t.base);
+    await irA(t.p, 'Bogotá'); await elegirHotel(t.p, 0); // hotel previo en Bogotá
+    await irA(t.p, 'Medellín'); await elegirActividad(t.p, 0);
+    const base = await itemsSeleccion(t.p);
+    await enviar(1); // añadir actividad de Cartagena
+    assert.match(String(await ultima()), /✓ Elegido: actividad de Cartagena \(Islas del Rosario\)/);
+    assert.deepEqual((await grupos(t.p)).map((g: any) => g.titulo), ['Bogotá', 'Medellín', 'Cartagena']);
+    await enviar(2); // actividad de OTRA ciudad con ese nombre: no se aplica
+    assert.match(String(await ultima()), /✗ No se ha cambiado la selección de Cartagena.*no hay ninguna actividad llamado/i);
+    assert.equal((await itemsSeleccion(t.p)).length, 3);
+    await enviar(3); // hotel con dos ofertas y sin proveedor: no elige la más barata por la persona
+    assert.match(String(await ultima()), /✗ .*2 ofertas/);
+    assert.equal((await itemsSeleccion(t.p))[0], base[0], 'el hotel de Bogotá no cambió');
+    await enviar(4); // con proveedor: cambia SOLO el hotel de Bogotá
+    assert.match(String(await ultima()), /✓ Elegido: hotel de Bogotá/);
+    const fin = await itemsSeleccion(t.p);
+    assert.equal(fin.length, 3);
+    assert.notEqual(fin[0], base[0]);
+    assert.match(fin[0]!, /Proveedor: Expedia/);
+    assert.equal(fin.filter((x: string) => /Bogotá · /.test(x)).length, 1, 'un solo hotel en Bogotá');
+    assert.equal(fin[1], base[1], 'Medellín intacta');
+    assert.deepEqual(t.errores, []);
+  } finally { await t.cerrar(); }
+});

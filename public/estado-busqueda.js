@@ -41,6 +41,13 @@
     return Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) { return (a.tramo.orden || 0) - (b.tramo.orden || 0); });
   }
 
+  /** Ruta (rutaId) a la que pertenecen unos bloques de hoteles/actividades; '' = un solo destino; null = no hay bloques. */
+  function rutaDe(bloques) {
+    if (!Array.isArray(bloques) || !bloques.length) return null;
+    var b = bloques.filter(function (x) { return x && x.tramo && x.tramo.id; })[0];
+    return b ? String(b.tramo.rutaId || '') : '';
+  }
+
   function crear(almacen) {
     function leer() {
       try {
@@ -107,6 +114,15 @@
         if (resultados && typeof resultados === 'object') {
           mensaje.datos = true;
           d.ultimos = d.ultimos || {};
+          // Cambio de ruta (otro rutaId, o de varios destinos a uno solo): lo que quedaba de la ruta anterior NO se mezcla con la
+          // nueva — ni los demás tipos de resultado ni los vuelos de aquel viaje (si esta respuesta trae vuelos, sustituyen).
+          var entrante = rutaDe(resultados.hoteles); if (entrante === null) entrante = rutaDe(resultados.actividades);
+          if (entrante !== null) {
+            var previa = rutaDe(d.ultimos.hoteles); if (previa === null) previa = rutaDe(d.ultimos.actividades);
+            if (previa !== null && previa !== entrante) {
+              d.ultimos = {}; d.tramoActivo = null; d.revisadas = {};
+            }
+          }
           ['vuelos', 'hoteles', 'actividades'].forEach(function (tipo) {
             var bloques = resultados[tipo];
             if (Array.isArray(bloques) && bloques.length) { d.ultimos[tipo] = fusionarBloques(d.ultimos[tipo], quitarImagenes(bloques)); mensaje.hayDatos = true; }
