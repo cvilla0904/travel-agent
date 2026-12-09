@@ -41,6 +41,11 @@ export interface BloqueBase<T extends 'vuelos' | 'hoteles' | 'actividades', C, O
   opciones: O[];
   /** Datos técnicos del fallo o de la búsqueda (HTTP, Retry-After, ejecución del actor…). Sin secretos. */
   diagnostico: Record<string, unknown> | null;
+  /**
+   * Tramo de la ruta multidestino al que pertenece el bloque (tramos-ruta.ts). Ausente = búsqueda de un solo destino o vuelos
+   * del viaje completo. Es la clave canónica con la que la web une resultados, selecciones y acciones del chat.
+   */
+  tramo?: { id: string; rutaId: string; orden: number; ciudad: string; noches?: number } | null;
 }
 
 /* ---------- Vuelos ---------- */
@@ -312,7 +317,7 @@ function nochesEntre(entrada: unknown, salida: unknown): number {
   return Number.isInteger(d) && d > 0 ? d : 0;
 }
 
-export function bloqueHoteles(r: any): BloqueHoteles {
+export function bloqueHoteles(r: any, tramo?: BloqueBase<'hoteles', unknown, unknown>['tramo']): BloqueHoteles {
   const estadoCrudo = String(r?.estado ?? '');
   const estado: EstadoBloque = estadoCrudo === 'ok' || estadoCrudo === 'sin_resultados' || estadoCrudo === 'error_proveedor' || estadoCrudo === 'error_interno'
     ? estadoCrudo : 'error_interno';
@@ -390,6 +395,7 @@ export function bloqueHoteles(r: any): BloqueHoteles {
   }
   return {
     tipo: 'hoteles',
+    ...(tramo ? { tramo } : {}),
     proveedor: { id: 'apify-google-hotels', nombre: 'Google Hotels (Apify)' },
     estado,
     error: fallo ? texto(r?.error) : null,
@@ -408,7 +414,7 @@ export function bloqueHoteles(r: any): BloqueHoteles {
    ACTIVIDADES
    ========================================================= */
 
-export function bloqueActividades(r: any): BloqueActividades {
+export function bloqueActividades(r: any, tramo?: BloqueBase<'actividades', unknown, unknown>['tramo']): BloqueActividades {
   const mapa: Record<string, EstadoBloque> = { ok: 'ok', parcial: 'parcial', sin_resultados: 'sin_resultados', error: 'error_proveedor' };
   const estado: EstadoBloque = mapa[String(r?.estado)] ?? 'error_interno';
   const opciones: ActividadOpcion[] = conIdsUnicos((Array.isArray(r?.actividades) ? r.actividades : []).map((a: any): ActividadOpcion => {
@@ -444,6 +450,7 @@ export function bloqueActividades(r: any): BloqueActividades {
   }
   return {
     tipo: 'actividades',
+    ...(tramo ? { tramo } : {}),
     proveedor: { id: 'apify-civitatis', nombre: 'Civitatis (Apify)' },
     estado,
     error: estado === 'error_proveedor' || estado === 'error_interno' ? texto(r?.mensaje) : null,
@@ -460,17 +467,20 @@ export function bloqueActividades(r: any): BloqueActividades {
   };
 }
 
-/** Bloque de actividades de una ciudad en una ruta multidestino (la herramienta ya filtró por ciudad). */
+/**
+ * Bloque de actividades de una ciudad en una ruta multidestino (la herramienta ya filtró por ciudad con
+ * actividades-multidestino.ts: `actividadesDeTramo`). Lleva el tramo canónico y la observabilidad de esa ciudad.
+ */
 export function bloqueActividadesMultidestino(args: {
-  ciudad: string; tipos: string[]; actividades: any[]; error: string | null; completa: boolean; motivoIncompleta?: string | undefined;
+  ciudad: string; tipos: string[]; actividades: any[]; tramo?: BloqueBase<'actividades', unknown, unknown>['tramo'];
+  /** Resultado de actividadesDeTramo: estado, mensaje, motivo y observabilidad por ciudad. */
+  resultado: { estado: 'ok' | 'parcial' | 'sin_resultados' | 'error'; mensaje: string | null; motivo: string | null; observabilidad: Record<string, any> };
 }): BloqueActividades {
-  const estado = args.error ? 'error' : args.actividades.length ? (args.completa ? 'ok' : 'parcial') : args.completa ? 'sin_resultados' : 'parcial';
-  const mensaje = args.error
-    ? `No se pudo consultar el proveedor de actividades: ${args.error}`
-    : !args.completa ? 'Resultados parciales: el proveedor no había terminado de buscar cuando se leyó el resultado.'
-    : !args.actividades.length ? 'El proveedor no devolvió actividades verificadas para esta ciudad.' : null;
-  return bloqueActividades({
-    destino: args.ciudad, tipos: args.tipos, estado, mensaje, actividades: args.actividades,
-    proveedor: { completa: args.completa, ...(args.motivoIncompleta ? { motivoIncompleta: args.motivoIncompleta } : {}) },
-  });
+  const { resultado, ciudad, tipos, actividades, tramo } = args;
+  const obs = resultado.observabilidad;
+  const bloque = bloqueActividades({
+    destino: ciudad, tipos, estado: resultado.estado, motivo: resultado.motivo, mensaje: resultado.mensaje, actividades,
+    proveedor: { runId: obs.runId ?? null, status: obs.status ?? null, completa: obs.completa, consultas: obs.consultas },
+  }, tramo);
+  return { ...bloque, diagnostico: { ...(bloque.diagnostico ?? {}), multidestino: obs, caso: obs.caso } };
 }

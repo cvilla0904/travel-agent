@@ -11,6 +11,7 @@ import { buscarVuelosConEstado } from '../src/services/vuelos.ts';
 import { buscarVuelosApify } from '../src/services/apify-flights.ts';
 import { buscarHotelesConEstado } from '../src/services/hoteles.ts';
 import { buscarActividadesDestino } from '../src/services/actividades-busqueda.ts';
+import { actividadesDeTramo } from '../src/services/actividades-multidestino.ts';
 import { registrarBloque, bloqueActividadesMultidestino, conColectorResultados } from '../src/services/resultados-estructurados.ts';
 import type { EjecucionActor } from '../src/services/apify.ts';
 
@@ -246,8 +247,12 @@ test('actividades: error del proveedor → error_proveedor con motivo; sin resul
 
 test('multidestino: un bloque de actividades por ciudad, cada uno con su destino', async () => {
   const r = await conColectorResultados(async () => {
-    registrarBloque(bloqueActividadesMultidestino({ ciudad: 'Bruselas', tipos: [], actividades: [{ nombre: 'Atomium', url: 'https://www.civitatis.com/a', precio: 20, moneda: 'EUR', plataforma: 'civitatis' }], error: null, completa: true }));
-    registrarBloque(bloqueActividadesMultidestino({ ciudad: 'Sarajevo', tipos: [], actividades: [], error: 'actor caído', completa: false }));
+    const ruta = ['Bruselas', 'Sarajevo'];
+    const actividad = { nombre: 'Atomium', url: 'https://www.civitatis.com/a', precio: 20, moneda: 'EUR', plataforma: 'civitatis' };
+    const bruselas = actividadesDeTramo({ ciudad: 'Bruselas', ciudadesRuta: ruta, error: null, ejecucion: { items: [{ title: 'Atomium', url: 'https://www.civitatis.com/a', city: 'Bruselas', platform: 'civitatis' }], status: 'SUCCEEDED', completa: true } });
+    registrarBloque(bloqueActividadesMultidestino({ ciudad: 'Bruselas', tipos: [], actividades: [actividad], resultado: bruselas }));
+    const sarajevo = actividadesDeTramo({ ciudad: 'Sarajevo', ciudadesRuta: ruta, error: 'actor caído', ejecucion: null });
+    registrarBloque(bloqueActividadesMultidestino({ ciudad: 'Sarajevo', tipos: [], actividades: [], resultado: sarajevo }));
   });
   const [a, b] = r.resultados.actividades;
   assert.deepEqual([a!.consulta.destino, a!.estado, a!.total], ['Bruselas', 'ok', 1]);

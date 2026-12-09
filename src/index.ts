@@ -15,7 +15,7 @@ import { buscarVuelosConEstado } from './services/vuelos.js';
 import { filtrarActividadesDeCiudad, actividadParaMultidestino } from './services/actividades-ciudad.js';
 import { parsearPrecio, extraerPrecio, esGratisVerificado } from './services/precios-actividades.js';
 import { buscarHotelesConEstado } from './services/hoteles.js';
-import { buscarHotelesTramo } from './services/hoteles-multidestino.js';
+import { buscarRecursosMultidestino as buscarRecursosDeRuta, type RutaGuardada, type TipoRecurso } from './services/recursos-multidestino.js';
 import { crearPresupuestoApify } from './services/apify-hoteles.js';
 import { hotelApifyOutputSchema } from './schemas/hotels-apify.js';
 import { DESCRIPCION_HERRAMIENTA_HOTELES_APIFY, INSTRUCCIONES_HOTELES_APIFY_AGENTE, INSTRUCCIONES_HOTELES_APIFY_MANAGER } from './services/hoteles-instrucciones.js';
@@ -704,6 +704,16 @@ const buscarRecursosMultidestino = tool({
           enum: ['naturaleza', 'cultura', 'gastronomía', 'aventura'],
         },
       },
+      soloCiudades: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Opcional. Solo estas ciudades de la ruta (p. ej. «Añade actividades en Cartagena» → ["Cartagena"]). Vacío o ausente = todas. Los resultados de las demás ciudades no se pierden.',
+      },
+      incluir: {
+        type: 'array',
+        items: { type: 'string', enum: ['hoteles', 'actividades'] },
+        description: 'Opcional. Qué buscar. Vacío o ausente = hoteles y actividades. «Busca hoteles para los cuatro destinos» → ["hoteles"]; «Añade actividades en Cartagena» → ["actividades"] con soloCiudades.',
+      },
     },
     required: ['rutaId', 'ciudades', 'fechaIda', 'fechaVuelta', 'adultos', 'tipos'],
     additionalProperties: false,
@@ -716,6 +726,8 @@ const buscarRecursosMultidestino = tool({
       fechaVuelta,
       adultos,
       tipos,
+      soloCiudades,
+      incluir,
     } = input as {
       rutaId: string;
       ciudades: Array<{ ciudad: string; dias: number }>;
@@ -723,135 +735,32 @@ const buscarRecursosMultidestino = tool({
       fechaVuelta: string;
       adultos: number;
       tipos: string[];
+      soloCiudades?: string[];
+      incluir?: TipoRecurso[];
     };
 
-    const rutaGuardada = await routeStore.get<{
-      pais: string;
-      duracionDias: number;
-      ruta: Array<{ orden: number; ciudad: string; dias: number; diaInicio: number; diaFin: number }>;
-    }>(`travel:route:${rutaId}`);
+    const rutaGuardada = await routeStore.get<RutaGuardada>(`travel:route:${rutaId}`);
 
     if (!rutaGuardada?.ruta?.length) {
       throw new Error('La ruta aceptada ya no está disponible. Debe proponerse de nuevo antes de realizar la búsqueda.');
     }
 
-    // La ruta guardada es la fuente de verdad. Ignoramos cualquier modificación
-    // accidental del modelo en ciudades/días después de que el usuario la aceptó.
-    const ciudadesRuta = rutaGuardada.ruta.map((tramo) => ({
-      ciudad: tramo.ciudad,
-      dias: tramo.dias,
-    }));
-
-    const sumarDias = (fecha: string, dias: number) => {
-      const date = new Date(fecha + 'T00:00:00Z');
-      date.setUTCDate(date.getUTCDate() + dias);
-      return date.toISOString().slice(0, 10);
-    };
-
-    const tramos = [];
-    let diasTranscurridos = 0;
-
-    for (const { ciudad, dias } of ciudadesRuta) {
-      const fechaEntrada = sumarDias(fechaIda, diasTranscurridos);
-      const esUltimaCiudad =
-        diasTranscurridos + dias >= rutaGuardada.duracionDias;
-      const fechaSalida = esUltimaCiudad
-        ? fechaVuelta
-        : sumarDias(fechaEntrada, dias);
-
-      tramos.push({
-        ciudad,
-        dias,
-        fechaEntrada,
-        fechaSalida,
-      });
-
-      diasTranscurridos += dias;
-    }
-
-    // Apify admite varias ciudades en una sola ejecución. Esto reduce
-    // llamadas, coste y posibilidades de mezclar resultados entre ciudades.
-    let actividadesProveedor: any[] = [];
-    let errorActividadesProveedor: string | null = null;
-    let actividadesCompletas = true;
-    let motivoActividadesIncompletas: string | undefined;
-
-    try {
-      const ejecucionActividades = await buscarActividadesApifyMultidestinoDetallado(
-        tramos.map((tramo) => tramo.ciudad),
-      );
-      // Solo plataformas activas (Civitatis): lo que llegara de otra se descarta.
-      actividadesProveedor = ejecucionActividades.items.filter((a: any) => plataformaPermitida(a?.platform));
-      actividadesCompletas = ejecucionActividades.completa !== false && ejecucionActividades.status === 'SUCCEEDED';
-      motivoActividadesIncompletas = ejecucionActividades.motivoIncompleta;
-    } catch (error: any) {
-      errorActividadesProveedor =
-        String(
-          error?.message ??
-            'No se pudieron consultar las actividades.',
-        );
-    }
-
-    const resultados = [];
-    // Un presupuesto de Apify por itinerario: todas las ciudades comparten el mismo tope.
-    const presupuestoApify = crearPresupuestoApify(
-      Number(process.env.APIFY_HOTELS_ITINERARY_BUDGET_USD) > 0
-        ? Number(process.env.APIFY_HOTELS_ITINERARY_BUDGET_USD)
-        : undefined,
-    );
-
-    for (const tramo of tramos) {
-      const { ciudad, dias, fechaEntrada, fechaSalida } = tramo;
-
-      const hotelResult = await buscarHotelesTramo(
-        { ciudad, fechaEntrada, fechaSalida },
-        { pais: rutaGuardada.pais, adultos },
-        { apify: { presupuesto: presupuestoApify } },
-      );
-      const hoteles: any[] = hotelResult.hoteles.slice(0, 10);
-      const errorAlojamientos: string | null = hotelResult.error;
-
-      // Mismo criterio que en un solo destino: se conservan las actividades con precio pendiente.
-      const { validas: actividadesCiudad, diagnostico: diagnosticoActividades } =
-        filtrarActividadesDeCiudad(actividadesProveedor, ciudad);
-      console.info('[ACTIVITIES_DIAG] Multidestino city filter', JSON.stringify({ ciudad, ...diagnosticoActividades }));
-      const actividades = actividadesCiudad
-        .slice(0, 10)
-        .map((actividad: any) => actividadParaMultidestino(actividad, tipos));
-      // Datos estructurados para la web, por ciudad (como en un solo destino).
-      registrarBloque(bloqueActividadesMultidestino({
-        ciudad, tipos, actividades, error: errorActividadesProveedor, completa: actividadesCompletas, motivoIncompleta: motivoActividadesIncompletas,
-      }));
-
-      resultados.push({
-        ciudad,
-        dias,
-        fechaEntrada,
-        fechaSalida,
-        hoteles,
-        actividades,
-        errores: {
-          alojamientos: errorAlojamientos,
-          actividades: errorActividadesProveedor,
+    // La ruta guardada es la fuente de verdad: ciudades, días y orden salen de ella, no de lo que repita el modelo.
+    // Fechas, tramos, hoteles y actividades: recursos-multidestino.ts (probado con proveedores simulados).
+    return buscarRecursosDeRuta(
+      { rutaId, ruta: rutaGuardada, fechaIda, fechaVuelta, adultos, tipos, ...(soloCiudades?.length ? { soloCiudades } : {}), ...(incluir?.length ? { incluir } : {}) },
+      {
+        buscarActividades: (ciudades) => buscarActividadesApifyMultidestinoDetallado(ciudades),
+        hoteles: {
+          // Un presupuesto de Apify por itinerario: todas las ciudades comparten el mismo tope.
+          apify: {
+            presupuesto: crearPresupuestoApify(
+              Number(process.env.APIFY_HOTELS_ITINERARY_BUDGET_USD) > 0 ? Number(process.env.APIFY_HOTELS_ITINERARY_BUDGET_USD) : undefined,
+            ),
+          },
         },
-        diagnosticoActividades,
-        diagnosticoErrorAlojamientos: errorAlojamientos
-          ? {
-              codigoError: hotelResult.codigoError,
-              httpStatus: hotelResult.httpStatus,
-              retryAfter: hotelResult.retryAfter,
-              detalleProveedor: hotelResult.detalleProveedor,
-              etapaError: hotelResult.etapaError,
-            }
-          : null,
-      });
-    }
-
-    return {
-      ciudades: resultados,
-      nota:
-        'Los resultados están agrupados por ciudad y proceden de búsquedas reales. En actividades, si precio es null y esGratis es false, el precio está por confirmar: no lo presentes como 0 ni como gratis.',
-    };
+      },
+    );
   },
 });
 

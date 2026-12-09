@@ -14,6 +14,8 @@ export type ResultadoHotelesSeleccionado = ResultadoHotelesApify;
 
 export interface DependenciasHoteles {
   apify?: DependenciasApifyHoteles;
+  /** Tramo de una ruta multidestino al que pertenece la búsqueda (tramos-ruta.ts): se copia al bloque de resultados. */
+  tramo?: { id: string; rutaId: string; orden: number; ciudad: string; noches?: number };
 }
 
 let dependenciasPorDefecto: DependenciasHoteles = {};
@@ -32,6 +34,6 @@ export async function buscarHotelesConEstado(
   const { destino, paisCodigo, sustituido } = reconciliarDestino(params.destino);
   if (sustituido) params = { ...params, destino, paisCodigo };
   const resultado = await buscarHotelesApifyConEstado(params, deps.apify);
-  registrarBloque(bloqueHoteles(resultado));
+  registrarBloque(bloqueHoteles(resultado, deps.tramo));
   return resultado;
 }
