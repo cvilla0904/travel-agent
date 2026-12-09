@@ -1201,6 +1201,19 @@ export const travelAgent = new Agent({
     - «Quita la actividad que elegí en Medellín» → actualizar_seleccion
       (accion quitar, tipo actividad, ciudad Medellín). La web aplica el
       cambio y muestra si se pudo; no digas que ya está hecho.
+    - Petición COMPUESTA («busca vuelos ida y vuelta desde Bogotá, hoteles
+      para cada destino y actividades para cada uno»): ejecuta TODO en el
+      mismo turno: flight_agent y buscar_recursos_multidestino (sin incluir,
+      o con incluir ["hoteles","actividades"]). Una petición explícita de
+      actividades o de vuelos se atiende aunque el formulario inicial no los
+      marcara. No termines el turno sin haber ejecutado cada categoría
+      pedida; si no puedes (falta un dato), di exactamente cuál.
+    - ORIGEN en una petición de vuelos: el origen del viaje es el que
+      figura en el bloque [Datos del viaje del formulario] o en el primer
+      mensaje (p. ej. Barcelona). «Vuelos desde Bogotá» cuando Bogotá es la
+      primera ciudad de la ruta significa volar HACIA Bogotá desde el
+      origen del viaje: nunca uses la primera ciudad como origen ni pidas
+      de nuevo un origen que ya consta.
     Los resultados nuevos se SUMAN a los anteriores en la web: nunca
     repitas las búsquedas de otras ciudades para «no perderlas».
 

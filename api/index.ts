@@ -3,6 +3,7 @@ import { run, MemorySession, type AgentInputItem } from '@openai/agents';
 import { Redis } from '@upstash/redis';
 import { agenteParaModo } from '../src/index.js';
 import { mensajeConDestinoSeleccionado } from '../src/services/destino-seleccionado.js';
+import { mensajeConDatosViaje, validarDatosViaje } from '../src/services/peticion-seguimiento.js';
 import { opcionesDeTurno, turnoChat } from '../src/services/chat-contrato.js';
 import { conTipoViaje, mensajeConTipoViaje, validarTipoViaje } from '../src/services/tipo-viaje.js';
 import { claveModoSesion, resolverModo, validarModo, mensajeConActividades, mensajeConFechasHotel, validarActividades, validarFechasHotel } from '../src/services/modo-busqueda.js';
@@ -41,8 +42,10 @@ app.post('/api/chat', async (req, res) => {
     if (!actividades.ok) return res.status(actividades.status).json({ error: actividades.error });
     const tipoViaje = validarTipoViaje(req.body?.tipoViaje);
     if (!tipoViaje.ok) return res.status(tipoViaje.status).json({ error: tipoViaje.error });
+    const datosViaje = validarDatosViaje(req.body?.viaje);
+    if (!datosViaje.ok) return res.status(datosViaje.status).json({ error: datosViaje.error });
 
-    const mensajeAgente = mensajeConTipoViaje(mensajeConActividades(mensajeConFechasHotel(mensajeConDestinoSeleccionado(userMessage, req.body?.destinoSeleccionado), fechasHotel.fechas), actividades.actividades), tipoViaje.tipoViaje);
+    const mensajeAgente = mensajeConDatosViaje(mensajeConTipoViaje(mensajeConActividades(mensajeConFechasHotel(mensajeConDestinoSeleccionado(userMessage, req.body?.destinoSeleccionado), fechasHotel.fechas), actividades.actividades), tipoViaje.tipoViaje), req.body?.busquedaInicial === true ? null : datosViaje.datos);
 
     const history = await redis.get<AgentInputItem[]>(`chat:session:${sessionId}`);
     const session = new MemorySession({
@@ -59,7 +62,7 @@ app.post('/api/chat', async (req, res) => {
       {
         session,
       },
-    ), opcionesDeTurno(req.body, modo, actividades.actividades, (mensaje) => run(agenteParaModo(modo), mensaje, { session }))));
+    ), opcionesDeTurno(req.body, modo, actividades.actividades, (mensaje) => run(agenteParaModo(modo), mensaje, { session }), userMessage)));
 
     if (turno.status === 200) {
       await redis.set(

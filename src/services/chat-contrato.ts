@@ -13,6 +13,7 @@
 import { conDestinoFijado } from './destino-fijado.js';
 import { conColectorResultados, resultadosActuales, sinResultados, type ResultadosChat } from './resultados-estructurados.js';
 import type { ModoBusqueda } from './modo-busqueda.js';
+import { categoriasPedidas, type CategoriaPedida } from './peticion-seguimiento.js';
 
 export interface CuerpoChatOk {
   response: string;
@@ -21,7 +22,7 @@ export interface CuerpoChatOk {
   /** Modo de búsqueda con el que el servidor ejecutó el turno (el que llegó, o el guardado de la sesión). */
   modo?: ModoBusqueda;
   /** Categorías que el servidor completó en un segundo paso porque el agente no las había ejecutado (ver categoriasFaltantes). */
-  completadas?: Array<'hoteles' | 'actividades'>;
+  completadas?: CategoriaPedida[];
 }
 export type RespuestaChat = { status: 200; body: CuerpoChatOk } | { status: 500; body: { error: string } };
 
@@ -37,6 +38,8 @@ export interface OpcionesTurno {
   busquedaInicial?: boolean;
   /** El usuario marcó actividades en el formulario (sin eso, en «Viaje completo» no se buscan). */
   actividadesSolicitadas?: boolean;
+  /** Mensaje del usuario en un seguimiento: si pide vuelos/hoteles/actividades y no se ejecutaron, se completa o se avisa. */
+  mensajeUsuario?: string;
   /** Segundo paso con el mismo agente y la misma sesión; solo se llama si falta alguna categoría pedida. */
   completar?: (mensaje: string) => Promise<{ finalOutput?: unknown }>;
 }
@@ -47,21 +50,33 @@ export interface OpcionesTurno {
  * se buscaron (hay destino, fechas y viajeros) y no por falta de datos: sin vuelos el agente puede estar pidiendo un dato.
  * Un bloque con error o sin resultados cuenta como ejecutado: un fallo real no se reintenta ni se disfraza.
  */
-export function categoriasFaltantes(r: ResultadosChat, o: OpcionesTurno): Array<'hoteles' | 'actividades'> {
-  if (o.modo !== 'complete' || !o.busquedaInicial) return [];
+export function categoriasFaltantes(r: ResultadosChat, o: OpcionesTurno): CategoriaPedida[] {
+  if (o.modo !== 'complete') return [];
+  if (!o.busquedaInicial) {
+    // Seguimiento: lo que el usuario PIDE explícitamente prevalece sobre lo marcado en el formulario; se juzga por los bloques ejecutados.
+    const hay: Record<CategoriaPedida, boolean> = { vuelos: r.vuelos.length > 0, hoteles: r.hoteles.length > 0, actividades: r.actividades.length > 0 };
+    return categoriasPedidas(o.mensajeUsuario ?? '').filter((c) => !hay[c]);
+  }
   if (!r.vuelos.length || r.vuelos.every((b) => b.estado === 'error_parametros')) return [];
-  const faltan: Array<'hoteles' | 'actividades'> = [];
+  const faltan: CategoriaPedida[] = [];
   if (!r.hoteles.length) faltan.push('hoteles');
   if (o.actividadesSolicitadas && !r.actividades.length) faltan.push('actividades');
   return faltan;
 }
 
-export function mensajeCompletar(faltan: Array<'hoteles' | 'actividades'>): string {
+const ETIQUETA: Record<CategoriaPedida, string> = { vuelos: 'vuelos', hoteles: 'alojamiento', actividades: 'actividades' };
+
+export function mensajeCompletar(faltan: CategoriaPedida[], seguimiento = false): string {
   const partes = faltan.map((f) => (f === 'hoteles'
-    ? 'alojamiento: llama a hotel_agent con el destino seleccionado, las fechas y los viajeros de este viaje'
-    : 'actividades: llama a activities_agent con el destino (solo el nombre de la ciudad) y los tipos indicados en el formulario'));
-  return `[Completar búsqueda del modo «Viaje completo»] Los vuelos ya están buscados, pero faltan por ejecutar: ${partes.join('; ')}. ` +
-    'Hazlo ahora con los datos que ya tienes de la conversación, sin repetir la búsqueda de vuelos ni pedir datos que ya diste. ' +
+    ? 'alojamiento: llama a hotel_agent con el destino seleccionado, las fechas y los viajeros de este viaje (en una ruta multidestino, buscar_recursos_multidestino con incluir ["hoteles"] y el rutaId de la ruta aceptada)'
+    : f === 'actividades'
+      ? 'actividades: llama a activities_agent con el destino (solo el nombre de la ciudad) y los tipos indicados en el formulario (en una ruta multidestino, buscar_recursos_multidestino con incluir ["actividades"] y el rutaId de la ruta aceptada; la petición explícita del usuario prevalece sobre la nota del formulario)'
+      : 'vuelos: llama a flight_agent con el ORIGEN DEL VIAJE (el del formulario, nunca la primera ciudad de la ruta), destino = primera ciudad de la ruta, destinoRegreso = última ciudad, las fechas y los viajeros (sin fecha de vuelta solo en «solo ida»)'));
+  const cabecera = seguimiento
+    ? '[Completar petición del usuario] El usuario pidió explícitamente esta búsqueda y no se ha ejecutado'
+    : '[Completar búsqueda del modo «Viaje completo»] Los vuelos ya están buscados, pero faltan por ejecutar';
+  return `${cabecera}: ${partes.join('; ')}. ` +
+    (seguimiento ? 'Hazlo ahora con los datos que ya tienes de la conversación y del formulario, sin repetir lo ya buscado ni pedir datos que ya diste. ' : 'Hazlo ahora con los datos que ya tienes de la conversación, sin repetir la búsqueda de vuelos ni pedir datos que ya diste. ') +
     'Si no tienes alguno de los datos imprescindibles, dilo claramente en lugar de inventarlo.';
 }
 
@@ -74,9 +89,10 @@ export function opcionesDeTurno(
   modo: ModoBusqueda,
   actividades: { solicitadas: boolean } | null,
   completar: (mensaje: string) => Promise<{ finalOutput?: unknown }>,
+  mensajeUsuario?: string,
 ): OpcionesTurno {
   const b = (cuerpo && typeof cuerpo === 'object' ? cuerpo : {}) as { busquedaInicial?: unknown };
-  return { modo, busquedaInicial: b.busquedaInicial === true, actividadesSolicitadas: actividades?.solicitadas === true, completar };
+  return { modo, busquedaInicial: b.busquedaInicial === true, actividadesSolicitadas: actividades?.solicitadas === true, completar, ...(mensajeUsuario ? { mensajeUsuario } : {}) };
 }
 
 /** Ejecuta un turno del agente con el destino fijado y recogiendo los resultados estructurados de las herramientas. */
@@ -85,23 +101,31 @@ export async function turnoChat(
   ejecutar: () => Promise<{ finalOutput?: unknown }>,
   opciones: OpcionesTurno = {},
 ): Promise<RespuestaChat> {
-  const completadas: Array<'hoteles' | 'actividades'> = [];
+  const completadas: CategoriaPedida[] = [];
   let avisoCompletar: string | undefined;
   const r = await conColectorResultados(() => conDestinoFijado(destinoSeleccionado, async () => {
     const primero = await ejecutar();
     const faltan = opciones.completar ? categoriasFaltantes(resultadosActuales(), opciones) : [];
     if (!faltan.length) return primero;
-    console.info('[CHAT_DIAG] Categorías sin ejecutar en «Viaje completo»; se completa una vez', JSON.stringify({ faltan }));
+    console.info('[CHAT_DIAG] Categorías sin ejecutar; se completa una vez', JSON.stringify({ faltan, seguimiento: !opciones.busquedaInicial }));
     try {
-      const segundo = await opciones.completar!(mensajeCompletar(faltan));
+      const segundo = await opciones.completar!(mensajeCompletar(faltan, !opciones.busquedaInicial));
       completadas.push(...faltan);
       return aTexto(segundo.finalOutput).trim() ? segundo : primero;
     } catch (error) {
       console.error('[CHAT_DIAG] Falló el segundo paso', error);
-      avisoCompletar = `No se pudo completar la búsqueda de ${faltan.map((f) => (f === 'hoteles' ? 'alojamiento' : 'actividades')).join(' y ')}. Puedes pedirla en el chat.`;
+      avisoCompletar = `No se pudo completar la búsqueda de ${faltan.map((f) => ETIQUETA[f]).join(' y ')}. Puedes pedirla de nuevo en el chat.`;
       return primero;
     }
   }));
+  if (r.ok && !opciones.busquedaInicial && opciones.modo === 'complete') {
+    // Lo pedido que, tras el segundo paso, sigue sin ejecutarse se dice tal cual: la web no muestra nada nuevo de esa categoría.
+    const siguen = categoriasFaltantes(r.resultados, opciones);
+    if (siguen.length) {
+      const sin = `No se ha ejecutado la búsqueda de ${siguen.map((f) => ETIQUETA[f]).join(' ni de ')}: no hay resultados nuevos de ${siguen.length > 1 ? 'esas categorías' : 'esa categoría'}. Puedes pedirla de nuevo indicando los datos que falten.`;
+      avisoCompletar = avisoCompletar ? `${avisoCompletar} ${sin}` : sin;
+    }
+  }
   if (r.ok) {
     console.info('[CHAT_DIAG] Turno', JSON.stringify({ modo: opciones.modo ?? null, vuelos: r.resultados.vuelos.map((b) => b.estado), hoteles: r.resultados.hoteles.map((b) => b.estado), actividades: r.resultados.actividades.map((b) => b.estado), completadas }));
     return {

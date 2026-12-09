@@ -437,7 +437,15 @@
   var MODOS = { complete: 1, flights: 1, hotels: 1, activities: 1 };
 
   /** El modo elegido en la portada (complete | flights | hotels | activities) viaja en CADA petición, también en los seguimientos. */
-  async function consultarAgente(message, sessionId, destinoSeleccionado, modo, fechas, actividades, busquedaInicial, tipoViaje) {
+  /** Datos del formulario que el servidor añade al mensaje de seguimiento (origen del viaje, fechas, viajeros): «desde Bogotá» no debe tomarse como origen. */
+  function viajeDeEstado(estado) {
+    var f = estado && estado.formulario;
+    if (!f || (estado.modo !== 'complete' && estado.modo !== 'flights')) return null;
+    var v = { origen: f.origen || '', ida: f.ida || '', vuelta: f.tipoViaje === 'solo_ida' ? '' : (f.vuelta || ''), viajeros: f.viajeros || '' };
+    return v.origen || v.ida || v.vuelta || v.viajeros ? v : null;
+  }
+
+  async function consultarAgente(message, sessionId, destinoSeleccionado, modo, fechas, actividades, busquedaInicial, tipoViaje, viaje) {
     var response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -448,6 +456,7 @@
         modo === 'hotels' && fechas && fechas.entrada && fechas.salida ? { fechas: { entrada: fechas.entrada, salida: fechas.salida } } : {},
         modo !== 'flights' && modo !== 'hotels' && actividades ? { actividades: actividades } : {},
         tipoViaje === 'solo_ida' || tipoViaje === 'ida_vuelta' ? { tipoViaje: tipoViaje } : {},
+        viaje ? { viaje: viaje } : {},
         // Solo la primera búsqueda del formulario: el servidor completa entonces las categorías de «Viaje completo» que el agente omitiera.
         busquedaInicial === true ? { busquedaInicial: true } : {}
       ))
@@ -506,7 +515,7 @@
     global.MogavelEstado.marcarEnCurso();
     try {
       // Primera petición: viaja también el destino elegido en el autocompletado (si lo hubo). Los seguimientos no lo repiten.
-      var turno = await consultarAgente(estado.mensaje, estado.sessionId, estado.formulario && estado.formulario.destinoSeleccionado, estado.modo, fechasDeEstado(estado), actividadesDeEstado(estado), true, tipoViajeDeEstado(estado));
+      var turno = await consultarAgente(estado.mensaje, estado.sessionId, estado.formulario && estado.formulario.destinoSeleccionado, estado.modo, fechasDeEstado(estado), actividadesDeEstado(estado), true, tipoViajeDeEstado(estado), viajeDeEstado(estado));
       global.MogavelEstado.agregarRespuesta(turno.texto, turno.resultados);
       pintarAgente(turno.texto, aplicarRespuesta(turno.texto, turno.resultados));
       ajustarPestanaVacia();
@@ -543,7 +552,7 @@
     var burbuja = pintarUsuario(mensaje);
     burbuja.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     try {
-      var turno = await consultarAgente(mensaje, estado.sessionId, undefined, estado.modo, undefined, actividadesDeEstado(estado), false, tipoViajeDeEstado(estado));
+      var turno = await consultarAgente(mensaje, estado.sessionId, undefined, estado.modo, undefined, actividadesDeEstado(estado), false, tipoViajeDeEstado(estado), viajeDeEstado(estado));
       global.MogavelEstado.agregarRespuesta(turno.texto, turno.resultados);
       var respuestaNodo = pintarAgente(turno.texto, aplicarRespuesta(turno.texto, turno.resultados));
       if (respuestaNodo && respuestaNodo.scrollIntoView) respuestaNodo.scrollIntoView({ behavior: 'smooth', block: 'start' });
