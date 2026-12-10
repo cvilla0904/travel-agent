@@ -19,6 +19,7 @@ async function abrir(w: number, h: number, movil = false) {
   const b = await chromium.launch(EXEC ? { executablePath: EXEC } : {});
   const ctx = await b.newContext({ viewport: { width: w, height: h }, ...(movil ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
   const p = await ctx.newPage();
+  await p.addInitScript('window.__name = (f) => f;'); // tsx/esbuild (keepNames) inyecta __name en las funciones que se pasan a evaluate
   await p.route((u: URL) => !u.href.startsWith(base), (r: any) => r.abort());
   await p.goto(base + '/'); await p.waitForTimeout(300);
   return { p, cerrar: async () => { await b.close(); cerrar(); } };

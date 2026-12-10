@@ -54,6 +54,7 @@ async function propuesta() {
   const { base, cerrar } = await servirFrontend(root);
   const b = await chromium.launch(EXEC ? { executablePath: EXEC } : {});
   const p = await (await b.newContext({ viewport: { width: 1280, height: 1000 } })).newPage();
+  await p.addInitScript('window.__name = (f) => f;'); // tsx/esbuild (keepNames) inyecta __name en las funciones que se pasan a evaluate
   await p.route((u: URL) => !u.href.startsWith(base), (r: any) => r.abort());
   await p.route('**/api/chat', (r: any) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ response: 'Ruta lista.', resultados: inicial }) }));
   await p.goto(base + '/');
