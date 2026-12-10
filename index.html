@@ -326,6 +326,35 @@
   .hero-redesign .hero-photo{inset:0 0 auto 0;height:400px;background-image:linear-gradient(180deg,rgba(255,250,243,.62) 0%,rgba(255,250,243,.5) 45%,rgba(255,250,243,.78) 100%),url("https://raw.githubusercontent.com/cvilla0904/travel-agent/feat/mogavel-frontend-integration/Amanecer%20entre%20globos%20en%20Capadocia%281%29.png")!important;background-size:auto 560px;background-position:88% 78%;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
 }
 </style>
+<style id="hero-altura">
+/* Escritorio (≥901 px): el buscador completo —con el bloque de actividades y «Crear mi viaje»— debe caber en pantalla al 100 % sin quitar campos
+   ni encoger los controles: se recortan solo los espacios verticales (relleno superior, márgenes, altura mínima del texto libre) y el titular
+   se adapta a la altura de la ventana. La composición, la foto, el logo y los colores no cambian. */
+@media(min-width:901px){
+  .hero-redesign{padding-top:104px;padding-bottom:36px;min-height:0}
+  .hero-redesign .hero-copy{padding-top:0}
+  .hero-redesign h1{font-size:clamp(44px,min(5vw,8.6vh),66px);margin:14px 0 9px;line-height:1}
+  .hero-redesign .hero-copy>p{font-size:15px;line-height:1.45}
+  .hero-redesign .planner{margin-top:16px}
+  .hero-redesign .search-tab{padding-top:12px;padding-bottom:10px}
+  .hero-redesign .planner textarea.idea-field{min-height:60px;margin-bottom:10px}
+  .hero-redesign .detail-grid{gap:8px 12px}
+  .hero-redesign .actividades-form{padding:10px 16px 11px}
+  .hero-redesign .actividades-form .act-ayuda{margin-bottom:8px;line-height:1.4}
+  .hero-redesign .planner-bottom{margin-top:10px;padding:10px 0 13px}
+}
+/* Ventanas bajas (portátiles): un punto más de compactación vertical; los campos conservan su tamaño. */
+@media(min-width:901px) and (max-height:800px){
+  .hero-redesign{padding-top:98px}
+  .hero-redesign h1{margin:10px 0 6px;font-size:clamp(42px,min(5vw,8vh),60px)}
+  .hero-redesign .hero-copy>p{font-size:14px}
+  .hero-redesign .planner{margin-top:12px}
+  .hero-redesign .planner textarea.idea-field{min-height:52px;margin-bottom:8px}
+  .hero-redesign .actividades-form{margin-top:8px;padding:8px 14px 9px}
+  .hero-redesign .actividades-form .act-ayuda{margin-bottom:6px}
+  .hero-redesign .planner-bottom{margin-top:8px;padding:8px 0 11px}
+}
+</style>
 <style id="hoteles-ofertas">
 /* --- Tarjetas de hotel (ancho completo) con ofertas de proveedores agrupadas --- */
 .hotel-category-grid{display:grid;grid-template-columns:1fr;gap:24px;align-items:start}
