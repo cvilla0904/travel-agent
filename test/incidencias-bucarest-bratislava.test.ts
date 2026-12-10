@@ -281,7 +281,7 @@ test('interfaz Bratislava: la tarjeta muestra «+1», «2 escalas», no «Direct
       return { texto: c.textContent, nota: [...t.querySelectorAll('.estado-parcial')].map((n) => n.textContent).join(' | ') };
     }, agruparBloques([bloqueVuelos(r)]));
     assert.match(s.texto!, /\+1/);
-    assert.match(s.texto!, /2 escalas/);
+    assert.match(s.texto!, /2 o más escalas/); // etiqueta por sentido (VUELTA: 2 o más escalas)
     assert.doesNotMatch(s.texto!, /Directo|Vuelo directo/);
     assert.match(s.texto!, /Solo vuelta · no incluye el otro sentido/);
     assert.match(s.nota, /no hay vuelos de ida en la fecha pedida/);
