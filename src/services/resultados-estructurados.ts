@@ -341,6 +341,21 @@ function nochesEntre(entrada: unknown, salida: unknown): number {
   return Number.isInteger(d) && d > 0 ? d : 0;
 }
 
+/**
+ * Texto del fallo de alojamientos para el VIAJERO: sin límites de la plataforma, créditos, tokens ni errores de infraestructura.
+ * El mensaje técnico original viaja solo en `diagnostico.mensajeTecnico` (datos internos). Los errores que el viajero sí puede
+ * entender o corregir (destino no verificado, parámetros) se conservan.
+ */
+export function errorHotelesParaViajero(codigo: unknown, original: string | null): string | null {
+  switch (codigo) {
+    case 'limite_peticiones': case 'limite_uso': case 'autenticacion': case 'configuracion':
+      return 'El proveedor de alojamientos no ha podido atender la búsqueda en este momento. Inténtalo de nuevo en unos minutos.';
+    case 'api': case 'respuesta_invalida':
+      return 'El proveedor de alojamientos no ha devuelto una respuesta utilizable. Inténtalo de nuevo en unos minutos.';
+    default: return original;
+  }
+}
+
 export function bloqueHoteles(r: any, tramo?: BloqueBase<'hoteles', unknown, unknown>['tramo']): BloqueHoteles {
   const estadoCrudo = String(r?.estado ?? '');
   const estado: EstadoBloque = estadoCrudo === 'ok' || estadoCrudo === 'sin_resultados' || estadoCrudo === 'error_proveedor' || estadoCrudo === 'error_interno'
@@ -401,6 +416,7 @@ export function bloqueHoteles(r: any, tramo?: BloqueBase<'hoteles', unknown, unk
     };
   }));
   const avisos: string[] = [];
+  let detalleInterno: string | null = null;
   if (r?.diagnostico && Number(r.diagnostico.sinPrecio) > 0 && opciones.length) avisos.push(`${r.diagnostico.sinPrecio} alojamiento(s) sin precio publicado por el proveedor.`);
   const fallo = estado === 'error_proveedor' || estado === 'error_interno';
   // «Sin resultados» nunca va sin su motivo comprobable: qué consulta se envió y qué devolvió el proveedor antes de filtrar.
@@ -415,22 +431,27 @@ export function bloqueHoteles(r: any, tramo?: BloqueBase<'hoteles', unknown, unk
       Number.isFinite(recibidos) ? `alojamientos recibidos del proveedor: ${recibidos}` : null,
       Number.isFinite(descartados) && descartados > 0 ? `descartados por país o ubicación: ${descartados}` : null,
     ].filter(Boolean);
-    if (partes.length) avisos.push(`Detalle de la búsqueda — ${partes.join('; ')}.`);
+    // El detalle técnico (consulta enviada, recibidos, descartados) queda en diagnostico (datos internos): el viajero solo lee el motivo.
+    if (partes.length) detalleInterno = partes.join('; ');
+    const recibidosN = Number.isFinite(recibidos) ? recibidos : null;
+    avisos.push(recibidosN !== null && recibidosN > 0
+      ? 'El proveedor devolvió alojamientos, pero ninguno se pudo confirmar como del destino y fechas pedidos, así que no se muestran.'
+      : 'El proveedor no ha devuelto alojamientos para estas fechas y este destino.');
   }
   return {
     tipo: 'hoteles',
     ...(tramo ? { tramo } : {}),
     proveedor: { id: 'apify-google-hotels', nombre: 'Google Hotels (Apify)' },
     estado,
-    error: fallo ? texto(r?.error) : null,
+    error: fallo ? errorHotelesParaViajero(r?.codigoError, texto(r?.error)) : null,
     avisos,
     completo: !fallo,
     total: opciones.length,
     consulta: { destino: String(r?.destino ?? ''), fechaEntrada: String(r?.fechaEntrada ?? ''), fechaSalida: String(r?.fechaSalida ?? ''), adultos: Number(r?.adultos) || 1 },
     opciones,
     diagnostico: fallo
-      ? { codigoError: r?.codigoError ?? null, httpStatus: r?.httpStatus ?? null, retryAfter: r?.retryAfter ?? null, etapa: r?.etapaError ?? null, detalleProveedor: r?.detalleProveedor ?? null }
-      : (r?.diagnostico ? { ...r.diagnostico, ...(r?.diagnosticoApify ? { apify: r.diagnosticoApify } : {}) } : null),
+      ? { mensajeTecnico: texto(r?.error), codigoError: r?.codigoError ?? null, httpStatus: r?.httpStatus ?? null, retryAfter: r?.retryAfter ?? null, etapa: r?.etapaError ?? null, detalleProveedor: r?.detalleProveedor ?? null }
+      : (r?.diagnostico ? { ...r.diagnostico, ...(r?.diagnosticoApify ? { apify: r.diagnosticoApify } : {}), ...(detalleInterno ? { detalleBusqueda: detalleInterno } : {}) } : null),
   };
 }
 

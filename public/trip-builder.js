@@ -383,6 +383,8 @@
     categories.forEach(([selector,kind])=>{
       const vistos=new Map();
       results.querySelectorAll(selector).forEach((card)=>{
+        // Información parcial (un solo sentido de una búsqueda de ida y vuelta): se muestra, pero no se puede añadir al viaje.
+        if(card.dataset.parcial==='true') return;
         const price=moneyOf(card,kind);
         const id=stableId(card,kind,price,vistos);
         const ctx=tramoDe(card);

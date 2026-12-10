@@ -169,3 +169,38 @@ test('resumenPrecios: sumas comparables, gratuitos y causas del aviso', { skip: 
     assert.match(r.aviso, /No se calcula un total conjunto/);
   } finally { await b.close(); }
 });
+
+test('vuelo + alojamiento + actividad: nunca se presenta como «total del viaje» una suma de conceptos distintos o incompleta', { skip: omitir }, async () => {
+  const { b, p } = await nueva();
+  try {
+    await elegir(p, '.flight-card', 'Iberia');
+    await elegir(p, '.hotel-card', 'Hotel Ochenta y Tres');
+    await elegir(p, '.activity-card', 'Atomium');
+    const t = await total(p);
+    // Cada elemento conserva su concepto; el panel no los funde en un único importe sin explicar qué incluye.
+    assert.doesNotMatch(t.texto, /total del viaje|precio total del viaje/i, t.texto);
+    const it = await items(p);
+    assert.equal(it.length, 3);
+    assert.ok(it.some((x: string) => /por noche|total/i.test(x) && /Hotel Ochenta y Tres/.test(x)), 'el hotel conserva su concepto (noche/total)');
+    // Con un elemento sin importe, el total no se presenta como completo.
+    await elegir(p, '.activity-card', 'Sin precio');
+    const t2 = await total(p);
+    assert.notEqual(t2.estado, 'completo', t2.texto);
+  } finally { await b.close(); }
+});
+
+test('una búsqueda posterior que solo trae información parcial de vuelos NO modifica el vuelo ya elegido ni ofrece elegir el tramo suelto', { skip: omitir }, async () => {
+  const { b, p } = await nueva();
+  try {
+    await elegir(p, '.flight-card', 'Iberia');
+    assert.equal((await items(p)).length, 1);
+    const parcial = agruparBloques([bloqueVuelos({ origen: 'Madrid', destino: 'Bruselas', aeropuertoOrigen: 'MAD', aeropuertoDestino: 'BRU', fechaIda: '2027-02-08', fechaVuelta: '2027-02-20', pasajeros: 2, estado: 'parcial', error: 'No se pudo consultar la ida', direccionesConError: ['ida'], avisos: ['No se pudo consultar la ida: el proveedor de vuelos estaba saturado en ese momento.'],
+      vuelos: [vuelo({ esIdaVuelta: false, tipo: 'Solo vuelta', aerolinea: 'Solo Vuelta SA', ida: { fecha: '', segmentos: [], duracionMinutos: 0 } })] })]);
+    await p.evaluate((d: any) => (globalThis as any).MogavelDatos.renderizar(d, document.getElementById('results')), parcial);
+    const tras = await items(p);
+    assert.equal(tras.length, 1, JSON.stringify(tras));
+    assert.match(tras[0], /Iberia/);
+    const info = await p.evaluate(() => [...document.querySelectorAll('#results .flight-card')].map((c: any) => ({ parcial: c.dataset.parcial, select: !!c.querySelector('.mtb-select'), txt: c.innerText.slice(0, 60) })));
+    assert.equal(info.filter((c: any) => c.select).length, 0, 'el tramo suelto no se puede elegir: ' + JSON.stringify(info));
+  } finally { await b.close(); }
+});

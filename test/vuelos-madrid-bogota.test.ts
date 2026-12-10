@@ -143,3 +143,11 @@ test('variedad de escalas sin más consultas: con 14 opciones baratas de 1 escal
   assert.ok(r.vuelos.some((v: any) => peor(v) === 1), 'hay itinerarios con 1 escala');
   assert.ok(r.vuelos.some((v: any) => peor(v) >= 2), 'hay itinerarios con 2 o más escalas');
 });
+
+import { bloqueHoteles } from '../src/services/resultados-estructurados.ts';
+test('alojamientos: un fallo de infraestructura (límite de peticiones/crédito) llega al viajero en llano; el detalle técnico queda en datos internos', () => {
+  const b: any = bloqueHoteles({ destino: 'Bogotá', fechaEntrada: '2027-02-08', fechaSalida: '2027-02-20', adultos: 2, estado: 'error_proveedor', error: 'Apify indica demasiadas peticiones simultáneas.', codigoError: 'limite_peticiones', hoteles: [] } as any);
+  assert.match(b.error, /no ha podido atender la búsqueda en este momento/);
+  assert.doesNotMatch(JSON.stringify([b.error, b.avisos]), /Apify|simultáneas|crédito|429/i);
+  assert.match(b.diagnostico.mensajeTecnico, /Apify indica demasiadas peticiones/);
+});

@@ -66,12 +66,15 @@ test('hoteles sin resultados: el bloque dice qué consulta se envió y qué devo
     diagnosticoApify: { filasHotel: 0, descartadasPaisOUbicacion: 0 },
   });
   assert.equal(b.estado, 'sin_resultados');
-  assert.match(b.avisos.join(' '), /consulta enviada: «hotels in Bucharest, Rumanía»; alojamientos recibidos del proveedor: 0/);
+  assert.match(b.avisos.join(' '), /El proveedor no ha devuelto alojamientos para estas fechas y este destino/);
+  assert.doesNotMatch(b.avisos.join(' '), /consulta enviada|recibidos del proveedor/, 'el detalle técnico no es texto del viajero');
+  assert.match(String((b.diagnostico as any)?.detalleBusqueda ?? ''), /consulta enviada: «hotels in Bucharest, Rumanía»; alojamientos recibidos del proveedor: 0/, 'queda en los datos internos');
   const conDescartes = bloqueHoteles({
     destino: 'Bucharest', fechaEntrada: '2027-01-11', fechaSalida: '2027-01-16', adultos: 2, estado: 'sin_resultados', error: null, hoteles: [],
     diagnostico: { destinoResuelto: 'hotels in Bucharest', propiedadesProveedor: 7 }, diagnosticoApify: { descartadasPaisOUbicacion: 7 },
   });
-  assert.match(conDescartes.avisos.join(' '), /recibidos del proveedor: 7; descartados por país o ubicación: 7/);
+  assert.match(conDescartes.avisos.join(' '), /ninguno se pudo confirmar como del destino/);
+  assert.match(String((conDescartes.diagnostico as any)?.detalleBusqueda ?? ''), /recibidos del proveedor: 7; descartados por país o ubicación: 7/, 'el detalle queda en los datos internos');
 });
 
 /* ---------- Bratislava: vuelos ---------- */
