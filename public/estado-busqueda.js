@@ -114,6 +114,7 @@
         if (resultados && typeof resultados === 'object') {
           mensaje.datos = true;
           d.ultimos = d.ultimos || {};
+          try { var rs = global.MogavelDatos && global.MogavelDatos.resumenDeBloques(resultados); if (rs) mensaje.resumen = rs; } catch (_) { /* sin resumen: solo se pierde la tarjeta */ }
           // Cambio de ruta (otro rutaId, o de varios destinos a uno solo): lo que quedaba de la ruta anterior NO se mezcla con la
           // nueva — ni los demás tipos de resultado ni los vuelos de aquel viaje (si esta respuesta trae vuelos, sustituyen).
           var entrante = rutaDe(resultados.hoteles); if (entrante === null) entrante = rutaDe(resultados.actividades);

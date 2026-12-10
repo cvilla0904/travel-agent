@@ -191,7 +191,8 @@
       actualizarContadores();
       actualizarDestinos();
       var acciones = aplicarAcciones(resultados);
-      return { notas: [], hayPestanas: hay, datos: true, acciones: acciones };
+      var rs = null; try { rs = global.MogavelDatos.resumenDeBloques(resultados); } catch (_) { rs = null; }
+      return { notas: [], hayPestanas: hay, datos: true, acciones: acciones, resumen: rs };
     }
     var staging = document.createElement('div');
     global.renderResultados(texto, staging);
@@ -335,6 +336,13 @@
   function pintarAgenteDatos(d, cuerpo, texto, info, conv) {
     var limpio = limpiarExplicacion(texto);
     var frag = conv && limpio ? conv.renderizar(limpio, { seleccion: nombresActividadesElegidas(), incluirTextoSuelto: true }) : null;
+    // Tarjetas con lo encontrado (destino, fechas, viajeros, estado, importes): antes que la explicación del modelo.
+    if (info.resumen && global.MogavelDatos && global.MogavelDatos.tarjetasResumen) {
+      var tb = global.MogavelTripBuilder, sel = [];
+      try { sel = tb && tb.snapshot ? tb.snapshot() : []; } catch (_) { sel = []; }
+      var tj = global.MogavelDatos.tarjetasResumen(info.resumen, sel, function (t) { activarPestana(t); var p = $('panel-' + t); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      if (tj) cuerpo.appendChild(tj);
+    }
     if (frag) {
       cuerpo.appendChild(frag);
       conv.analizar(limpio).secciones.forEach(function (sec) {
@@ -609,7 +617,7 @@
       if (m.tipo === 'usuario') pintarUsuario(m.texto);
       else if (m.tipo === 'propuesta') pintarPropuesta(m.items);
       else if (m.tipo === 'agente') {
-        var info = m.datos ? { notas: [], hayPestanas: !!m.hayDatos, datos: true } : aplicarRespuesta(m.texto);
+        var info = m.datos ? { notas: [], hayPestanas: !!m.hayDatos, datos: true, resumen: m.resumen || null } : aplicarRespuesta(m.texto);
         pintarAgente(m.texto, info);
       }
     });
