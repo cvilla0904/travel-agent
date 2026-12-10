@@ -47,22 +47,28 @@ test('Bogotá, una respuesta con la forma esperada: se aceptan las de la ciudad;
   const r = await buscarActividadesDestino({ destino: 'Bogotá', tipos: [] }, async () => ej(items));
   assert.equal(r.estado, 'ok');
   assert.equal(r.diagnosticoBusqueda.resultadosProveedor, 8);
-  assert.equal(r.actividades.length, 5, 'recibidas 8 → mostradas 5 (la excursión a Villa de Leyva, a ~119 km con etiqueta Bogotá, se acepta como excursión)');
+  assert.equal(r.actividades.length, 6, 'recibidas 8 → mostradas 6: la excursión a Villa de Leyva (~119 km, etiqueta Bogotá) se acepta como excursión y la actividad sin ciudad ni coordenadas se verifica por su página de ciudad en Civitatis (/es/bogota/)');
+  assert.equal(r.actividades.find((a) => /sin ciudad ni coordenadas/.test(a.nombre))?.verificacionUbicacion, 'url');
   assert.equal(r.actividades.find((a) => /Villa de Leyva/.test(a.nombre))?.verificacionUbicacion, 'excursion');
   assert.deepEqual(r.diagnosticoBusqueda.descartesPorMotivo, {
     ciudad_distinta_y_coordenadas_lejos: 1,
     coordenadas_contradicen_etiqueta: 1,
-    sin_ciudad_ni_mencion: 1,
   } as any);
 });
 
-test('PUNTO DE DESCARTE DOCUMENTADO: si el actor no informa ciudad ni coordenadas, los títulos reales de Civitatis (que no nombran Bogotá) se pierden todos', async () => {
+test('CORREGIDO (caso Cartagena): sin ciudad ni coordenadas, las actividades de la página /es/bogota/ de Civitatis se verifican por su URL; sin URL de ciudad siguen descartándose', async () => {
   const sinUbicacion = ['Visita guiada por el Museo del Oro', 'Tour por el cerro de Monserrate', 'Free tour del grafiti por La Candelaria', 'Visita a la finca cafetera El Edén']
     .map((t) => act(t, { city: undefined, latitude: undefined, longitude: undefined }));
   const r = await buscarActividadesDestino({ destino: 'Bogotá', tipos: [] }, async () => ej(sinUbicacion));
-  assert.equal(r.estado, 'sin_resultados');
-  assert.equal(r.motivo, 'descartadas_por_ubicacion', 'no es «el proveedor respondió sin actividades»: respondió y Mogavel no pudo verificar la ubicación');
-  assert.match(r.mensaje ?? '', /devolvió 4 resultados/);
+  assert.equal(r.estado, 'ok');
+  assert.equal(r.actividades.length, 4);
+  assert.ok(r.actividades.every((a) => a.verificacionUbicacion === 'url'));
+  // Sin URL de ciudad (o de otra ciudad) NO hay nada con lo que verificar: se descartan, como siempre.
+  const sinNada = sinUbicacion.map((a) => ({ ...a, url: 'https://www.civitatis.com/es/medellin/' + a.title.length + '/' }));
+  const r2 = await buscarActividadesDestino({ destino: 'Bogotá', tipos: [] }, async () => ej(sinNada));
+  assert.equal(r2.estado, 'sin_resultados');
+  assert.equal(r2.motivo, 'descartadas_por_ubicacion', 'no es «el proveedor respondió sin actividades»: respondió y Mogavel no pudo verificar la ubicación');
+  assert.match(r2.mensaje ?? '', /devolvió 4 resultados/);
 });
 
 test('el actor responde con 0 elementos → «proveedor_sin_resultados»; el mensaje es llano y las consultas quedan en el diagnóstico interno', async () => {

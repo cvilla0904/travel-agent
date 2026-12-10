@@ -116,6 +116,9 @@ export const CIUDADES_EQUIVALENTES: GrupoCiudadCurada[] = [
   { consulta: 'Saint Petersburg', nombres: ['san petersburgo', 'saint petersburg', 'st petersburg', 'st. petersburg'], pais: 'ru' },
   { consulta: 'New York', nombres: ['nueva york', 'new york', 'new york city'], pais: 'us' },
   { consulta: 'Mexico City', nombres: ['ciudad de mexico', 'mexico city'], pais: 'mx' },
+  { consulta: 'Sydney', nombres: ['sidney', 'sydney'], pais: 'au' },
+  { consulta: 'Singapore', nombres: ['singapur', 'singapore'], pais: 'sg' },
+  { consulta: 'New Delhi', nombres: ['nueva delhi', 'new delhi'], pais: 'in' },
   // Homónimos curados: el país y la región escritos eligen la entrada; sin ninguno, la primera de la lista (preferencia editorial).
   { consulta: 'Cartagena de Indias', nombres: ['cartagena', 'cartagena de indias'], pais: 'co', regiones: ['bolivar', 'departamento de bolivar'], paisNombre: 'Colombia' },
   { consulta: 'Cartagena', nombres: ['cartagena'], pais: 'es', regiones: ['murcia', 'region de murcia', 'provincia de murcia'], region: 'Región de Murcia', paisNombre: 'España',
@@ -185,6 +188,12 @@ const CENTROS_CIUDAD: Record<string, { es: string; lat: number; lng: number }> =
   Budapest: { es: 'Budapest', lat: 47.49835, lng: 19.04045 },
   Salento: { es: 'Salento', lat: 4.63758, lng: -75.56996 },
 };
+
+/** Un nombre que la tabla curada comparte entre varias ciudades (homónimos): no identifica por sí solo a ninguna de ellas. */
+export function nombreAmbiguo(nombre: string): boolean {
+  const clave = normalizarTexto(nombre);
+  return CIUDADES_EQUIVALENTES.filter((g) => g.nombres.includes(clave)).length > 1;
+}
 
 /**
  * Entrada de la tabla para ese destino, o undefined si el texto indica otro país (o, si la entrada lo exige, otra región).

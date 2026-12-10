@@ -4,7 +4,7 @@
  * Las equivalencias de nombres (Bruselas/Brussels/Bruxelles, Viena/Vienna/Wien, Praga/Prague/Praha…)
  * salen de `variantesCiudad()` (ciudades.ts), la misma fuente que usa Booking; aquí no hay tabla propia.
  */
-import { normalizarTexto, variantesCiudad, consultaProveedorParaCiudad, datosCiudad } from './ciudades.js';
+import { normalizarTexto, variantesCiudad, consultaProveedorParaCiudad, datosCiudad, nombreAmbiguo } from './ciudades.js';
 import { extraerPrecio, esGratisVerificado, extraerMoneda } from './precios-actividades.js';
 
 /** Quita los decorados que algunos proveedores añaden a la ciudad ("Things to do Vienna"). */
@@ -54,13 +54,15 @@ export type VerificacionUbicacion =
   | 'ciudad' // la etiqueta del proveedor coincide con el destino (y las coordenadas, si las hay, no la contradicen)
   | 'coordenadas' // la etiqueta no coincide, pero las coordenadas caen dentro del radio del destino
   | 'excursion' // la etiqueta coincide y las coordenadas están a más de RADIO_INCOHERENCIA_KM pero a menos de RADIO_EXCURSION_KM: excursión desde el destino
-  | 'titulo'; // sin ciudad ni coordenadas: el título menciona el destino como palabra completa
+  | 'titulo' // sin ciudad ni coordenadas: el título menciona el destino como palabra completa
+  | 'url'; // sin ciudad ni coordenadas utilizables: la actividad cuelga de la página de la ciudad en Civitatis (/es/<ciudad>/…)
 
 export type MotivoDescarte =
   | 'ciudad_distinta_sin_coordenadas' // etiqueta de otra ciudad y no hay coordenadas para comprobarlo
   | 'ciudad_distinta_y_coordenadas_lejos' // etiqueta de otra ciudad y las coordenadas confirman que está lejos
   | 'coordenadas_contradicen_etiqueta' // la etiqueta coincide pero las coordenadas están muy lejos
-  | 'sin_ciudad_ni_mencion'; // ni ciudad, ni coordenadas, ni mención en el título
+  | 'sin_ciudad_ni_mencion' // ni ciudad, ni coordenadas, ni mención en el título
+  | 'pagina_de_otra_ciudad'; // sin ciudad ni coordenadas: el título nombra el destino, pero la actividad cuelga de la página de OTRA ciudad (p. ej. «desde Barranquilla»)
 
 export type EvaluacionUbicacion = {
   ok: boolean;
@@ -78,6 +80,23 @@ export type EvaluacionUbicacion = {
  *  3. Sin ciudad ni coordenadas, el título debe mencionar el destino como palabra completa.
  * Una etiqueta de otra ciudad NUNCA se reescribe: si se acepta por coordenadas se conserva la original.
  */
+/**
+ * Página de ciudad («hub») de una URL de Civitatis: https://www.civitatis.com/es/cartagena-de-indias/tour/ → «cartagena de indias».
+ * Civitatis publica cada actividad bajo la página de su ciudad (las excursiones, bajo la ciudad de salida), de modo que es un dato
+ * del propio proveedor, independiente de la etiqueta `city` y de las coordenadas, que a veces no vienen. Null si la URL no es de
+ * Civitatis o no tiene esa forma.
+ */
+export function ciudadDeUrlCivitatis(url: unknown): string | null {
+  try {
+    const u = new URL(String(url ?? '').trim());
+    if (!/(^|\.)civitatis\.com$/i.test(u.hostname)) return null;
+    const partes = u.pathname.split('/').filter(Boolean);
+    if (partes.length < 3 || !/^[a-z]{2}$/i.test(partes[0]!)) return null; // /<idioma>/<ciudad>/<actividad>
+    const hub = normalizarTexto(decodeURIComponent(partes[1]!).replace(/-/g, ' '));
+    return hub || null;
+  } catch { return null; }
+}
+
 export function evaluarUbicacionActividad(actividad: any, ciudad: string): EvaluacionUbicacion {
   const esExtra = nombreEspanolActividades(ciudad);
   const nombresValidos = esExtra ? [...new Set([...variantesCiudad(ciudad), normalizarTexto(esExtra)])] : variantesCiudad(ciudad);
@@ -94,6 +113,12 @@ export function evaluarUbicacionActividad(actividad: any, ciudad: string): Evalu
   const distancia = coords && centro ? distanciaKm(coords, centro) : undefined;
   const redondeada = distancia === undefined ? undefined : Math.round(distancia * 10) / 10;
 
+  // Verificación por la página de ciudad de Civitatis: SOLO cuando no hay coordenadas con las que contrastarla (si las hay, mandan
+  // ellas y las otras reglas). Una actividad de la página de OTRA ciudad no coincide y se descarta como siempre.
+  const hub = ciudadDeUrlCivitatis(actividad?.url);
+  const porUrl = (): EvaluacionUbicacion | null =>
+    hub && distancia === undefined && nombresValidos.includes(hub) && !nombreAmbiguo(hub) ? { ok: true, verificacion: 'url', ciudadProveedor } : null;
+
   if (etiqueta) {
     if (coincideEtiqueta) {
       if (distancia !== undefined && distancia > RADIO_INCOHERENCIA_KM) {
@@ -108,7 +133,7 @@ export function evaluarUbicacionActividad(actividad: any, ciudad: string): Evalu
         ? { ok: true, verificacion: 'coordenadas', ciudadProveedor, distanciaKm: redondeada }
         : { ok: false, motivo: 'ciudad_distinta_y_coordenadas_lejos', ciudadProveedor, distanciaKm: redondeada };
     }
-    return { ok: false, motivo: 'ciudad_distinta_sin_coordenadas', ciudadProveedor };
+    return porUrl() ?? { ok: false, motivo: 'ciudad_distinta_sin_coordenadas', ciudadProveedor };
   }
 
   // Sin etiqueta de ciudad: coordenadas si se pueden comparar; si no, mención explícita en el título
@@ -120,9 +145,11 @@ export function evaluarUbicacionActividad(actividad: any, ciudad: string): Evalu
   }
   const titulo = normalizarTexto(actividad?.title);
   const menciona = nombresValidos.some((nombre) => new RegExp(`(?:^|[^a-z0-9])${escaparRegex(nombre)}(?:$|[^a-z0-9])`).test(titulo));
+  // Un título que nombra el destino no basta si la actividad cuelga de la página de OTRA ciudad conocida (viaje DESDE esa ciudad).
+  if (menciona && hub && !nombresValidos.includes(hub)) return { ok: false, motivo: 'pagina_de_otra_ciudad', ciudadProveedor };
   return menciona
     ? { ok: true, verificacion: 'titulo', ciudadProveedor }
-    : { ok: false, motivo: 'sin_ciudad_ni_mencion', ciudadProveedor };
+    : porUrl() ?? { ok: false, motivo: 'sin_ciudad_ni_mencion', ciudadProveedor };
 }
 
 export function actividadEsDeCiudad(actividad: any, ciudad: string): boolean {
