@@ -29,22 +29,42 @@ async function pintar(buscar: (p: any) => Promise<any[]>) {
 }
 const visibles = (p: any) => p.evaluate(() => [...document.querySelectorAll('[data-escalas]')].filter((t: any) => !t.hidden).length);
 
-test('filtro por escalas: sobre las opciones recibidas, con recuentos y sin duplicar resultados', { skip: omitir }, async () => {
+test('cada sentido se clasifica por separado: ida directa + vuelta con escala, y al revés, no se mezclan', { skip: omitir }, async () => {
   const ida = [v('MAD', 'BOG', 500, 0, '2027-02-08'), v('MAD', 'BOG', 420, 1, '2027-02-08'), v('MAD', 'BOG', 380, 2, '2027-02-08')];
   const vuelta = [v('BOG', 'MAD', 450, 0, '2027-02-20'), v('BOG', 'MAD', 400, 1, '2027-02-20'), v('BOG', 'MAD', 350, 2, '2027-02-20')];
   const { b, p } = await pintar(async (x) => (x.origen === 'MAD' ? ida : vuelta));
   try {
-    const total = await visibles(p);
-    assert.ok(total >= 3);
-    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.flight-filtro')].map((x) => x.textContent!.replace(/\s+/g, ' '))).then((a: string[]) => a.map((t) => t.replace(/\(\d+\)/, '').trim())), ['Todos', 'Directos', '1 escala', '2 o más escalas']);
-    await p.click('.flight-filtro[data-filtro="0"]');
-    const directos = await visibles(p);
-    assert.ok(directos > 0 && directos < total);
-    assert.equal(await p.evaluate(() => [...document.querySelectorAll('[data-escalas]')].filter((t: any) => !t.hidden).every((t: any) => t.dataset.escalas === '0')), true);
-    await p.click('.flight-filtro[data-filtro="2"]');
-    assert.equal(await p.evaluate(() => [...document.querySelectorAll('[data-escalas]')].filter((t: any) => !t.hidden).every((t: any) => Number(t.dataset.escalas) >= 2)), true);
-    await p.click('.flight-filtro[data-filtro="todos"]');
-    assert.equal(await visibles(p), total);
+    const tarjetas = await p.evaluate(() => [...document.querySelectorAll('.flight-card[data-escalas-ida]')].map((t: any) => ({
+      ida: t.dataset.escalasIda, vuelta: t.dataset.escalasVuelta,
+      etIda: t.querySelector('.flight-leg-stops[data-sentido="ida"]')?.textContent, etVuelta: t.querySelector('.flight-leg-stops[data-sentido="vuelta"]')?.textContent,
+    })));
+    assert.ok(tarjetas.length >= 3);
+    const rot = ['Directo', '1 escala', '2 o más escalas'];
+    for (const t of tarjetas) { assert.equal(t.etIda, rot[Number(t.ida)]); assert.equal(t.etVuelta, rot[Number(t.vuelta)]); }
+    // Hay itinerarios con ida y vuelta de DISTINTA clase: ya no se esconden bajo «el peor sentido».
+    assert.ok(tarjetas.some((t: any) => t.ida !== t.vuelta), 'debe haber al menos un itinerario mixto');
+    const total = tarjetas.length;
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.flight-filtros-fila')].map((f: any) => f.dataset.sentido)), ['ida', 'vuelta']);
+    const clic = (sentido: string, f: string) => p.click(`.flight-filtro[data-sentido="${sentido}"][data-filtro="${f}"]`);
+    const vis = () => p.evaluate(() => [...document.querySelectorAll('.flight-card[data-escalas-ida]')].filter((t: any) => !t.hidden).map((t: any) => [t.dataset.escalasIda, t.dataset.escalasVuelta]));
+    await clic('ida', '0');
+    let r = await vis(); assert.ok(r.length > 0 && r.every((x: string[]) => x[0] === '0'));
+    await clic('vuelta', '1');
+    r = await vis(); assert.ok(r.every((x: string[]) => x[0] === '0' && x[1] === '1'), 'ambos sentidos a la vez');
+    await clic('ida', 'todos'); r = await vis(); assert.ok(r.every((x: string[]) => x[1] === '1'));
+    await clic('vuelta', 'todos'); assert.equal((await vis()).length, total);
+  } finally { await b.close(); }
+});
+
+test('precio: total del itinerario para todos los viajeros y precio por persona identificado', { skip: omitir }, async () => {
+  const ida = [v('MAD', 'BOG', 500, 0, '2027-02-08'), v('MAD', 'BOG', 420, 1, '2027-02-08')];
+  const vuelta = [v('BOG', 'MAD', 450, 0, '2027-02-20'), v('BOG', 'MAD', 400, 1, '2027-02-20')];
+  const { b, p } = await pintar(async (x) => (x.origen === 'MAD' ? ida : vuelta));
+  try {
+    const c = await p.evaluate(() => { const t = document.querySelector('.flight-card[data-escalas-ida]')!; return { total: t.querySelector('.flight-price')!.textContent, pp: t.querySelector('.flight-price-person')?.textContent ?? null, pp0: (t.querySelector('.flight-price-person') as any)?.dataset.porPersona }; });
+    assert.match(c.total!, /Precio total · 2 viajeros/);
+    assert.match(c.pp!, /por persona/);
+    assert.ok(Number(c.pp0) > 0);
   } finally { await b.close(); }
 });
 

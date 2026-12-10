@@ -47,6 +47,9 @@
     return (h ? h + ' h ' : '') + (m ? (h ? String(m).padStart(2, '0') : m) + ' min' : '').trim();
   }
   function escalas(n) { n = num(n); return n === null ? null : n === 0 ? 'Directo' : n === 1 ? '1 escala' : n + ' escalas'; }
+  /** Clase de escalas de UN sentido: 0 directo, 1 una escala, 2 dos o más; null si el proveedor no lo indica. */
+  function claseEscalas(n) { n = num(n); return n === null || n < 0 ? null : n >= 2 ? 2 : n; }
+  function claseTexto(c) { return c === 0 ? 'Directo' : c === 1 ? '1 escala' : '2 o más escalas'; }
   function hora(texto) {
     if (typeof texto !== 'string') return '';
     var m = texto.match(/(\d{1,2}:\d{2})/);
@@ -102,20 +105,24 @@
     var seg = tramo.segmentos, primero = seg[0], ultimo = seg[seg.length - 1];
     var punto = function (p) { return (hora(p.hora) + ' ' + (p.aeropuerto || '') + (p.codigo ? ' (' + p.codigo + ')' : '')).trim(); };
     var leg = el('div', 'flight-leg');
-    leg.appendChild(el('span', 'flight-leg-label', etiqueta));
+    var cab = el('div', 'flight-leg-head');
+    cab.appendChild(el('span', 'flight-leg-label', etiqueta));
+    var clase = claseEscalas(tramo.escalas);
+    if (clase !== null) { var ins = el('span', 'flight-leg-stops', claseTexto(clase)); ins.dataset.clase = String(clase); ins.dataset.sentido = etiqueta === 'IDA' ? 'ida' : 'vuelta'; cab.appendChild(ins); }
+    leg.appendChild(cab);
     var ruta = el('div', 'flight-leg-route');
     ruta.appendChild(el('span', null, punto(primero.salida)));
     ruta.appendChild(el('span', 'flight-route-arrow', '→'));
     ruta.appendChild(el('span', null, punto(ultimo.llegada) + (tramo.diasLlegada > 0 ? ' +' + tramo.diasLlegada : '')));
     leg.appendChild(ruta);
-    var meta = [tramo.fecha, duracion(tramo.duracionMinutos), escalas(tramo.escalas),
+    var meta = [tramo.fecha, duracion(tramo.duracionMinutos),
       seg.map(function (s) { return s.numeroVuelo; }).filter(Boolean).join(' + ')].filter(Boolean).join(' · ');
     if (meta) leg.appendChild(el('div', 'flight-leg-meta', meta));
     return leg;
   }
 
   /** `pedidoIdaYVuelta`: la búsqueda era de ida y vuelta; un tramo suelto es entonces información parcial. En «Solo ida» el tramo de ida es el resultado completo. */
-  function tarjetaVuelo(v, lugar, pedidoIdaYVuelta) {
+  function tarjetaVuelo(v, lugar, pedidoIdaYVuelta, viajeros) {
     var card = el('article', 'flight-card');
     var titulo = (v.aerolineas && v.aerolineas.length ? v.aerolineas.join(' + ') : 'Aerolínea no indicada');
     // Una opción de UN solo sentido nunca se presenta como viaje de ida y vuelta: ni en la etiqueta del precio ni en el Trip Builder.
@@ -146,14 +153,18 @@
       chip.dataset.relacion = ad.relacion;
       main.appendChild(chip);
     }
-    var extra = [tramoUnico ? 'Información parcial · solo ' + tramoUnico : v.tipo, v.esDirecto === true ? 'Vuelo directo' : null,
-      v.precio && num(v.precio.porPersona) !== null ? formatearImporte(v.precio.porPersona, v.precio.moneda) + ' por persona' : null].filter(Boolean);
+    var extra = [tramoUnico ? 'Información parcial · solo ' + tramoUnico : v.tipo, ].filter(Boolean);
     if (extra.length) main.appendChild(el('div', 'flight-extra', extra.join(' · ')));
     card.appendChild(main);
     var precio = el('div', 'flight-price');
     var txt = v.precio && formatearImporte(v.precio.importe, v.precio.moneda);
     precio.appendChild(document.createTextNode(txt || 'Precio no disponible'));
-    precio.appendChild(el('small', null, txt ? (tramoUnico ? 'Solo ' + tramoUnico + ' · no incluye el otro sentido' : 'Precio total') : ''));
+    precio.appendChild(el('small', null, txt ? (tramoUnico ? 'Solo ' + tramoUnico + ' · no incluye el otro sentido' : 'Precio total' + (viajeros > 1 ? ' · ' + viajeros + ' viajeros' : '')) : ''));
+    if (txt && v.precio && num(v.precio.porPersona) !== null) {
+      var pp = el('small', 'flight-price-person', formatearImporte(v.precio.porPersona, v.precio.moneda) + ' por persona');
+      pp.dataset.porPersona = String(v.precio.porPersona);
+      precio.appendChild(pp);
+    }
     card.appendChild(precio);
     marcarPrecio(card, v.precio && v.precio.importe, v.precio && v.precio.moneda, 'total');
     var href = urlSegura(v.enlace);
@@ -207,33 +218,60 @@
     return xs.length ? Math.max.apply(null, xs) : -1;
   }
 
-  /** Filtro por escalas sobre las opciones YA recibidas (no lanza ninguna búsqueda nueva ni consume el proveedor). */
-  function barraEscalas(sec, opciones) {
-    var n = { todos: opciones.length, 0: 0, 1: 0, 2: 0 };
-    opciones.forEach(function (v) { var e = escalasDe(v); if (e === 0) n[0]++; else if (e === 1) n[1]++; else if (e >= 2) n[2]++; });
-    var variedad = [n[0], n[1], n[2]].filter(function (x) { return x > 0; }).length;
-    if (opciones.length < 2 || variedad < 2) return;
-    var barra = el('div', 'flight-filtros'); barra.setAttribute('role', 'group'); barra.setAttribute('aria-label', 'Filtrar vuelos por escalas');
-    var defs = [['todos', 'Todos'], ['0', 'Directos'], ['1', '1 escala'], ['2', '2 o más escalas']];
-    defs.forEach(function (d) {
-      var cuenta = d[0] === 'todos' ? n.todos : n[d[0]];
-      if (d[0] !== 'todos' && !cuenta) return;
-      var b = el('button', 'flight-filtro', d[1] + ' (' + cuenta + ')'); b.type = 'button'; b.dataset.filtro = d[0];
-      b.setAttribute('aria-pressed', d[0] === 'todos' ? 'true' : 'false');
-      b.addEventListener('click', function () {
-        [].forEach.call(barra.querySelectorAll('.flight-filtro'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-        [].forEach.call(sec.querySelectorAll('.flight-group'), function (g) {
-          var visibles = 0;
-          [].forEach.call(g.querySelectorAll('[data-escalas]'), function (t) {
-            var e = Number(t.dataset.escalas), ok = d[0] === 'todos' || (d[0] === '2' ? e >= 2 : e === Number(d[0]));
-            t.hidden = !ok; if (ok) visibles++;
-          });
-          g.hidden = visibles === 0;
-        });
-      });
-      barra.appendChild(b);
+  function claseDe(tramo) { var c = tramo ? claseEscalas(tramo.escalas) : null; return c === null ? -1 : c; }
+
+  /**
+   * Filtros por escalas de IDA y de VUELTA (independientes y combinables) sobre las opciones YA recibidas: no lanzan ninguna búsqueda
+   * ni consumen el proveedor. Solo se ofrecen las clases que el proveedor ha devuelto realmente en ese sentido.
+   */
+  function barraEscalas(sec, opciones, conVuelta) {
+    var sentidos = [['ida', 'Ida']].concat(conVuelta ? [['vuelta', 'Vuelta']] : []);
+    var filas = [];
+    sentidos.forEach(function (st) {
+      var n = [0, 0, 0];
+      opciones.forEach(function (v) { var c = claseDe(st[0] === 'ida' ? v.ida : v.vuelta); if (c >= 0) n[c]++; });
+      if (n.filter(function (x) { return x > 0; }).length >= 2) filas.push({ clave: st[0], rotulo: st[1], n: n });
     });
-    sec.appendChild(barra);
+    if (opciones.length < 2 || !filas.length) return;
+    var estado = { ida: 'todos', vuelta: 'todos' };
+    var caja = el('div', 'flight-filtros'); caja.setAttribute('role', 'group'); caja.setAttribute('aria-label', 'Filtrar los vuelos recibidos por escalas');
+    var cuenta = el('div', 'flight-filtros-cuenta'); cuenta.setAttribute('aria-live', 'polite');
+    var vacio = el('div', 'search-note estado-bloque estado-vacio flight-filtros-vacio', 'Ninguno de los itinerarios recibidos combina esas escalas. Cambia el filtro para verlos de nuevo.'); vacio.hidden = true;
+    function aplicar() {
+      var visibles = 0;
+      [].forEach.call(sec.querySelectorAll('.flight-group'), function (g) {
+        var enGrupo = 0;
+        [].forEach.call(g.querySelectorAll('[data-escalas-ida]'), function (t) {
+          var ok = ['ida', 'vuelta'].every(function (k) {
+            var f = estado[k]; if (f === 'todos') return true;
+            return Number(t.dataset[k === 'ida' ? 'escalasIda' : 'escalasVuelta']) === Number(f);
+          });
+          t.hidden = !ok; if (ok) enGrupo++;
+        });
+        g.hidden = enGrupo === 0; visibles += enGrupo;
+      });
+      cuenta.textContent = visibles === opciones.length ? opciones.length + ' itinerarios' : visibles + ' de ' + opciones.length + ' itinerarios';
+      vacio.hidden = visibles !== 0;
+    }
+    filas.forEach(function (f) {
+      var fila = el('div', 'flight-filtros-fila'); fila.dataset.sentido = f.clave;
+      fila.appendChild(el('span', 'flight-filtros-rotulo', f.rotulo));
+      [['todos', 'Todos', opciones.length], ['0', 'Directo', f.n[0]], ['1', '1 escala', f.n[1]], ['2', '2 o más escalas', f.n[2]]].forEach(function (d) {
+        if (d[0] !== 'todos' && !d[2]) return;
+        var b = el('button', 'flight-filtro', d[1] + ' (' + d[2] + ')'); b.type = 'button'; b.dataset.filtro = d[0]; b.dataset.sentido = f.clave;
+        b.setAttribute('aria-pressed', d[0] === 'todos' ? 'true' : 'false');
+        b.addEventListener('click', function () {
+          estado[f.clave] = d[0];
+          [].forEach.call(fila.querySelectorAll('.flight-filtro'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          aplicar();
+        });
+        fila.appendChild(b);
+      });
+      caja.appendChild(fila);
+    });
+    caja.appendChild(cuenta);
+    cuenta.textContent = opciones.length + ' itinerarios';
+    sec.appendChild(caja); sec.appendChild(vacio);
   }
 
   function seccionVuelos(bloque) {
@@ -246,6 +284,7 @@
     if (ruta) sec.appendChild(el('div', 'bloque-consulta', ruta + (c.fechaIda ? ' · ' + c.fechaIda : '') + (c.fechaVuelta ? ' → ' + c.fechaVuelta : (pedidoIdaYVuelta ? '' : ' · solo ida'))));
     notaEstado(bloque).forEach(function (n) { sec.appendChild(n); });
     var lugar = c.destino && c.destino.texto;
+    var viajeros = num(c.pasajeros) || 1;
     // ¿Falló la consulta de esa dirección (≠ «no hay vuelos»)? El servidor lo dice en los avisos.
     var fallo = function (dir) { return (bloque.avisos || []).concat(bloque.error || '').some(function (a) { return String(a).indexOf('No se pudo consultar la ' + dir) === 0; }); };
     // Búsqueda de ida y vuelta: solo los itinerarios COMPLETOS son opciones; un tramo suelto es información parcial (no elegible).
@@ -261,7 +300,7 @@
       sec.appendChild(np);
     }
     var grupos = gruposDeVuelos(completas, lugar);
-    barraEscalas(sec, completas);
+    barraEscalas(sec, completas, pedidoIdaYVuelta);
     var haySolicitado = grupos.some(function (g) { return g.clave === 'solicitado' && g.items.length; });
     if (grupos.length && !haySolicitado) {
       var sn = el('div', 'search-note estado-bloque estado-parcial', 'No hay vuelos válidos al aeropuerto solicitado' + (c.destino && c.destino.iata ? ' (' + c.destino.iata + ')' : '') + ' para estas fechas. Se muestran alternativas en otros aeropuertos cercanos, identificadas como tales.');
@@ -277,7 +316,7 @@
         caja.appendChild(el('div', 'flight-group-meta', [g.items.length + (g.items.length === 1 ? ' opción' : ' opciones'), desde ? 'desde ' + desde : null, g.nota].filter(Boolean).join(' · ')));
       }
       var lista = el('div', 'flight-results');
-      g.items.forEach(function (v) { var t = tarjetaVuelo(v, lugar, pedidoIdaYVuelta); t.dataset.escalas = String(escalasDe(v)); lista.appendChild(t); });
+      g.items.forEach(function (v) { var t = tarjetaVuelo(v, lugar, pedidoIdaYVuelta, viajeros); t.dataset.escalas = String(escalasDe(v)); t.dataset.escalasIda = String(claseDe(v.ida)); t.dataset.escalasVuelta = String(claseDe(v.vuelta)); lista.appendChild(t); });
       caja.appendChild(lista);
       sec.appendChild(caja);
     });
@@ -286,7 +325,7 @@
       if (!completas.length) det.open = true;
       det.appendChild(el('summary', null, 'Información parcial: solo ' + (parciales.every(function (v) { return v.tipo === 'Solo vuelta'; }) ? 'vuelta' : parciales.every(function (v) { return v.tipo === 'Solo ida'; }) ? 'ida' : 'ida o solo vuelta') + ' (' + parciales.length + ') · no es un viaje de ida y vuelta'));
       var lp = el('div', 'flight-results');
-      parciales.forEach(function (v) { lp.appendChild(tarjetaVuelo(v, lugar, pedidoIdaYVuelta)); });
+      parciales.forEach(function (v) { lp.appendChild(tarjetaVuelo(v, lugar, pedidoIdaYVuelta, viajeros)); });
       det.appendChild(lp);
       sec.appendChild(det);
     }
