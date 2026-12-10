@@ -1,6 +1,7 @@
 // Integración de vuelos basada en el patrón operativo de la integración Apify
 // de actividades: ejecutar actor, comprobar el estado, leer el dataset y validar
 // los registros reales antes de entregarlos al agente.
+import { conCupoApify } from './apify-concurrencia.js';
 import { resolverAeropuertoVuelo } from './aeropuertos-vuelos.js';
 import { ErrorVuelos } from './errores-vuelos.js';
 import { duracionDeclaradaMinutos, resumenNumeros } from './vuelos-calidad.js';
@@ -209,7 +210,7 @@ export async function buscarVuelosApify(
 
   let run: any;
   try {
-    run = await client.actor(ACTOR_ID).call(actorInput, { waitSecs: WAIT_SECS, build: ACTOR_BUILD, ...limites });
+    run = await conCupoApify(() => client.actor(ACTOR_ID).call(actorInput, { waitSecs: WAIT_SECS, build: ACTOR_BUILD, ...limites }));
   } catch (error) {
     // Si la build fijada ya no existe, se reintenta una sola vez con la build por defecto del actor.
     const mensaje = error instanceof Error ? error.message : String(error);
@@ -217,7 +218,7 @@ export async function buscarVuelosApify(
       throw new ErrorVuelos('proveedor', `Apify no pudo ejecutar la búsqueda de vuelos: ${mensaje}`);
     }
     console.warn('[APIFY_FLIGHTS] Build fijada no disponible, reintentando con la build por defecto');
-    run = await client.actor(ACTOR_ID).call(actorInput, { waitSecs: WAIT_SECS, ...limites });
+    run = await conCupoApify(() => client.actor(ACTOR_ID).call(actorInput, { waitSecs: WAIT_SECS, ...limites }));
   }
   console.info('[APIFY_FLIGHTS] Actor returned', JSON.stringify({
     runId: run.id, status: run.status, datasetId: run.defaultDatasetId ?? null,

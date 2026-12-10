@@ -241,3 +241,8 @@ header{height:92px}
 .mtb-acciones{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#f1f6fa;color:#203d60;font-size:13px}
 .mtb-acciones li[data-aplicada="false"]{color:#a85b3a}
 @media(max-width:600px){.dest-chip{min-width:118px;padding:9px 12px}}
+
+.flight-filtros{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.flight-filtro{min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid #d7e0e5;background:#fff;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.flight-filtro[aria-pressed=true]{background:#0e5a73;border-color:#0e5a73;color:#fff}
+[data-escalas][hidden],.flight-group[hidden]{display:none!important}

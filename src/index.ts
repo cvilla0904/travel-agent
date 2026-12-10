@@ -266,6 +266,7 @@ const flightOutputSchema =
     error: z.string().nullable(),
     direccionesConError: z.array(z.enum(['ida', 'vuelta'])),
     avisos: z.array(z.string()),
+    resumen: z.string(),
     vuelos: z.array(
       z.object({
         aerolinea: z.string(),
@@ -321,7 +322,8 @@ const flightAgent = new Agent({
     Apify admite nombres de ciudades y códigos IATA; si un código IATA está disponible, úsalo.
 
     La herramienta devuelve un campo estado. Copia estado, error,
-    direccionesConError y avisos tal cual en tu salida:
+    direccionesConError, avisos y resumen tal cual en tu salida (resumen es la frase
+    exacta de lo obtenido: no la reinterpretes):
     - ok: hay opciones; preséntalas.
     - parcial: solo hay opciones de una dirección (tipo "Solo ida" o
       "Solo vuelta"); preséntalas e indica el aviso. No inventes la otra.

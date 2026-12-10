@@ -21,7 +21,7 @@ import { buscarVuelosApify, muestraDelActor, type BuscarVuelosApifyParams } from
 import { aeropuertoDelPlan, codigosDelPlan, planAeropuertos, type AeropuertoDeBusqueda, type PlanAeropuertos } from './aeropuertos-cercanos.js';
 import { ErrorVuelos } from './errores-vuelos.js';
 import { tipoViajeActual } from './tipo-viaje.js';
-import { contarMotivos, duracionDeclaradaMinutos, escalasDeTramo, escalasMinutos, evaluarCoherenciaPorAeropuerto, MAX_OPCIONES, numeroEscalas, ordenarPorGrupoAeropuerto, parsearDuracionMinutos, resumenNumeros, type MotivoIncoherencia } from './vuelos-calidad.js';
+import { contarMotivos, duracionDeclaradaMinutos, escalasDeTramo, escalasMinutos, evaluarCoherenciaPorAeropuerto, MAX_OPCIONES, numeroEscalas, ordenarPorGrupoAeropuerto, conVariedadDeEscalas, parsearDuracionMinutos, resumenNumeros, type MotivoIncoherencia } from './vuelos-calidad.js';
 
 export { parsearDuracionMinutos };
 
@@ -264,6 +264,8 @@ export interface ResultadoVuelos {
   direccionesConError: DireccionVuelo[];
   /** Avisos legibles (p. ej. "no se pudo consultar la vuelta"). */
   avisos: string[];
+  /** Frase determinista (lo realmente obtenido) que el chat debe usar para contar el resultado: no se deduce de las tarjetas. */
+  resumen?: string;
   vuelos: any[];
   /** Datos técnicos de la búsqueda (candidatos, descartes por incoherencia, rango de precios). Sin secretos. */
   diagnostico?: Record<string, unknown>;
@@ -293,6 +295,18 @@ function redactar(mensaje: string): string {
 
 function mensajeDe(razon: unknown): string {
   return redactar(razon instanceof Error ? razon.message : String(razon));
+}
+
+/**
+ * Explicación para el VIAJERO de por qué falló una dirección: sin límites internos, identificadores ni errores de infraestructura.
+ * El motivo técnico exacto queda en diagnostico.fallos (datos internos) y en el log del servidor.
+ */
+export function motivoLlano(razon: unknown): string {
+  const t = mensajeDe(razon).toLowerCase();
+  if (/concurrent|simult|429|too many|rate|límite|limit|quota|cuota|crédit|credit/.test(t)) return 'el proveedor de vuelos estaba saturado en ese momento';
+  if (/sigue ejecut|running|timeout|timed|tiempo|tard/.test(t)) return 'el proveedor tardó demasiado en responder';
+  if (/no se reconocieron|estructura|json/.test(t)) return 'el proveedor devolvió una respuesta que no se ha podido interpretar';
+  return 'el proveedor no pudo completar la búsqueda';
 }
 
 function esErrorDeParametros(razon: unknown): boolean {
@@ -435,6 +449,7 @@ async function buscarVuelosConEstadoInterno(
     precioProveedor: { ida: resumenNumeros(idaCruda.map(precioDeRegistro)), vuelta: resumenNumeros(vueltaCruda.map(precioDeRegistro)) },
     monedas: [...new Set([...idaCruda, ...vueltaCruda].map((r: any) => String(r?.currency ?? '')).filter(Boolean))],
     actor: { ida: muestraDelActor(idaCruda), vuelta: muestraDelActor(vueltaCruda) },
+    fallos: fallos.map((f) => ({ direccion: f.direccion, motivo: mensajeDe(f.razon).slice(0, 400) })),
     aeropuertos: {
       alcanceDestino: planDestino.alcance,
       enviadosIda: { salida: planOrigen.aeropuertos.map((a) => a.iata), llegada: codigosDelPlan(planDestino) },
@@ -448,7 +463,10 @@ async function buscarVuelosConEstadoInterno(
   if (nDescartados > 0) avisos.push(`Se omitieron ${nDescartados} itinerario${nDescartados === 1 ? '' : 's'} del proveedor por datos incoherentes (por ejemplo, duraciones o esperas imposibles); no se muestran como opciones normales.`);
   if (nOtroAeropuerto > 0) avisos.push(`Se omitieron ${nOtroAeropuerto} vuelo${nOtroAeropuerto === 1 ? '' : 's'} del proveedor que llegaban o salían de un aeropuerto distinto de los buscados; no se presentan como vuelos a ${p.destino}.`);
   if (nSinAeropuerto > 0) avisos.push(`Se omitieron ${nSinAeropuerto} vuelo${nSinAeropuerto === 1 ? '' : 's'} del proveedor sin aeropuerto de llegada o salida identificable (no se puede saber a cuál de los buscados corresponden).`);
-  for (const f of fallos) avisos.push(`No se pudo consultar la ${f.direccion}: ${mensajeDe(f.razon)}`);
+  for (const f of fallos) {
+    console.warn('[VUELOS_DIAG] Dirección sin consultar', JSON.stringify({ direccion: f.direccion, motivo: mensajeDe(f.razon).slice(0, 300) }));
+    avisos.push(`No se pudo consultar la ${f.direccion}: ${motivoLlano(f.razon)}. Puedes repetir la búsqueda en unos minutos.`);
+  }
   const direccionesConError = fallos.map((f) => f.direccion);
 
   const ctxIda = { origen: p.origen, destino: destinoBusqueda, fechaIda: p.fechaIda, fechaVuelta: '', pasajeros: p.pasajeros };
@@ -463,12 +481,16 @@ async function buscarVuelosConEstadoInterno(
   });
   // Orden por grupos de aeropuerto: primero las opciones al aeropuerto solicitado (por valor: lo que ninguna otra supera a la vez en
   // precio, duración y escalas va delante) y DESPUÉS las alternativas cercanas, siempre identificadas (ver vuelos-calidad.ts).
-  const ordenar = (lista: any[]) => ordenarPorGrupoAeropuerto(
-    lista.filter((v) => Number.isFinite(v.precioTotal) && v.precioTotal > 0),
-    (v: any) => ({ precio: v.precioTotal, minutos: (v.ida?.duracionMinutos || 0) && (v.vuelta?.duracionMinutos || 0) ? v.ida.duracionMinutos + v.vuelta.duracionMinutos : (v.ida?.duracionMinutos || v.vuelta?.duracionMinutos || 0), escalas: Number.isFinite(v.escalasIda) ? v.escalasIda + (v.vuelta?.segmentos?.length ? (Number.isFinite(v.escalasVuelta) ? v.escalasVuelta : 0) : 0) : null }),
-    (v: any) => v.aeropuertoDestino?.relacion,
-    MAX_OPCIONES,
-  );
+  const ordenar = (lista: any[]) => {
+    const validos = lista.filter((v) => Number.isFinite(v.precioTotal) && v.precioTotal > 0);
+    const valor = (v: any) => ({ precio: v.precioTotal, minutos: (v.ida?.duracionMinutos || 0) && (v.vuelta?.duracionMinutos || 0) ? v.ida.duracionMinutos + v.vuelta.duracionMinutos : (v.ida?.duracionMinutos || v.vuelta?.duracionMinutos || 0), escalas: Number.isFinite(v.escalasIda) ? v.escalasIda + (v.vuelta?.segmentos?.length ? (Number.isFinite(v.escalasVuelta) ? v.escalasVuelta : 0) : 0) : null });
+    const relacion = (v: any) => v.aeropuertoDestino?.relacion;
+    const top = ordenarPorGrupoAeropuerto(validos, valor, relacion, MAX_OPCIONES);
+    // Más variedad sin más consultas: las plazas ya existentes incluyen la mejor opción directa, de 1 escala y de 2 o más, si las hay.
+    const todas = ordenarPorGrupoAeropuerto(validos, valor, relacion, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
+    const peorSentido = (v: any) => { const a = Number.isFinite(v.escalasIda) ? v.escalasIda : null, b = v.vuelta?.segmentos?.length && Number.isFinite(v.escalasVuelta) ? v.escalasVuelta : null; return a === null && b === null ? null : Math.max(a ?? 0, b ?? 0); };
+    return conVariedadDeEscalas(top, todas, peorSentido, (v) => relacion(v) === 'cercano' ? 'cercano' : 'solicitado');
+  };
 
   // Resumen por aeropuerto de lo que se muestra (códigos reales, nunca el texto pedido): permite comprobar de un vistazo cuántas
   // opciones hay al aeropuerto solicitado y cuántas en alternativas, sin acceso a los logs.
@@ -483,8 +505,23 @@ async function buscarVuelosConEstadoInterno(
     }
     return g;
   };
+  const resumenDe = (estado: EstadoVuelos, vuelos: any[]): string => {
+    const idaVuelo = `ida (${p.origen} → ${p.destino}, ${p.fechaIda})`;
+    const vueltaVuelo = `vuelta (${origenVuelta} → ${p.origen}, ${p.fechaVuelta})`;
+    const completos = vuelos.filter((v) => v.esIdaVuelta).length;
+    const soloDeIda = vuelos.filter((v) => v.tipo === 'Solo ida').length;
+    const soloDeVuelta = vuelos.filter((v) => v.tipo === 'Solo vuelta').length;
+    if (estado === 'error_parametros' || estado === 'error_proveedor') return 'No se ha obtenido ningún vuelo: la búsqueda no se pudo completar. No hay opciones ni precios.';
+    if (estado === 'sin_resultados') return 'El proveedor no ha devuelto vuelos con precio para estas fechas.';
+    if (!hayVuelta) return `${vuelos.length} opción(es) de solo ida, ${p.origen} → ${p.destino}, ${p.fechaIda}.`;
+    if (completos) return `${completos} itinerario(s) completo(s) de ida y vuelta con precio total (ida + vuelta del mismo aeropuerto).`;
+    const faltaIda = soloDeVuelta > 0 && soloDeIda === 0, faltaVuelta = soloDeIda > 0 && soloDeVuelta === 0;
+    if (faltaIda) return `INFORMACIÓN PARCIAL: solo se han obtenido vuelos de ${vueltaVuelo}. NO se han obtenido vuelos de ${idaVuelo}. No hay ningún itinerario completo ni precio total del viaje.`;
+    if (faltaVuelta) return `INFORMACIÓN PARCIAL: solo se han obtenido vuelos de ${idaVuelo}. NO se han obtenido vuelos de ${vueltaVuelo}. No hay ningún itinerario completo ni precio total del viaje.`;
+    return `INFORMACIÓN PARCIAL: hay vuelos de ${idaVuelo} y de ${vueltaVuelo}, pero ninguna combinación completa válida. No hay precio total del viaje.`;
+  };
   const resultado = (estado: EstadoVuelos, vuelos: any[], error: string | null): ResultadoVuelos => ({
-    ...base, estado, error, direccionesConError, avisos: [...new Set(avisosAeropuerto), ...avisos], vuelos,
+    ...base, estado, error, direccionesConError, avisos: [...new Set(avisosAeropuerto), ...avisos], resumen: resumenDe(estado, vuelos), vuelos,
     diagnostico: { ...diagnostico, mostradosPorAeropuerto: resumenPorAeropuerto(vuelos) },
   });
 

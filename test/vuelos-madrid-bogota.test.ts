@@ -91,3 +91,55 @@ test('monedas distintas en ida y vuelta: no se suman ni se convierten', async ()
   assert.notEqual(r.estado, 'ok');
   assert.ok(!r.vuelos.some((v: any) => v.tipo === 'Ida y vuelta'));
 });
+
+// ── Caso Madrid–Bogotá 8–20 feb 2027, 2 adultos, con la IDA rechazada por el proveedor (límite de ejecuciones simultáneas) ──
+import { turnoChat } from '../src/services/chat-contrato.ts';
+const P2 = { origen: 'Madrid', destino: 'Bogotá', fechaIda: '2027-02-08', fechaVuelta: '2027-02-20', pasajeros: 2 };
+
+test('IDA rechazada por límite de simultáneas + 10 vuelos de vuelta: resultado parcial, «Solo vuelta», resumen exacto y aviso llano (sin límites internos)', async () => {
+  const diez = Array.from({ length: 10 }, (_, i) => vuelta(1500 + i * 10));
+  const r = await buscarVuelosConEstado(P2, { buscar: async (p: any) => { if (p.origen === 'MAD') throw new Error('Actor memory limit exceeded: you have reached the limit of 5 concurrent runs'); return diez as any; } });
+  assert.equal(r.estado, 'parcial');
+  assert.deepEqual(r.direccionesConError, ['ida']);
+  assert.equal(r.vuelos.length, 10);
+  assert.ok(r.vuelos.every((v: any) => v.tipo === 'Solo vuelta' && v.esIdaVuelta === false), 'una vuelta nunca se presenta como ida ni como itinerario completo');
+  assert.match(r.resumen!, /INFORMACIÓN PARCIAL: solo se han obtenido vuelos de vuelta \(Bogotá → Madrid, 2027-02-20\)\. NO se han obtenido vuelos de ida \(Madrid → Bogotá, 2027-02-08\)\. No hay ningún itinerario completo/);
+  const visible = r.avisos.join(' ');
+  assert.match(visible, /No se pudo consultar la ida: el proveedor de vuelos estaba saturado/);
+  assert.doesNotMatch(visible, /limit|concurrent|memory|Actor|5 /i, 'ningún límite interno ni error de infraestructura llega al viajero');
+  assert.match(JSON.stringify((r.diagnostico as any).fallos), /concurrent/, 'el motivo técnico queda en los datos internos');
+});
+
+test('chat: aunque el modelo diga «hay opciones de ida», el servidor añade el aviso exacto de lo obtenido', async () => {
+  const diez = Array.from({ length: 10 }, (_, i) => vuelta(1500 + i));
+  const r = await turnoChat(undefined, async () => {
+    await buscarVuelosConEstado(P2, { buscar: async (p: any) => { if (p.origen === 'MAD') throw new Error('429 too many concurrent runs'); return diez as any; } });
+    return { finalOutput: 'He encontrado opciones de ida; no hay precio de vuelta.' };
+  }, { modo: 'complete', busquedaInicial: true });
+  assert.equal(r.status, 200);
+  const b: any = r.body;
+  assert.equal(b.resultados.vuelos[0].estado, 'parcial');
+  assert.match(b.aviso, /NO se han obtenido vuelos de ida \(Madrid → Bogotá/);
+  assert.match(b.aviso, /No hay ningún itinerario completo ni precio total/);
+});
+
+test('ambos sentidos con datos: resumen de itinerario completo y ningún aviso añadido por el chat', async () => {
+  const r = await buscarVuelosConEstado(P2, { buscar: async (p: any) => (p.origen === 'MAD' ? [ida(500)] : [vuelta(600)]) as any });
+  assert.equal(r.estado, 'ok');
+  assert.match(r.resumen!, /itinerario\(s\) completo\(s\) de ida y vuelta/);
+  assert.equal(r.vuelos[0].precioTotal, 1100);
+});
+
+test('variedad de escalas sin más consultas: con 14 opciones baratas de 1 escala y un directo y uno de 2+ más caros, la selección los incluye', async () => {
+  const llamadas: any[] = [];
+  const mk = (de: string, a: string, precio: number, stops: number, dia: string) => ({ price: precio, currency: 'EUR', airlines: `A${stops}`, stops, duration: `${10 + stops} h 0 min`, flight_number: `XX ${precio}`, departure_airport: de, arrival_airport: a, departs: `${dia} 08:00`, arrives: `${dia} 18:00` });
+  const ida = [...Array.from({ length: 7 }, (_, i) => mk('MAD', 'BOG', 300 + i, 1, '2027-02-08')), mk('MAD', 'BOG', 900, 0, '2027-02-08'), mk('MAD', 'BOG', 280, 2, '2027-02-08')];
+  const vuelta = [...Array.from({ length: 7 }, (_, i) => mk('BOG', 'MAD', 300 + i, 1, '2027-02-20')), mk('BOG', 'MAD', 900, 0, '2027-02-20'), mk('BOG', 'MAD', 280, 2, '2027-02-20')];
+  const r = await buscarVuelosConEstado(P2, { buscar: async (p: any) => { llamadas.push(p); return (p.origen === 'MAD' ? ida : vuelta) as any; } });
+  assert.equal(llamadas.length, 2, 'misma cantidad de consultas: la variedad sale de lo ya recibido');
+  assert.ok(r.vuelos.length <= 10);
+  const peor = (v: any) => Math.max(v.escalasIda ?? 0, v.escalasVuelta ?? 0);
+  assert.ok(r.vuelos.some((v: any) => peor(v) === 0), 'hay al menos un itinerario directo');
+  assert.ok(r.vuelos.some((v: any) => peor(v) === 1), 'hay itinerarios con 1 escala');
+  assert.ok(r.vuelos.some((v: any) => peor(v) >= 2), 'hay itinerarios con 2 o más escalas');
+});

@@ -9,6 +9,7 @@
  * Con 10 hoteles y precios de webs de reserva el coste medido fue ≈ 0,038 USD.
  * Se limita por ejecución con maxTotalChargeUsd (límite de la plataforma Apify).
  */
+import { conCupoApify } from './apify-concurrencia.js';
 import {
   HotelesProveedorError,
   calcularNoches,
@@ -191,7 +192,7 @@ export async function buscarHotelesApify(
 
   let run: any;
   try {
-    run = await cliente.actor(ACTOR_HOTELES_ID).call(entrada, opcionesLlamada);
+    run = await conCupoApify(() => cliente.actor(ACTOR_HOTELES_ID).call(entrada, opcionesLlamada));
   } catch (error) {
     throw clasificarErrorApify(error, token);
   }

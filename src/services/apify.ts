@@ -1,3 +1,4 @@
+import { conCupoApify } from './apify-concurrencia.js';
 import { ApifyClient } from 'apify-client';
 import { consultasActividadesParaDestino as consultasParaDestino } from './actividades-ciudad.js';
 
@@ -70,6 +71,10 @@ export function establecerClienteApify(fabrica?: (token: string) => any): void {
 }
 
 async function ejecutarActorDetallado(searchQueries: string[]): Promise<EjecucionActor> {
+  return conCupoApify(() => ejecutarActorDetalladoConCupo(searchQueries));
+}
+
+async function ejecutarActorDetalladoConCupo(searchQueries: string[]): Promise<EjecucionActor> {
   const token = process.env.APIFY_API_TOKEN;
   if (!token) throw new Error('APIFY_API_TOKEN no está configurada.');
 

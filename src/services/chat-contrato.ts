@@ -127,6 +127,13 @@ export async function turnoChat(
     }
   }
   if (r.ok) {
+    // Lo que la web muestra de los vuelos no puede contradecirlo el texto del chat: si la búsqueda NO quedó completa (parcial, error
+    // o sin resultados), el servidor añade la frase determinista de lo realmente obtenido, sea cual sea lo que el modelo haya escrito.
+    const incompletos = r.resultados.vuelos.filter((b) => b.estado !== 'ok' && b.resumen).map((b) => b.resumen as string);
+    if (incompletos.length) {
+      const nota = [...new Set(incompletos)].join(' ');
+      avisoCompletar = avisoCompletar ? `${avisoCompletar} ${nota}` : nota;
+    }
     console.info('[CHAT_DIAG] Turno', JSON.stringify({ modo: opciones.modo ?? null, vuelos: r.resultados.vuelos.map((b) => b.estado), hoteles: r.resultados.hoteles.map((b) => b.estado), actividades: r.resultados.actividades.map((b) => b.estado), completadas }));
     return {
       status: 200,

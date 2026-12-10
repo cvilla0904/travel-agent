@@ -218,3 +218,27 @@ export function ordenarPorGrupoAeropuerto<T>(
   const cupoSolicitados = Math.min(solicitados.length, max - cupoAlternativas);
   return [...solicitados.slice(0, cupoSolicitados), ...alternativas.slice(0, cupoAlternativas)];
 }
+
+/**
+ * Variedad de escalas SIN pedir nada más al proveedor: de las opciones ya recibidas, la selección mostrada incluye al menos la
+ * mejor opción de cada categoría (directo, 1 escala, 2 o más) que exista, siempre dentro del mismo grupo de aeropuerto que la
+ * opción a la que sustituye. Solo reparte las plazas ya existentes (nunca aumenta el total ni cambia el orden relativo).
+ */
+export function conVariedadDeEscalas<T>(
+  seleccion: T[], todas: T[], escalasDe: (x: T) => number | null, grupoDe: (x: T) => string,
+): T[] {
+  const cat = (x: T) => { const e = escalasDe(x); return e === null ? -1 : e >= 2 ? 2 : e; };
+  const sel = seleccion.slice();
+  for (const c of [0, 1, 2]) {
+    if (sel.some((x) => cat(x) === c)) continue;
+    const candidato = todas.find((x) => cat(x) === c && !sel.includes(x));
+    if (!candidato) continue;
+    // Se sustituye la peor opción (la última) de una categoría repetida del mismo grupo de aeropuerto.
+    for (let i = sel.length - 1; i >= 0; i--) {
+      const x = sel[i]!;
+      if (grupoDe(x) === grupoDe(candidato) && sel.filter((y) => cat(y) === cat(x)).length > 1) { sel[i] = candidato; break; }
+    }
+  }
+  const pos = new Map(todas.map((x, i) => [x, i] as const));
+  return sel.sort((a, b) => (pos.get(a) ?? 0) - (pos.get(b) ?? 0));
+}

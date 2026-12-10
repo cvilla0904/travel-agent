@@ -33,6 +33,8 @@ export interface BloqueBase<T extends 'vuelos' | 'hoteles' | 'actividades', C, O
   /** Fallo del proveedor/parámetros/interno (null si no hubo). Un fallo NO es «sin resultados». */
   error: string | null;
   avisos: string[];
+  /** Frase determinista de lo realmente obtenido (vuelos): el chat la usa para no contradecir lo que muestra la web. */
+  resumen?: string;
   /** false si el resultado puede estar incompleto (estado parcial). */
   completo: boolean;
   /** Número real de opciones. */
@@ -305,6 +307,7 @@ export function bloqueVuelos(r: any): BloqueVuelos {
     estado,
     error: estado === 'ok' || estado === 'sin_resultados' ? null : texto(r?.error),
     avisos: Array.isArray(r?.avisos) ? r.avisos.map(String) : [],
+    ...(texto(r?.resumen) ? { resumen: String(r.resumen) } : {}),
     completo: estado === 'ok' || estado === 'sin_resultados',
     total: opciones.length,
     consulta: {

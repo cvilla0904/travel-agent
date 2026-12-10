@@ -200,6 +200,42 @@
     return grupos;
   }
 
+  /** Escalas de una opción: el peor sentido (un itinerario con 0 escalas de ida y 2 de vuelta cuenta como 2). */
+  function escalasDe(v) {
+    var a = v.ida && Number.isFinite(v.ida.escalas) ? v.ida.escalas : null, b = v.vuelta && Number.isFinite(v.vuelta.escalas) ? v.vuelta.escalas : null;
+    var xs = [a, b].filter(function (x) { return x !== null; });
+    return xs.length ? Math.max.apply(null, xs) : -1;
+  }
+
+  /** Filtro por escalas sobre las opciones YA recibidas (no lanza ninguna búsqueda nueva ni consume el proveedor). */
+  function barraEscalas(sec, opciones) {
+    var n = { todos: opciones.length, 0: 0, 1: 0, 2: 0 };
+    opciones.forEach(function (v) { var e = escalasDe(v); if (e === 0) n[0]++; else if (e === 1) n[1]++; else if (e >= 2) n[2]++; });
+    var variedad = [n[0], n[1], n[2]].filter(function (x) { return x > 0; }).length;
+    if (opciones.length < 2 || variedad < 2) return;
+    var barra = el('div', 'flight-filtros'); barra.setAttribute('role', 'group'); barra.setAttribute('aria-label', 'Filtrar vuelos por escalas');
+    var defs = [['todos', 'Todos'], ['0', 'Directos'], ['1', '1 escala'], ['2', '2 o más escalas']];
+    defs.forEach(function (d) {
+      var cuenta = d[0] === 'todos' ? n.todos : n[d[0]];
+      if (d[0] !== 'todos' && !cuenta) return;
+      var b = el('button', 'flight-filtro', d[1] + ' (' + cuenta + ')'); b.type = 'button'; b.dataset.filtro = d[0];
+      b.setAttribute('aria-pressed', d[0] === 'todos' ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        [].forEach.call(barra.querySelectorAll('.flight-filtro'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        [].forEach.call(sec.querySelectorAll('.flight-group'), function (g) {
+          var visibles = 0;
+          [].forEach.call(g.querySelectorAll('[data-escalas]'), function (t) {
+            var e = Number(t.dataset.escalas), ok = d[0] === 'todos' || (d[0] === '2' ? e >= 2 : e === Number(d[0]));
+            t.hidden = !ok; if (ok) visibles++;
+          });
+          g.hidden = visibles === 0;
+        });
+      });
+      barra.appendChild(b);
+    });
+    sec.appendChild(barra);
+  }
+
   function seccionVuelos(bloque) {
     var sec = el('section'); sec.dataset.bloque = 'vuelos'; sec.dataset.estado = bloque.estado; sec.dataset.total = String(bloque.total);
     sec.appendChild(el('h3', 'result-section-title flights', 'Vuelos'));
@@ -210,6 +246,8 @@
     if (ruta) sec.appendChild(el('div', 'bloque-consulta', ruta + (c.fechaIda ? ' · ' + c.fechaIda : '') + (c.fechaVuelta ? ' → ' + c.fechaVuelta : (pedidoIdaYVuelta ? '' : ' · solo ida'))));
     notaEstado(bloque).forEach(function (n) { sec.appendChild(n); });
     var lugar = c.destino && c.destino.texto;
+    // ¿Falló la consulta de esa dirección (≠ «no hay vuelos»)? El servidor lo dice en los avisos.
+    var fallo = function (dir) { return (bloque.avisos || []).concat(bloque.error || '').some(function (a) { return String(a).indexOf('No se pudo consultar la ' + dir) === 0; }); };
     // Búsqueda de ida y vuelta: solo los itinerarios COMPLETOS son opciones; un tramo suelto es información parcial (no elegible).
     var completas = bloque.opciones.filter(function (v) { return !pedidoIdaYVuelta || v.esIdaVuelta !== false; });
     var parciales = pedidoIdaYVuelta ? bloque.opciones.filter(function (v) { return v.esIdaVuelta === false; }) : [];
@@ -217,12 +255,13 @@
       var faltaIda = parciales.every(function (v) { return v.tipo === 'Solo vuelta'; });
       var faltaVuelta = parciales.every(function (v) { return v.tipo === 'Solo ida'; });
       var np = el('div', 'search-note estado-bloque estado-parcial', !completas.length
-        ? 'No se ha obtenido ningún itinerario completo de ida y vuelta con precio' + (faltaIda ? ' (no hay vuelos de ida en la fecha pedida)' : faltaVuelta ? ' (no hay vuelos de vuelta en la fecha pedida)' : '') + '. Más abajo hay información parcial de un solo sentido: no es una opción de viaje completa y su precio corresponde únicamente a ese trayecto.'
+        ? 'No se ha obtenido ningún itinerario completo de ida y vuelta con precio' + (faltaIda ? (fallo('ida') ? ' (no se pudo consultar la ida; inténtalo de nuevo en unos minutos)' : ' (no hay vuelos de ida en la fecha pedida)') : faltaVuelta ? (fallo('vuelta') ? ' (no se pudo consultar la vuelta; inténtalo de nuevo en unos minutos)' : ' (no hay vuelos de vuelta en la fecha pedida)') : '') + '. Más abajo hay información parcial de un solo sentido: no es una opción de viaje completa y su precio corresponde únicamente a ese trayecto.'
         : 'Además de los itinerarios completos, hay información parcial de un solo sentido (más abajo): no es una opción de viaje completa.');
       np.setAttribute('role', 'status'); np.dataset.estado = 'parcial';
       sec.appendChild(np);
     }
     var grupos = gruposDeVuelos(completas, lugar);
+    barraEscalas(sec, completas);
     var haySolicitado = grupos.some(function (g) { return g.clave === 'solicitado' && g.items.length; });
     if (grupos.length && !haySolicitado) {
       var sn = el('div', 'search-note estado-bloque estado-parcial', 'No hay vuelos válidos al aeropuerto solicitado' + (c.destino && c.destino.iata ? ' (' + c.destino.iata + ')' : '') + ' para estas fechas. Se muestran alternativas en otros aeropuertos cercanos, identificadas como tales.');
@@ -238,7 +277,7 @@
         caja.appendChild(el('div', 'flight-group-meta', [g.items.length + (g.items.length === 1 ? ' opción' : ' opciones'), desde ? 'desde ' + desde : null, g.nota].filter(Boolean).join(' · ')));
       }
       var lista = el('div', 'flight-results');
-      g.items.forEach(function (v) { lista.appendChild(tarjetaVuelo(v, lugar, pedidoIdaYVuelta)); });
+      g.items.forEach(function (v) { var t = tarjetaVuelo(v, lugar, pedidoIdaYVuelta); t.dataset.escalas = String(escalasDe(v)); lista.appendChild(t); });
       caja.appendChild(lista);
       sec.appendChild(caja);
     });
