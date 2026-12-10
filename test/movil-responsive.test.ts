@@ -36,6 +36,7 @@ async function abrir(ancho: number, movil: boolean, ruta = '/') {
   const b = await chromium.launch(EXEC ? { executablePath: EXEC } : {});
   const ctx = await b.newContext({ viewport: { width: ancho, height: 900 }, hasTouch: movil, isMobile: movil });
   const p = await ctx.newPage();
+  await p.addInitScript('window.__name = (f) => f;'); // tsx/esbuild (keepNames) inyecta __name en las funciones de page.evaluate
   const errores: string[] = []; const peticiones: any[] = [];
   p.on('pageerror', (e: Error) => errores.push(e.message));
   await p.route((u: URL) => !u.href.startsWith(base), (r: any) => r.abort());
@@ -209,7 +210,7 @@ for (const w of ANCHOS_ESCRITORIO) {
     const t = await abrir(w, false);
     try {
       const h = await hero(t.p);
-      assert.equal(h.size, 'cover, cover'); assert.equal(h.alto, h.altoHero);
+      assert.ok(h.size.split(',').every((c: string) => c.trim() === 'cover'), `todas las capas en cover (los navegadores serializan «cover, cover» o «cover»): ${h.size}`); assert.equal(h.alto, h.altoHero);
       assert.match(h.img, /rgba\(255, 250, 243, 0\.97\)/); assert.match(h.img, /Capadocia/);
       assert.ok(!h.mask || h.mask === 'none');
     } finally { await t.cerrar(); }
