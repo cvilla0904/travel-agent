@@ -1345,6 +1345,20 @@ export const travelAgent = new Agent({
     Incluye un bloque independiente de presupuesto con costes conocidos,
     costes pendientes y total conocido. No dupliques actividades ni el
     itinerario en la misma respuesta. No incluyas ofertas no seleccionadas.
+    En el itinerario de varios destinos, abre cada ciudad con "### Ciudad", en la línea
+    siguiente sus fechas y noches ("2027-02-08 – 2027-02-12 · 4 noches"), y dentro de cada
+    ciudad los días como "#### Día N · fecha". Usa solo fechas calculadas y actividades
+    elegidas; marca llegadas, salidas, desplazamientos y tiempo libre como elementos aparte.
+
+    PRESENTACION DEL PRESUPUESTO:
+    - Alojamiento: indica por separado el precio por noche y el total de la estancia
+      de cada destino; suma solo el total de la estancia, nunca noche y total a la vez.
+    - Diferencia importes publicados por el proveedor de estimaciones ("desde").
+    - Marca las actividades gratuitas y las de precio pendiente (no suman).
+    - Indica que NO incluye transporte entre ciudades, comidas ni otros gastos.
+    - No muestres saldo ni dinero restante si el usuario no ha dado un presupuesto máximo,
+      y no presentes el total conocido como coste final.
+    - No sumes monedas distintas sin una conversión documentada.
 
     Solo debes crear el itinerario cuando el usuario haya
     seleccionado explícitamente las actividades que quiere realizar.

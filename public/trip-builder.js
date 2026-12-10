@@ -113,6 +113,12 @@
       const ico = x.kind === 'flight' ? '✈' : x.kind === 'hotel' ? '▦' : '◇';
           return '<article class="mtr-card"><span class="mtr-icon" aria-hidden="true">' + ico + '</span><div class="mtr-copy"><small>' + esc(x.type) + '</small><strong>' + esc(x.name) + '</strong><span>' + esc(money(x.price)) + '</span></div><span class="mtr-check" aria-label="Incluido">✓</span></article>';
         }).join('') + '</div><div class="mtr-bottom"><div><small>Estado del viaje</small><strong>Propuesta · Sin reservar</strong></div><span>Los importes pendientes se confirmarán con el proveedor.</span></div>';
+    // Presupuesto desglosado a partir de ESTA selección (misma fuente que el panel): una sola vez y sin mezclar «por noche» con totales.
+    try {
+      const P = window.MogavelPresupuesto;
+      const nodo = P && P.renderizar(document, items);
+      if (nodo) review.appendChild(nodo);
+    } catch (_) { /* sin presupuesto desglosado: solo se pierde este bloque */ }
   }
   function setupPanel() {
     if (panel?.isConnected) return;
@@ -145,7 +151,7 @@
       // En /resultados.html la propuesta se inserta en su posición cronológica dentro de la conversación.
       const mostrarPropuesta = window.MogavelResultados && window.MogavelResultados.mostrarPropuesta;
       if (typeof mostrarPropuesta === 'function') {
-        mostrarPropuesta(items.map(x => ({ kind: x.kind, type: x.type, name: x.name, price: x.price, proveedor: x.proveedor || null })));
+        mostrarPropuesta(items.map(x => ({ kind: x.kind, type: x.type, name: x.name, price: x.price, proveedor: x.proveedor || null, ciudad: x.ciudad || null, precioNoche: x.precioNoche || null, precioTotal: x.precioTotal || null, moneda: x.moneda || null, impuestosIncluidos: x.impuestosIncluidos === undefined ? null : x.impuestosIncluidos, entrada: x.entrada || null, salida: x.salida || null })));
       } else if (chatBox) {
         let review = document.getElementById('mogavel-trip-review');
         if (!review) {
