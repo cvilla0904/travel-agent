@@ -82,8 +82,12 @@ test('sin ciudad: valen las coordenadas; sin ellas, solo la mención explícita 
   assert.equal(evaluarUbicacionActividad(reg({ ...BRUSELAS }), 'Bruselas').verificacion, 'coordenadas');
   assert.equal(evaluarUbicacionActividad(reg({ ...PARIS }), 'Bruselas').ok, false);
   assert.equal(evaluarUbicacionActividad(reg({ title: 'Tour por Bruselas' }), 'Bruselas').verificacion, 'titulo');
-  const nada = evaluarUbicacionActividad(reg({ title: 'Tour genérico' }), 'Bruselas');
+  // Sin ciudad, coordenadas ni mención: solo la página de ciudad de la URL (/es/bruselas/) puede verificarla; la de otra ciudad, no.
+  assert.equal(evaluarUbicacionActividad(reg({ title: 'Tour genérico' }), 'Bruselas').verificacion, 'url');
+  const nada = evaluarUbicacionActividad(reg({ title: 'Tour genérico', url: 'https://www.civitatis.com/es/paris/tour/' }), 'Bruselas');
   assert.deepEqual([nada.ok, nada.motivo], [false, 'sin_ciudad_ni_mencion']);
+  const sinUrl = evaluarUbicacionActividad(reg({ title: 'Tour genérico', url: 'https://www.otro.com/tour/' }), 'Bruselas');
+  assert.deepEqual([sinUrl.ok, sinUrl.motivo], [false, 'sin_ciudad_ni_mencion']);
 });
 
 test('destino fuera de la tabla (p. ej. Sarajevo): no hay centro, así que NO se usan coordenadas y manda la etiqueta', () => {

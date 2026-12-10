@@ -117,8 +117,7 @@ export const CIUDADES_EQUIVALENTES: GrupoCiudadCurada[] = [
   { consulta: 'New York', nombres: ['nueva york', 'new york', 'new york city'], pais: 'us' },
   { consulta: 'Mexico City', nombres: ['ciudad de mexico', 'mexico city'], pais: 'mx' },
   { consulta: 'Sydney', nombres: ['sidney', 'sydney'], pais: 'au' },
-  { consulta: 'Singapore', nombres: ['singapur', 'singapore'], pais: 'sg' },
-  { consulta: 'New Delhi', nombres: ['nueva delhi', 'new delhi'], pais: 'in' },
+  { consulta: 'New Delhi', nombres: ['new delhi', 'nueva delhi'], pais: 'in' },
   // Homónimos curados: el país y la región escritos eligen la entrada; sin ninguno, la primera de la lista (preferencia editorial).
   { consulta: 'Cartagena de Indias', nombres: ['cartagena', 'cartagena de indias'], pais: 'co', regiones: ['bolivar', 'departamento de bolivar'], paisNombre: 'Colombia' },
   { consulta: 'Cartagena', nombres: ['cartagena'], pais: 'es', regiones: ['murcia', 'region de murcia', 'provincia de murcia'], region: 'Región de Murcia', paisNombre: 'España',

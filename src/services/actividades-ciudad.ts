@@ -133,7 +133,8 @@ export function evaluarUbicacionActividad(actividad: any, ciudad: string): Evalu
         ? { ok: true, verificacion: 'coordenadas', ciudadProveedor, distanciaKm: redondeada }
         : { ok: false, motivo: 'ciudad_distinta_y_coordenadas_lejos', ciudadProveedor, distanciaKm: redondeada };
     }
-    return porUrl() ?? { ok: false, motivo: 'ciudad_distinta_sin_coordenadas', ciudadProveedor };
+    // Etiqueta de OTRA ciudad y nada con lo que contrastarla: la página de ciudad no la rescata (señales contradictorias).
+    return { ok: false, motivo: 'ciudad_distinta_sin_coordenadas', ciudadProveedor };
   }
 
   // Sin etiqueta de ciudad: coordenadas si se pueden comparar; si no, mención explícita en el título

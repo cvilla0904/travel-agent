@@ -125,7 +125,8 @@ test('fallo del proveedor de vuelos: estado error_proveedor con motivo, sin opci
   });
   const b = (r.body as any).resultados.vuelos[0];
   assert.equal(b.estado, 'error_proveedor');
-  assert.match(b.error, /Apify no responde|no respond/i);
+  assert.match(b.error, /No se pudo consultar la ida: el proveedor no pudo completar la búsqueda/);
+  assert.doesNotMatch(b.error, /Apify/i, 'el viajero no lee el nombre del actor ni el error de infraestructura');
   assert.equal(b.total, 0);
   assert.equal(b.completo, false);
 });
