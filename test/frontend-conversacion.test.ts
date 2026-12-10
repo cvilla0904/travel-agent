@@ -249,7 +249,7 @@ test('render: presupuesto destacado y desglosado (cerrado / desde / gratis / pen
     assert.equal(await t.p.locator('.cv-itinerario .cv-item.cv-elegida').count(), 1);
     assert.match(await t.p.innerText('.cv-itinerario .cv-elegida'), /Coliseo, Foro y Palatino[\s\S]*Elegida por ti/);
     assert.equal(await t.p.locator('.cv-itinerario .cv-item.cv-adicional').count(), 2);
-    assert.match(await t.p.innerText('.cv-itinerario .cv-adicional'), /Propuesta adicional/);
+    assert.match(await t.p.innerText('.cv-itinerario .cv-adicional'), /Sugerida · pendiente de elegir/);
     // Complementarias y gastronomía
     assert.match(await t.p.innerText('.cv-complementarias'), /flamenco[\s\S]*45 €/);
     assert.match(await t.p.innerText('.cv-gastronomia'), /Trattoria da Enzo[\s\S]*cocina romana/);

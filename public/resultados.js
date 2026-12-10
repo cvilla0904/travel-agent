@@ -272,7 +272,11 @@
    * actualiza pestañas y no trae texto adicional, se indica con una línea breve.
    */
   /** Quita marcas de Markdown de título y negrita sin tocar los '#' o '*' que puedan ir dentro de una URL. */
-  function sinMarcas(l) { return String(l).replace(/^\s*#{1,6}\s*/, '').replace(/\*\*/g, '').trim(); }
+  function sinMarcas(l) {
+    var conv = global.MogavelConversacion;
+    if (conv && conv.sinAlmohadillas) return conv.sinAlmohadillas(l);
+    return String(l).replace(/^\s*#{1,6}\s*/, '').replace(/\*\*/g, '').trim();
+  }
 
   /** Texto del agente con enlaces seguros (http/https, rel noopener): los enlaces del chat deben poder pulsarse. */
   function conectarTexto(padre, linea) {

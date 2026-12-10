@@ -63,6 +63,15 @@
     .cv-grupo li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:14.5px}
     .cv-concepto{min-width:0;overflow-wrap:anywhere}.cv-valor{text-align:right;font-weight:700;color:#142b48;flex:0 0 auto;max-width:55%}
     .cv-dias{list-style:none;margin:0;padding:0;display:grid;gap:0}
+    .cv-ciudad{margin:0 0 18px;padding:0 0 4px}.cv-ciudad:last-child{margin-bottom:0}
+    .cv-ciudad-cab{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#142b48,#1d4a6b);color:#fff}
+    .cv-ciudad-nombre{margin:0;font-size:20px;line-height:1.2;font-weight:800;color:#fff;font-family:inherit}
+    .cv-ciudad-datos{display:flex;flex-wrap:wrap;gap:6px}
+    .cv-ciudad-datos .cv-chip{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.28)}
+    .cv-traslado{display:flex;align-items:flex-start;gap:10px;margin:0 0 10px;padding:10px 14px;border:1px dashed #9fb6c8;border-radius:12px;background:#f2f7fb;color:#27445f;font-size:14px}
+    .cv-traslado-icono{font-size:18px;line-height:1.2}.cv-traslado-texto{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+    .cv-tipo-llegada,.cv-tipo-salida{background:#f3f8fd;border-color:#bcd3e8}.cv-tipo-traslado{background:#f2f7fb;border-style:dashed;border-color:#9fb6c8}.cv-tipo-libre{background:#fafafa;border-style:dotted;color:#5c6b7a}
+    .cv-tipo-chip{background:#e3edf6;color:#27445f}.cv-libre{margin:0;color:#687b91;font-style:italic}
     .cv-dia{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;position:relative;padding-bottom:18px}
     .cv-dia::before{content:"";position:absolute;left:51px;top:34px;bottom:0;width:2px;background:#e1e8ef}
     .cv-dia:last-child{padding-bottom:0}.cv-dia:last-child::before{display:none}
