@@ -57,8 +57,9 @@ test('homónimos: «Cartagena» de España y de Colombia no se mezclan por la p�
   assert.equal(evaluarUbicacionActividad(colombia, 'Cartagena de Indias').ok, true);
   // Sin más datos, «Cartagena» sin país elige el destino preferido (Colombia): la página de España no se asigna a Colombia.
   assert.equal(evaluarUbicacionActividad(espana, 'Cartagena de Indias').ok, false);
-  // Para el homónimo de Murcia el nombre «cartagena» es ambiguo: la página de la ciudad NO basta (se exige etiqueta o coordenadas).
-  assert.equal(evaluarUbicacionActividad(espana, 'Cartagena, Murcia').ok, false);
+  // Para Cartagena (Murcia) «cartagena» es su nombre principal: la página /es/cartagena/ de Civitatis es la suya.
+  assert.equal(evaluarUbicacionActividad(espana, 'Cartagena, Murcia').ok, true);
+  assert.equal(evaluarUbicacionActividad(colombia, 'Cartagena, Murcia').ok, false);
   assert.equal(evaluarUbicacionActividad({ ...espana, city: 'Cartagena', latitude: 37.6, longitude: -0.98 }, 'Cartagena, Murcia').ok, true, 'con coordenadas de Murcia sí');
 });
 
@@ -78,4 +79,36 @@ test('ciudadDeUrlCivitatis: idiomas, parámetros y URLs que no son de Civitatis'
   assert.equal(ciudadDeUrlCivitatis('https://www.otro.com/es/lima/tour/'), null);
   assert.equal(ciudadDeUrlCivitatis('no es una url'), null);
   assert.equal(ciudadDeUrlCivitatis('https://www.civitatis.com/es/lima/'), null);
+});
+
+test('regresión Preview 10/12: la actividad de Cartagena (España) NO se acepta para Cartagena de Indias', () => {
+  const muralla = 'https://www.civitatis.com/es/cartagena/entrada-muralla-museo-foro-teatro-romano/';
+  for (const destino of ['Cartagena de Indias, Colombia', 'Cartagena de Indias']) {
+    // Etiqueta «Cartagena» sin coordenadas (lo que devuelve el proveedor): nombre genérico, la URL es de la ciudad de España.
+    const a = evaluarUbicacionActividad({ title: 'Entrada Muralla, Museo del Foro y Teatro Romano', url: muralla, city: 'Cartagena' }, destino);
+    assert.deepEqual([a.ok, a.motivo], [false, 'nombre_ambiguo_sin_verificar']);
+    // Sin etiqueta ni coordenadas ni mención.
+    assert.equal(evaluarUbicacionActividad({ title: 'Entrada Muralla', url: muralla }, destino).ok, false);
+    // Con coordenadas de Murcia, también fuera.
+    assert.equal(evaluarUbicacionActividad({ title: 'x', url: muralla, city: 'Cartagena', latitude: 37.6, longitude: -0.98 }, destino).ok, false);
+    // La de Cartagena de Indias sí, con etiqueta genérica «Cartagena» si su página de ciudad es la de Indias.
+    const indias = 'https://www.civitatis.com/es/cartagena-de-indias/tour-ciudad-amurallada/';
+    assert.deepEqual(evaluarUbicacionActividad({ title: 'Tour', url: indias, city: 'Cartagena' }, destino).verificacion, 'url');
+    assert.equal(evaluarUbicacionActividad({ title: 'Tour', url: indias, city: 'Cartagena', latitude: 10.42, longitude: -75.55 }, destino).ok, true);
+  }
+  // Y al revés: la de Indias no entra en Cartagena (España), aunque su etiqueta sea «Cartagena».
+  const indias = 'https://www.civitatis.com/es/cartagena-de-indias/tour-ciudad-amurallada/';
+  assert.equal(evaluarUbicacionActividad({ title: 'Tour', url: indias, city: 'Cartagena' }, 'Cartagena, España').ok, false);
+  assert.equal(evaluarUbicacionActividad({ title: 'Entrada Muralla', url: muralla, city: 'Cartagena' }, 'Cartagena, España').ok, true);
+});
+
+test('regresión Preview 10/12: filtro completo con resultados mezclados de las dos Cartagenas', () => {
+  const lote = [
+    { title: 'Muralla y Teatro Romano', url: 'https://www.civitatis.com/es/cartagena/muralla/', city: 'Cartagena' },
+    { title: 'Tour por la Ciudad Amurallada', url: 'https://www.civitatis.com/es/cartagena-de-indias/tour-amurallada/', city: 'Cartagena' },
+    { title: 'Islas del Rosario', url: 'https://www.civitatis.com/es/cartagena-de-indias/islas-rosario/' },
+  ];
+  const { validas, diagnostico } = filtrarActividadesDeCiudad(lote, 'Cartagena de Indias, Colombia');
+  assert.deepEqual(validas.map((v) => v.title), ['Tour por la Ciudad Amurallada', 'Islas del Rosario']);
+  assert.deepEqual(diagnostico.descartesPorMotivo, { nombre_ambiguo_sin_verificar: 1 });
 });

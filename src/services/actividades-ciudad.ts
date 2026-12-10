@@ -62,6 +62,7 @@ export type MotivoDescarte =
   | 'ciudad_distinta_y_coordenadas_lejos' // etiqueta de otra ciudad y las coordenadas confirman que está lejos
   | 'coordenadas_contradicen_etiqueta' // la etiqueta coincide pero las coordenadas están muy lejos
   | 'sin_ciudad_ni_mencion' // ni ciudad, ni coordenadas, ni mención en el título
+  | 'nombre_ambiguo_sin_verificar' // el nombre es de varias ciudades (Cartagena de Indias / Cartagena de España) y nada más lo desambigua
   | 'pagina_de_otra_ciudad'; // sin ciudad ni coordenadas: el título nombra el destino, pero la actividad cuelga de la página de OTRA ciudad (p. ej. «desde Barranquilla»)
 
 export type EvaluacionUbicacion = {
@@ -103,10 +104,18 @@ export function evaluarUbicacionActividad(actividad: any, ciudad: string): Evalu
   const ciudadProveedor = actividad?.city == null || String(actividad.city).trim() === '' ? null : String(actividad.city);
   if (nombresValidos.length === 0) return { ok: false, motivo: 'sin_ciudad_ni_mencion', ciudadProveedor };
 
+  // Nombres con los que el destino se identifica por sí solo (su nombre principal) frente a los que comparte con homónimos de otros
+  // países: «Cartagena» es el nombre principal de Cartagena (España), pero para Cartagena de Indias es solo un nombre genérico.
+  // Un nombre genérico NO basta para aceptar un resultado sin coordenadas: hace falta algo más (página de ciudad específica).
+  const datos = datosCiudad(ciudad);
+  const principales = new Set([datos?.es, datos?.en, esExtra].filter((n): n is string => !!n).map(normalizarTexto));
+  const esGenerico = (nombre: string) => nombreAmbiguo(nombre) && !principales.has(nombre);
+
   const etiqueta = limpiarCiudadProveedor(normalizarTexto(actividad?.city));
-  const coincideEtiqueta = etiqueta !== '' && nombresValidos.some((nombre) =>
+  const nombreEtiqueta = etiqueta === '' ? undefined : nombresValidos.find((nombre) =>
     etiqueta === nombre || etiqueta.startsWith(nombre + ',') || etiqueta.startsWith(nombre + ' -') || etiqueta.startsWith(nombre + ' ('),
   );
+  const coincideEtiqueta = nombreEtiqueta !== undefined;
 
   const coords = coordenadasActividad(actividad);
   const centro = datosCiudad(ciudad);
@@ -117,7 +126,7 @@ export function evaluarUbicacionActividad(actividad: any, ciudad: string): Evalu
   // ellas y las otras reglas). Una actividad de la página de OTRA ciudad no coincide y se descarta como siempre.
   const hub = ciudadDeUrlCivitatis(actividad?.url);
   const porUrl = (): EvaluacionUbicacion | null =>
-    hub && distancia === undefined && nombresValidos.includes(hub) && !nombreAmbiguo(hub) ? { ok: true, verificacion: 'url', ciudadProveedor } : null;
+    hub && distancia === undefined && nombresValidos.includes(hub) && !esGenerico(hub) ? { ok: true, verificacion: 'url', ciudadProveedor } : null;
 
   if (etiqueta) {
     if (coincideEtiqueta) {
@@ -125,6 +134,14 @@ export function evaluarUbicacionActividad(actividad: any, ciudad: string): Evalu
         return distancia <= RADIO_EXCURSION_KM
           ? { ok: true, verificacion: 'excursion', ciudadProveedor, distanciaKm: redondeada }
           : { ok: false, motivo: 'coordenadas_contradicen_etiqueta', ciudadProveedor, distanciaKm: redondeada };
+      }
+      // La etiqueta coincide pero la actividad cuelga de la página de OTRA ciudad conocida (y no hay coordenadas que lo desmientan).
+      if (distancia === undefined && hub && !nombresValidos.includes(hub) && datosCiudad(hub)) {
+        return { ok: false, motivo: 'pagina_de_otra_ciudad', ciudadProveedor };
+      }
+      // Etiqueta con un nombre genérico y sin coordenadas: se acepta solo si la página de ciudad de Civitatis la desambigua.
+      if (distancia === undefined && nombreEtiqueta !== undefined && esGenerico(nombreEtiqueta)) {
+        return porUrl() ?? { ok: false, motivo: 'nombre_ambiguo_sin_verificar', ciudadProveedor };
       }
       return { ok: true, verificacion: 'ciudad', ciudadProveedor, distanciaKm: redondeada };
     }
@@ -148,6 +165,8 @@ export function evaluarUbicacionActividad(actividad: any, ciudad: string): Evalu
   const menciona = nombresValidos.some((nombre) => new RegExp(`(?:^|[^a-z0-9])${escaparRegex(nombre)}(?:$|[^a-z0-9])`).test(titulo));
   // Un título que nombra el destino no basta si la actividad cuelga de la página de OTRA ciudad conocida (viaje DESDE esa ciudad).
   if (menciona && hub && !nombresValidos.includes(hub)) return { ok: false, motivo: 'pagina_de_otra_ciudad', ciudadProveedor };
+  const mencionaEspecifico = nombresValidos.some((nombre) => !esGenerico(nombre) && new RegExp(`(?:^|[^a-z0-9])${escaparRegex(nombre)}(?:$|[^a-z0-9])`).test(titulo));
+  if (menciona && !mencionaEspecifico) return porUrl() ?? { ok: false, motivo: 'nombre_ambiguo_sin_verificar', ciudadProveedor };
   return menciona
     ? { ok: true, verificacion: 'titulo', ciudadProveedor }
     : porUrl() ?? { ok: false, motivo: 'sin_ciudad_ni_mencion', ciudadProveedor };

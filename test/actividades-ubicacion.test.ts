@@ -92,7 +92,9 @@ test('sin ciudad: valen las coordenadas; sin ellas, solo la mención explícita 
 
 test('destino fuera de la tabla (p. ej. Sarajevo): no hay centro, así que NO se usan coordenadas y manda la etiqueta', () => {
   assert.equal(datosCiudad('Sarajevo'), null);
-  assert.equal(evaluarUbicacionActividad(reg({ city: 'Sarajevo' }), 'Sarajevo').ok, true);
+  assert.equal(evaluarUbicacionActividad(reg({ city: 'Sarajevo', url: 'https://www.civitatis.com/es/sarajevo/tour/' }), 'Sarajevo').ok, true);
+  // La etiqueta coincide pero la página es de otra ciudad conocida: se descarta.
+  assert.equal(evaluarUbicacionActividad(reg({ city: 'Sarajevo' }), 'Sarajevo').ok, false);
   const otra = evaluarUbicacionActividad(reg({ city: 'Mostar', latitude: 43.34, longitude: 17.81 }), 'Sarajevo');
   assert.deepEqual([otra.ok, otra.motivo], [false, 'ciudad_distinta_sin_coordenadas']);
 });
