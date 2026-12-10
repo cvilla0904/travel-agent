@@ -130,6 +130,13 @@
     // En móvil el panel es un desplegable inferior: empieza plegado para no tapar los resultados.
     try { if (window.matchMedia('(max-width:700px)').matches) panel.classList.add('mtb-collapsed'); } catch (_) {}
     syncCollapsed();
+    // El panel es fijo y puede tapar el final de la página: se reserva debajo un espacio igual a su altura actual (plegado o no), de
+    // modo que la última tarjeta y sus botones siempre se pueden desplazar por encima del panel.
+    const reserva = document.createElement('div'); reserva.id = 'mtb-reserva'; reserva.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(reserva);
+    const reservar = () => { try { reserva.style.height = panel.hidden ? '0' : (panel.offsetHeight + 24) + 'px'; } catch (_) {} };
+    try { if (typeof ResizeObserver === 'function') new ResizeObserver(reservar).observe(panel); } catch (_) {}
+    reservar();
     panel.querySelector('.mtb-continue').addEventListener('click', () => {
       const items = allSelected();
       if (!items.length) { alert('Selecciona al menos una opción para continuar.'); return; }
@@ -192,6 +199,11 @@
       .mtb-continue:disabled{opacity:.6;cursor:wait}
       .mtb-grupo{margin:10px 0 4px}.mtb-grupo-titulo{margin:0 0 4px;font:700 12px/1.2 Inter,sans-serif;letter-spacing:.9px;text-transform:uppercase;color:#d26c49}.mtb-enlace{font-size:12px;font-weight:700;color:#203d60}.mtb-desglose{margin:8px 0 0;font-size:12px;color:#516176}.mtb-desglose[hidden]{display:none}
       .mtb-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.mtb-head>div{display:grid;gap:3px}.mtb-head strong{font-size:18px;color:#142b48}.mtb-kicker{font-size:10px;letter-spacing:1.3px;color:#728498;font-weight:700}.mtb-head-total{font-size:12px;font-weight:700;color:#13864a}.mtb-head-total:empty{display:none}.mtb-close{border:1px solid #dce4ea;background:#fff;border-radius:8px;width:32px;height:32px;font-size:20px;color:#203d60;cursor:pointer}.mtb-items{display:grid;gap:10px}.mtb-item{display:flex;align-items:center;gap:11px;padding:13px;background:linear-gradient(110deg,#f5f8fa,#fff);border:1px solid #e7edf2;border-radius:13px;box-shadow:0 2px 8px #142b4808}.mtb-item-copy{display:grid;gap:3px}.mtb-item-icon{flex-basis:40px;height:40px;font-size:19px}.mtb-item span{font-size:13px}.mtb-item small{font-size:12px}.mtb-item-copy{flex:1;min-width:0}.mtb-item-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;background:#e8f0f4;border-radius:10px;font-size:16px}.mtb-item b{display:block;font-size:10px;letter-spacing:.35px;color:#718093;text-transform:uppercase}.mtb-item span{display:block;font-size:12px;font-weight:700;overflow-wrap:anywhere;line-height:1.35}.mtb-item small{display:block;color:#536b84;font-size:11px;font-weight:650;margin-top:3px}.mtb-remove{border:1px solid #ecd3d3;background:#fff;color:#a33;cursor:pointer;font-size:12px;font-weight:600;align-self:center;min-height:36px;min-width:44px;padding:6px 10px;border-radius:9px}.mtb-total{margin-top:14px;padding:13px;background:#f2f6f9;border:1px solid #e5ecf2;border-radius:12px;font-size:12px;color:#536b84}.mtb-total strong{display:block;color:#142b48;font-size:24px}.mtb-foot{font-size:10px;color:#778494;margin:8px 0}.mtb-continue{width:100%;padding:12px;border:0;border-radius:10px;background:#142b48;color:#fff;font-weight:700;cursor:pointer}.mtb-select{display:inline-flex;align-items:center;justify-content:center;margin-top:12px;padding:9px 13px;border:1px solid #203d60;border-radius:9px;background:#fff;color:#203d60;font-weight:700;cursor:pointer}.mtb-select[aria-pressed="true"]{background:#203d60;color:#fff}.mtb-collapsed .mtb-items,.mtb-collapsed .mtb-total,.mtb-collapsed .mtb-foot,.mtb-collapsed .mtb-continue{display:none}
+      /* La cabecera con el control de plegar/desplegar se queda fija arriba del panel mientras se desplaza su contenido. */
+      #mogavel-trip-builder .mtb-head{position:sticky;top:-17px;z-index:3;margin:-17px -17px 12px;padding:17px 17px 10px;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 1px 0 #e7edf2}
+      #mogavel-trip-builder.mtb-collapsed .mtb-head{margin-bottom:-17px;box-shadow:none}
+      .mtb-close{flex:0 0 auto;touch-action:manipulation}
+      @media(max-width:700px){#mogavel-trip-builder .mtb-head{top:-12px;margin:-12px -14px 10px;padding:12px 14px 10px;border-radius:18px 18px 0 0}#mogavel-trip-builder.mtb-collapsed .mtb-head{margin-bottom:-12px}.mtb-close{width:44px;height:44px}}
       @media(max-width:700px){#mogavel-trip-builder{left:0;right:0;bottom:0;width:100%;max-height:72vh;border-radius:18px 18px 0 0;border-bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 34px #142b4824}.mtb-collapsed .mtb-head{margin-bottom:0}.mtb-item span{max-width:none}}
     `;
     document.head.appendChild(style);
