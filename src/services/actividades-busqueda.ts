@@ -38,7 +38,7 @@ function construirSalida(args: {
   estado: EstadoActividades;
   motivo: MotivoSinResultados | null;
   mensaje: string | null;
-  proveedor: { runId: string | null; status: string | null; completa?: boolean; consultas?: string[]; esperaSegundos?: number; motivoIncompleta?: string };
+  proveedor: { runId: string | null; datasetId?: string | null; status: string | null; completa?: boolean; consultas?: string[]; esperaSegundos?: number; motivoIncompleta?: string };
   resultadosProveedor: number;
   diagnostico: DiagnosticoActividades | null;
   validas: any[];
@@ -139,7 +139,7 @@ async function buscarActividadesDestinoInterno(
   console.info('[ACTIVITIES_DIAG] City filter', JSON.stringify({ destino, ...diagnostico }));
   const incompleta = status !== 'SUCCEEDED' || ejecucion.completa === false;
   const consultasEnviadas = Array.isArray(ejecucion.consultas) ? ejecucion.consultas : [];
-  const proveedor = { runId, status, completa: !incompleta, consultas: consultasEnviadas, ...(ejecucion.esperaSegundos !== undefined ? { esperaSegundos: ejecucion.esperaSegundos } : {}), ...(ejecucion.motivoIncompleta ? { motivoIncompleta: ejecucion.motivoIncompleta } : {}) };
+  const proveedor = { runId, datasetId: ejecucion.datasetId ?? null, status, completa: !incompleta, consultas: consultasEnviadas, ...(ejecucion.esperaSegundos !== undefined ? { esperaSegundos: ejecucion.esperaSegundos } : {}), ...(ejecucion.motivoIncompleta ? { motivoIncompleta: ejecucion.motivoIncompleta } : {}) };
 
   let estado: EstadoActividades;
   let motivo: MotivoSinResultados | null = null;
@@ -155,7 +155,7 @@ async function buscarActividadesDestinoInterno(
     // Si TODO lo que devolvió el actor era de otra plataforma, no es «sin resultados»: el proveedor respondió y Mogavel lo descartó.
     if (items.length === 0 && descartadasPorPlataforma > 0) { motivo = 'descartadas_por_plataforma'; mensaje = `El proveedor devolvió ${ejecucion.items.length} resultado${ejecucion.items.length === 1 ? '' : 's'}, pero ninguno es de una plataforma activa (${etiquetaPlataformas()}).`; }
     else if (items.length === 0) { motivo = 'proveedor_sin_resultados'; mensaje = 'El proveedor respondió sin actividades para este destino.'; }
-    else if (diagnostico.descartadasPorCiudad > 0) { motivo = 'descartadas_por_ubicacion'; mensaje = `El proveedor devolvió ${items.length} resultados, pero ninguno se pudo verificar como del destino, así que no se muestran.`; }
+    else if (diagnostico.descartadasPorCiudad > 0) { motivo = 'descartadas_por_ubicacion'; mensaje = `El proveedor devolvió ${items.length} resultados, pero ninguno se pudo verificar como del destino, así que no se muestran. No se ha podido verificar su ubicación, lo que no significa que no existan actividades en ese destino.`; }
     else { motivo = 'sin_titulo_o_url'; mensaje = 'El proveedor devolvió resultados sin título o enlace válido.'; }
   }
 

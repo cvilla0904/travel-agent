@@ -80,7 +80,12 @@
       n.setAttribute('role', 'status');
       notas.push(n);
     } else if (estado === 'sin_resultados') {
-      var s = el('div', 'search-note estado-bloque estado-vacio', 'Sin ' + que + ': ' + nombre + ' respondió sin opciones para esta búsqueda.');
+      // Si el proveedor SÍ devolvió resultados y Mogavel no pudo verificarlos, no se dice que «respondió sin opciones»: no es lo mismo.
+      var mot = bloque.diagnostico && bloque.diagnostico.motivo;
+      var sinVerificar = mot === 'descartadas_por_ubicacion' || mot === 'descartadas_por_plataforma' || mot === 'sin_titulo_o_url';
+      var s = el('div', 'search-note estado-bloque estado-vacio', sinVerificar
+        ? 'Sin ' + que + ' verificados: ' + nombre + ' devolvió resultados, pero no se ha podido comprobar que sean de este destino. Eso no significa que no existan.'
+        : 'Sin ' + que + ': ' + nombre + ' respondió sin opciones para esta búsqueda.');
       s.setAttribute('role', 'status');
       notas.push(s);
     } else if (estado === 'parcial' || bloque.completo === false) {

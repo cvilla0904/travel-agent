@@ -1267,6 +1267,8 @@ export const travelAgent = new Agent({
     escribes ninguna línea de estado ni listas las actividades.
     - Un "error" significa que la consulta falló, NO que no existan actividades: nunca lo presentes como "no hay actividades".
     - Si el estado es "parcial", la lista puede estar incompleta: puedes comentarlo en una frase.
+    - Si el estado es "sin_resultados" y el motivo es "descartadas_por_ubicacion", el proveedor SÍ devolvió actividades pero no se pudo
+      comprobar que fueran de ese destino: di que no se han podido verificar, NUNCA que "no hay actividades" ni que "no existen".
     - Las actividades se muestran con la ciudad real del destino; no las reetiquetes.
 
     REGLA CRITICA DE PRECIOS DE ACTIVIDADES:

@@ -187,6 +187,8 @@ export type DiagnosticoActividades = {
   aceptadasPorCoordenadas: number;
   /** Descartes agrupados por motivo concreto. */
   descartesPorMotivo: Partial<Record<MotivoDescarte, number>>;
+  /** Hasta 8 descartes con los datos que decidieron (para poder revisarlos con el dataset real). */
+  muestraDescartes: Array<{ titulo: string | null; ciudadProveedor: string | null; paginaCiudad: string | null; conCoordenadas: boolean; motivo: MotivoDescarte | null }>;
 };
 
 /**
@@ -204,6 +206,7 @@ export function filtrarActividadesDeCiudad(resultados: any[], ciudad: string): {
   const validas: any[] = [];
   const ciudadesDescartadas = new Set<string>();
   const descartesPorMotivo: Partial<Record<MotivoDescarte, number>> = {};
+  const muestraDescartes: DiagnosticoActividades['muestraDescartes'] = [];
   let aceptadasPorCoordenadas = 0;
   for (const a of conDatos) {
     const ev = evaluarUbicacionActividad(a, ciudad);
@@ -213,6 +216,7 @@ export function filtrarActividadesDeCiudad(resultados: any[], ciudad: string): {
     } else {
       if (ciudadesDescartadas.size < 5) ciudadesDescartadas.add(String(a?.city ?? '(sin ciudad)'));
       if (ev.motivo) descartesPorMotivo[ev.motivo] = (descartesPorMotivo[ev.motivo] ?? 0) + 1;
+      if (muestraDescartes.length < 8) muestraDescartes.push({ titulo: typeof a?.title === 'string' ? a.title : null, ciudadProveedor: ev.ciudadProveedor, paginaCiudad: ciudadDeUrlCivitatis(a?.url), conCoordenadas: coordenadasActividad(a) !== null, motivo: ev.motivo ?? null });
     }
   }
   return {
@@ -225,6 +229,7 @@ export function filtrarActividadesDeCiudad(resultados: any[], ciudad: string): {
       ciudadesDescartadas: [...ciudadesDescartadas],
       aceptadasPorCoordenadas,
       descartesPorMotivo,
+      muestraDescartes,
     },
   };
 }

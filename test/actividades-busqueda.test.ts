@@ -20,7 +20,7 @@ test('CASO REAL Bruselas: 10 registros «Atracciones Paris» → sin_resultados 
   assert.equal(r.motivo, 'descartadas_por_ubicacion');
   assert.match(r.mensaje!, /10 resultados.*ninguno se pudo verificar/); assert.doesNotMatch(r.mensaje!, /Atracciones Paris/, 'el texto del viajero no expone etiquetas internas del proveedor');
   assert.equal(r.actividades.length, 0);
-  assert.deepEqual(r.proveedor, { runId: 'bj6wLcAd7EEhXEpGl', status: 'SUCCEEDED', completa: true, consultas: [] });
+  assert.deepEqual(r.proveedor, { runId: 'bj6wLcAd7EEhXEpGl', datasetId: 'ghYzUFUJY9MlneHsd', status: 'SUCCEEDED', completa: true, consultas: [] });
   assert.equal(r.diagnosticoBusqueda.resultadosProveedor, 10);
   assert.equal(r.diagnosticoBusqueda.descartadasPorCiudad, 10);
 });

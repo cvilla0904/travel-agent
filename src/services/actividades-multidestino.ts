@@ -14,7 +14,7 @@
  *  - incompleta:        la ejecución no había terminado al leer el resultado.
  *  - ok:                hay actividades verificadas.
  */
-import { evaluarUbicacionActividad, filtrarActividadesDeCiudad, consultasActividadesParaDestino } from './actividades-ciudad.js';
+import { evaluarUbicacionActividad, filtrarActividadesDeCiudad, consultasActividadesParaDestino, ciudadDeUrlCivitatis, coordenadasActividad, type MotivoDescarte } from './actividades-ciudad.js';
 import { plataformaPermitida } from './plataformas-actividades.js';
 
 export type CasoActividades = 'ok' | 'incompleta' | 'proveedor_vacio' | 'descartadas' | 'error' | 'no_ejecutada';
@@ -23,6 +23,10 @@ export interface EjecucionMultidestino {
   items: any[];
   status?: string | null;
   runId?: string | null;
+  /** Dataset de la ejecución: permite recuperar desde la consola de Apify exactamente lo que devolvió el actor. */
+  datasetId?: string | null;
+  /** Consultas realmente enviadas al actor en esta ejecución (todas las ciudades de la ruta). */
+  consultas?: string[];
   completa?: boolean;
   motivoIncompleta?: string;
   esperaSegundos?: number;
@@ -34,8 +38,13 @@ export interface ObservabilidadActividadesTramo {
   /** Consultas que se enviaron al actor para ESTA ciudad. */
   consultas: string[];
   runId: string | null;
+  datasetId: string | null;
   status: string | null;
   completa: boolean;
+  /** Consultas enviadas al actor en la ejecución compartida (la de `consultas` es la que corresponde a ESTA ciudad). */
+  consultasEjecucion: string[];
+  /** Campos que traía el primer resultado del actor (para ver qué datos de ubicación existen realmente). */
+  camposDelProveedor: string[];
   /** Resultados totales de la ejecución (todas las ciudades de la ruta). */
   resultadosEjecucion: number;
   /** Aceptadas para esta ciudad (título + URL + plataforma activa + ubicación verificada). */
@@ -50,6 +59,12 @@ export interface ObservabilidadActividadesTramo {
     /** No se pudo verificar que fueran de esta ciudad ni de ninguna otra de la ruta. */
     porUbicacion: number;
     ciudadesDescartadas: string[];
+    /** Los que no se aceptaron para esta ciudad ni son de otra de la ruta, agrupados por el motivo exacto de la regla de ubicación. */
+    porMotivo: Partial<Record<MotivoDescarte, number>>;
+    /** Lectura para la persona: de otra ciudad / homónimo sin poder desambiguar / ubicación que no se pudo comprobar. */
+    porCategoria: { ciudadDistinta: number; homonimoAmbiguo: number; ubicacionNoVerificable: number };
+    /** Hasta 8 ejemplos de descartes con los datos que decidieron (etiqueta de ciudad, página de ciudad de Civitatis, coordenadas). */
+    muestra: Array<{ titulo: string | null; ciudadProveedor: string | null; paginaCiudad: string | null; conCoordenadas: boolean; motivo: MotivoDescarte | null }>;
   };
   error: string | null;
 }
@@ -78,8 +93,14 @@ export function actividadesDeTramo(args: {
   const items = ejecucion?.items ?? [];
   const status = ejecucion?.status ?? null;
   const completa = ejecucion ? ejecucion.completa !== false && status === 'SUCCEEDED' : false;
-  const base = { ciudad, consultas, runId: ejecucion?.runId ?? null, status, completa, resultadosEjecucion: items.length };
-  const vacio = { porPlataforma: 0, sinTituloOUrl: 0, porUbicacion: 0, ciudadesDescartadas: [] as string[] };
+  const base = {
+    ciudad, consultas, runId: ejecucion?.runId ?? null, datasetId: ejecucion?.datasetId ?? null, status, completa, resultadosEjecucion: items.length,
+    consultasEjecucion: ejecucion?.consultas ?? [], camposDelProveedor: items[0] && typeof items[0] === 'object' ? Object.keys(items[0]) : [],
+  };
+  const vacio = {
+    porPlataforma: 0, sinTituloOUrl: 0, porUbicacion: 0, ciudadesDescartadas: [] as string[],
+    porMotivo: {} as Partial<Record<MotivoDescarte, number>>, porCategoria: { ciudadDistinta: 0, homonimoAmbiguo: 0, ubicacionNoVerificable: 0 }, muestra: [] as ObservabilidadActividadesTramo['descartes']['muestra'],
+  };
 
   if (error) {
     return fin({ ...base, caso: 'error', aceptadas: 0, deOtrasCiudadesDeLaRuta: 0, descartes: vacio, error }, []);
@@ -100,9 +121,21 @@ export function actividadesDeTramo(args: {
   const conDatos = activas.filter(tieneTituloYUrl);
   let deOtras = 0;
   let sinUbicacion = 0;
+  const porMotivo: Partial<Record<MotivoDescarte, number>> = {};
+  const porCategoria = { ciudadDistinta: 0, homonimoAmbiguo: 0, ubicacionNoVerificable: 0 };
+  const muestra: ObservabilidadActividadesTramo['descartes']['muestra'] = [];
   for (const a of conDatos) {
-    if (evaluarUbicacionActividad(a, ciudad).ok) continue;
-    if (otras.some((o) => evaluarUbicacionActividad(a, o).ok)) deOtras++; else sinUbicacion++;
+    const ev = evaluarUbicacionActividad(a, ciudad);
+    if (ev.ok) continue;
+    if (otras.some((o) => evaluarUbicacionActividad(a, o).ok)) { deOtras++; continue; }
+    sinUbicacion++;
+    if (ev.motivo) {
+      porMotivo[ev.motivo] = (porMotivo[ev.motivo] ?? 0) + 1;
+      if (ev.motivo === 'nombre_ambiguo_sin_verificar') porCategoria.homonimoAmbiguo++;
+      else if (ev.motivo === 'sin_ciudad_ni_mencion') porCategoria.ubicacionNoVerificable++;
+      else porCategoria.ciudadDistinta++;
+    } else porCategoria.ubicacionNoVerificable++;
+    if (muestra.length < 8) muestra.push({ titulo: typeof a?.title === 'string' ? a.title : null, ciudadProveedor: ev.ciudadProveedor, paginaCiudad: ciudadDeUrlCivitatis(a?.url), conCoordenadas: coordenadasActividad(a) !== null, motivo: ev.motivo ?? null });
   }
   // De la plataforma no activa, las que serían de esta ciudad.
   const porPlataforma = inactivas.filter(tieneTituloYUrl).filter((a) => evaluarUbicacionActividad(a, ciudad).ok).length;
@@ -112,7 +145,7 @@ export function actividadesDeTramo(args: {
     caso: 'ok',
     aceptadas: validas.length,
     deOtrasCiudadesDeLaRuta: deOtras,
-    descartes: { porPlataforma, sinTituloOUrl: diagnostico.sinTituloOUrl, porUbicacion: sinUbicacion, ciudadesDescartadas: diagnostico.ciudadesDescartadas },
+    descartes: { porPlataforma, sinTituloOUrl: diagnostico.sinTituloOUrl, porUbicacion: sinUbicacion, ciudadesDescartadas: diagnostico.ciudadesDescartadas, porMotivo, porCategoria, muestra },
     error: null,
   };
   if (validas.length > 0) obs.caso = completa ? 'ok' : 'incompleta';
@@ -141,15 +174,20 @@ function fin(obs: ObservabilidadActividadesTramo, validas: any[]): ActividadesDe
     case 'no_ejecutada':
       return { validas, observabilidad: obs, estado: 'sin_resultados', motivo: null, mensaje: `La búsqueda de actividades de ${obs.ciudad} no se ha ejecutado todavía.` };
     case 'descartadas': {
+      const c = d.porCategoria;
       const partes = [
-        d.porUbicacion ? `${d.porUbicacion} sin ubicación verificable en ${obs.ciudad}` : null,
+        c.ciudadDistinta ? `${c.ciudadDistinta} de otra ciudad o con coordenadas lejanas` : null,
+        c.homonimoAmbiguo ? `${c.homonimoAmbiguo} con un nombre de ciudad ambiguo (homónimo) que no se pudo desambiguar` : null,
+        c.ubicacionNoVerificable ? `${c.ubicacionNoVerificable} sin ubicación verificable en ${obs.ciudad}` : null,
         d.porPlataforma ? `${d.porPlataforma} de una plataforma no activa` : null,
         d.sinTituloOUrl ? `${d.sinTituloOUrl} sin título o enlace válido` : null,
       ].filter(Boolean);
+      // Que no se haya podido VERIFICAR la ubicación no es que no existan actividades: se dice con esas palabras.
+      const aviso = d.porUbicacion ? ' No se ha podido verificar su ubicación, lo que no significa que no existan actividades en ese destino.' : '';
       const motivo = d.porUbicacion ? 'descartadas_por_ubicacion' : d.porPlataforma ? 'descartadas_por_plataforma' : 'sin_titulo_o_url';
       return {
         validas, observabilidad: obs, estado: 'sin_resultados', motivo,
-        mensaje: `El proveedor devolvió ${obs.resultadosEjecucion} resultado${obs.resultadosEjecucion === 1 ? '' : 's'} en total, pero ninguno se pudo aceptar para ${obs.ciudad}: ${partes.join('; ')}.`,
+        mensaje: `El proveedor devolvió ${obs.resultadosEjecucion} resultado${obs.resultadosEjecucion === 1 ? '' : 's'} en total, pero ninguno se pudo aceptar para ${obs.ciudad}: ${partes.join('; ')}.${aviso}`,
       };
     }
     case 'proveedor_vacio':

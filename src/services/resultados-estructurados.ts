@@ -525,7 +525,7 @@ export function bloqueActividadesMultidestino(args: {
   const obs = resultado.observabilidad;
   const bloque = bloqueActividades({
     destino: ciudad, tipos, estado: resultado.estado, motivo: resultado.motivo, mensaje: resultado.mensaje, actividades,
-    proveedor: { runId: obs.runId ?? null, status: obs.status ?? null, completa: obs.completa, consultas: obs.consultas },
+    proveedor: { runId: obs.runId ?? null, datasetId: obs.datasetId ?? null, status: obs.status ?? null, completa: obs.completa, consultas: obs.consultas },
   }, tramo);
   return { ...bloque, diagnostico: { ...(bloque.diagnostico ?? {}), multidestino: obs, caso: obs.caso } };
 }

@@ -81,6 +81,11 @@ test('diagnóstico: distingue lo que devolvió el proveedor, lo válido y lo des
     ciudadesDescartadas: ['Barcelona', 'Paris'],
     aceptadasPorCoordenadas: 0,
     descartesPorMotivo: { ciudad_distinta_sin_coordenadas: 2 },
+    // Campo añadido por la fase de trazabilidad: ejemplos de lo descartado con los datos que decidieron.
+    muestraDescartes: [
+      { titulo: 'Sagrada Familia', ciudadProveedor: 'Barcelona', paginaCiudad: null, conCoordenadas: false, motivo: 'ciudad_distinta_sin_coordenadas' },
+      { titulo: 'Louvre', ciudadProveedor: 'Paris', paginaCiudad: null, conCoordenadas: false, motivo: 'ciudad_distinta_sin_coordenadas' },
+    ],
   });
 });
 
