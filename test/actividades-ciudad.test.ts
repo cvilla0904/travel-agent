@@ -4,6 +4,13 @@ import assert from 'node:assert/strict';
 import {
   actividadEsDeCiudad, filtrarActividadesDeCiudad, actividadParaMultidestino, consultasActividadesParaDestino,
 } from '../src/services/actividades-ciudad.ts';
+import { establecerCatalogoGeo } from '../src/services/ciudades.ts';
+import { sinCatalogoGeo } from './geo-fixture.ts';
+
+let restaurarCatalogo: () => void = () => {};
+// Estos tests miden la tabla curada: se aíslan del catálogo versionado.
+test.before(() => { restaurarCatalogo = sinCatalogoGeo(establecerCatalogoGeo); });
+test.after(() => restaurarCatalogo());
 
 const act = (city: string | undefined, title = 'Tour de prueba', extra: Record<string, unknown> = {}) =>
   ({ title, city, url: 'https://www.civitatis.com/es/x/', ...extra });
@@ -74,6 +81,11 @@ test('diagnóstico: distingue lo que devolvió el proveedor, lo válido y lo des
     ciudadesDescartadas: ['Barcelona', 'Paris'],
     aceptadasPorCoordenadas: 0,
     descartesPorMotivo: { ciudad_distinta_sin_coordenadas: 2 },
+    // Campo añadido por la fase de trazabilidad: ejemplos de lo descartado con los datos que decidieron.
+    muestraDescartes: [
+      { titulo: 'Sagrada Familia', ciudadProveedor: 'Barcelona', paginaCiudad: null, conCoordenadas: false, motivo: 'ciudad_distinta_sin_coordenadas' },
+      { titulo: 'Louvre', ciudadProveedor: 'Paris', paginaCiudad: null, conCoordenadas: false, motivo: 'ciudad_distinta_sin_coordenadas' },
+    ],
   });
 });
 

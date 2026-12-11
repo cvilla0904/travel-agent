@@ -58,7 +58,24 @@
     return 'otro';
   }
 
+  /**
+   * Un encabezado Markdown puede llegar mal formado (sin espacio tras «#», sangrado, dentro de una lista, de una cita o entre
+   * negritas, con emoji delante). Se normaliza a «#{n} texto» para que NUNCA se muestre con las almohadillas.
+   * Solo toca líneas que empiezan por 1–6 «#» (tras un posible marcador de lista/cita/negrita): una URL con «#» no se altera.
+   */
+  var RE_ENCABEZADO_SUELTO = /^\s*(?:[-*•>]\s+|\d+[.)]\s+)*\**\s*(#{1,6})\s*([^#\s].*?)\s*#*\s*\**\s*$/;
+  function normalizarEncabezado(linea) {
+    var m = String(linea).match(RE_ENCABEZADO_SUELTO);
+    return m ? m[1] + ' ' + m[2].replace(/\*+$/, '').trim() : linea;
+  }
+  /** Texto plano de una línea con posibles marcas de encabezado (para mostrar restos sin «###»). */
+  function sinAlmohadillas(linea) {
+    var m = String(linea).match(RE_ENCABEZADO_SUELTO);
+    return m ? m[2].replace(/\*+$/, '').trim() : String(linea).replace(/\*\*/g, '').trim();
+  }
+
   function esTitulo(linea) {
+    linea = normalizarEncabezado(linea);
     var m = linea.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
     if (m) return { nivel: m[1].length, texto: limpiarMarcas(m[2]) };
     m = linea.match(/^\s*\*\*([^*]{3,80})\*\*\s*:?\s*$/);
@@ -161,21 +178,83 @@
     return { concepto: limpiarMarcas(concepto), valor: valor, clase: clasificarImporte(valor), total: total, nota: nota };
   }
 
-  /** Itinerario: [{ dia, titulo, items:[{nombre, detalle, importe, clase}], extra:[texto] }] */
+  var RE_ISO_RANGO = /(\d{4}-\d{2}-\d{2})\s*(?:–|—|-|→|a|al|hasta)\s*(\d{4}-\d{2}-\d{2})/i;
+  var RE_NOCHES = /(\d+)\s*noches?/i;
+  var RE_TRASLADO = /traslado|desplazamiento|trayecto|transfer|vuelo (?:a|de|hacia|interno)|tren|autob[uú]s|\bbus\b|ferry|carretera|en coche/i;
+
+  /** Noches entre dos fechas ISO (null si no se pueden calcular). */
+  function nochesEntre(a, b) {
+    var x = Date.parse(a + 'T00:00:00Z'), y = Date.parse(b + 'T00:00:00Z');
+    if (!isFinite(x) || !isFinite(y) || y < x) return null;
+    return Math.round((y - x) / 86400000);
+  }
+
+  /** Tipo de un elemento de un día: llegada | salida | traslado | libre | actividad. Solo mira el texto. */
+  function tipoElemento(nombre) {
+    var t = norm(nombre);
+    if (/^(llegada|llegas|aterrizaje|arrival)\b/.test(t)) return 'llegada';
+    if (/^(salida|check out|regreso|vuelo de vuelta|vuelo de regreso|despedida|departure)\b/.test(t)) return 'salida';
+    if (/^(traslado|desplazamiento|trayecto|transfer|viaje a|viaje de|vuelo|tren|autobus|bus|ferry)\b/.test(t)) return 'traslado';
+    if (/\b(tiempo libre|dia libre|libre)\b/.test(t) && t.split(' ').length <= 6) return 'libre';
+    return 'actividad';
+  }
+
+  function nuevaCiudad(texto) {
+    var t = limpiarMarcas(texto).replace(/^[^A-Za-zÀ-ÿ0-9]+/, '');
+    var fechas = null, noches = null;
+    var par = t.match(/[(\[]([^)\]]+)[)\]]/);
+    if (par) { fechas = par[1].trim(); t = t.replace(par[0], '').trim(); }
+    var partes = t.split(/\s+[·|—–]\s+|\s+-\s+/);
+    var nombre = partes.shift().replace(/[:：]\s*$/, '').trim();
+    partes.forEach(function (x) {
+      var mn = x.match(RE_NOCHES);
+      if (mn) noches = Number(mn[1]); else if (!/^d[ií]as?\b/i.test(x) && !fechas) fechas = x.trim();
+    });
+    return { nombre: nombre, fechas: fechas, noches: noches, meta: [], traslado: [], dias: [] };
+  }
+
+  /**
+   * Itinerario: { ciudades: [{ nombre, fechas, noches, traslado:[texto], dias:[...] }], dias, previo }.
+   * Cada día: { dia, titulo, items:[{ nombre, detalle, importe, clase, tipo }], extra:[texto] }.
+   * Un encabezado que no es «Día N» abre una ciudad; sus líneas sueltas antes del primer día son datos de la ciudad
+   * (fechas, noches, desplazamiento desde la anterior). `dias` conserva la lista plana de todos los días.
+   */
   function interpretarItinerario(lineas) {
-    var dias = [], actual = null, previo = [];
+    var dias = [], actual = null, previo = [], ciudades = [], ciudad = null;
+    function abrirDia(num, titulo) {
+      actual = { dia: num, titulo: limpiarMarcas(titulo || ''), items: [], extra: [] };
+      dias.push(actual);
+      if (!ciudad) { ciudad = nuevaCiudad(''); ciudad.nombre = ''; ciudades.push(ciudad); }
+      ciudad.dias.push(actual);
+    }
     lineas.forEach(function (crudo) {
       var h = esTitulo(crudo), linea = crudo.trim();
+      // Una línea solo en negrita con cifras («**2027-02-08 – 2027-02-12 · 4 noches**») son datos de la ciudad, no una ciudad.
+      if (h && h.nivel === 7 && /\d/.test(h.texto) && !RE_DIA.test(h.texto)) { h = null; linea = limpiarMarcas(linea); }
       if (h) {
         var m = h.texto.match(RE_DIA);
-        if (m) { actual = { dia: m[1], titulo: limpiarMarcas(m[2] || ''), items: [], extra: [] }; dias.push(actual); return; }
-        (actual ? actual.extra : previo).push(h.texto);
+        if (m) { abrirDia(m[1], m[2]); return; }
+        // «Bogotá — Día 1 al 4» o similar: ciudad con su rango de días en el propio título.
+        ciudad = nuevaCiudad(h.texto); ciudades.push(ciudad); actual = null;
         return;
       }
       if (!linea) return;
       var md = linea.match(/^\*{0,2}(?:d[ií]a|day)\s*(\d+)\*{0,2}\s*[·:\-–—.]?\s*(.*)$/i);
-      if (md && !/^[-*•]/.test(linea)) { actual = { dia: md[1], titulo: limpiarMarcas(md[2] || ''), items: [], extra: [] }; dias.push(actual); return; }
-      if (!actual) { previo.push(limpiarMarcas(linea)); return; }
+      if (md && !/^[-*•]/.test(linea)) { abrirDia(md[1], md[2]); return; }
+      if (!actual) {
+        // Línea suelta antes del primer día de una ciudad: fechas / noches / desplazamiento; si no hay ciudad, introducción.
+        if (!ciudad) { previo.push(limpiarMarcas(linea)); return; }
+        var txt = limpiarMarcas(linea.replace(/^\s*[-*•]\s+/, ''));
+        var rango = txt.match(RE_ISO_RANGO), nn = txt.match(RE_NOCHES);
+        if (RE_TRASLADO.test(txt)) ciudad.traslado.push(txt);
+        else {
+          if (nn && ciudad.noches === null) ciudad.noches = Number(nn[1]);
+          if (rango) { if (ciudad.noches === null) ciudad.noches = nochesEntre(rango[1], rango[2]); }
+          if (!ciudad.fechas && (rango || /\d/.test(txt))) ciudad.fechas = txt.replace(/^(?:fechas?|estancia)\s*:\s*/i, '').replace(RE_NOCHES, '').replace(/[·|]\s*$/, '').replace(/\s*[·|]\s*$/, '').trim() || txt;
+          else ciudad.meta.push(txt);
+        }
+        return;
+      }
       if (/^\s*[-*•]\s+/.test(crudo) || /^\s*\d+[.)]\s+/.test(crudo)) {
         var t = limpiarMarcas(linea.replace(/^\s*\d+[.)]\s+/, ''));
         var partes = t.split(/\s+[·|]\s+|\s+[—–]\s+/);
@@ -184,10 +263,14 @@
         var imp = extraerImporte(detalle) || extraerImporte(nombre);
         var clase = clasificarImporte(detalle || '');
         if (clase === 'ninguno') clase = clasificarImporte(nombre) === 'gratis' ? 'gratis' : 'ninguno';
-        actual.items.push({ nombre: nombre, detalle: detalle, importe: imp, clase: clase });
+        actual.items.push({ nombre: nombre, detalle: detalle, importe: imp, clase: clase, tipo: tipoElemento(nombre) });
       } else actual.extra.push(limpiarMarcas(linea));
     });
-    return { dias: dias, previo: previo };
+    // Las noches se calculan solo si el texto trae dos fechas ISO; nunca se inventan.
+    ciudades.forEach(function (c) {
+      if (c.noches === null && c.fechas) { var r = String(c.fechas).match(RE_ISO_RANGO); if (r) c.noches = nochesEntre(r[1], r[2]); }
+    });
+    return { dias: dias, previo: previo, ciudades: ciudades };
   }
 
   /** Listas simples (complementarias, gastronomía): elementos con nombre + detalle. */
@@ -246,7 +329,7 @@
     var limpias = lineas.filter(function (l) { return String(l).trim(); });
     if (!limpias.length) return null;
     var p = el(doc, 'div', clase || 'cv-texto');
-    limpias.forEach(function (l, i) { if (i) p.appendChild(doc.createElement('br')); inline(doc, p, l); });
+    limpias.forEach(function (l, i) { if (i) p.appendChild(doc.createElement('br')); inline(doc, p, sinAlmohadillas(l)); });
     return p;
   }
 
@@ -315,45 +398,83 @@
     });
   }
 
+  var CHIP_TIPO = { llegada: 'Llegada', salida: 'Salida', traslado: 'Desplazamiento', libre: 'Tiempo libre' };
+
+  function pintarDia(doc, d, haySel, seleccion) {
+    var li = el(doc, 'li', 'cv-dia');
+    var marca = el(doc, 'div', 'cv-dia-marca');
+    marca.appendChild(el(doc, 'span', 'cv-dia-num', 'Día ' + d.dia));
+    if (d.titulo) marca.appendChild(el(doc, 'span', 'cv-dia-fecha', d.titulo));
+    li.appendChild(marca);
+    var cuerpo = el(doc, 'div', 'cv-dia-cuerpo');
+    d.items.forEach(function (it) {
+      var tipo = it.tipo || 'actividad';
+      var sel = tipo === 'actividad' && haySel ? coincideSeleccion(it.nombre, seleccion) : null;
+      var card = el(doc, 'article', 'cv-item cv-tipo-' + tipo + (sel === true ? ' cv-elegida' : sel === false ? ' cv-adicional' : ''));
+      card.dataset.tipo = tipo;
+      if (sel !== null) card.dataset.seleccion = sel ? 'elegida' : 'sugerida';
+      var cab = el(doc, 'div', 'cv-item-cab');
+      cab.appendChild(inline(doc, el(doc, 'strong'), it.nombre));
+      if (CHIP_TIPO[tipo]) cab.appendChild(el(doc, 'span', 'cv-chip cv-tipo-chip cv-tipo-chip-' + tipo, CHIP_TIPO[tipo]));
+      else if (sel === true) cab.appendChild(el(doc, 'span', 'cv-chip cv-elegida-chip', 'Elegida por ti'));
+      else if (sel === false) cab.appendChild(el(doc, 'span', 'cv-chip cv-adicional-chip', 'Sugerida · pendiente de elegir'));
+      card.appendChild(cab);
+      if (it.detalle) card.appendChild(inline(doc, el(doc, 'p'), it.detalle));
+      var ins = it.clase !== 'ninguno' ? insignia(doc, it.clase) : null;
+      if (ins) card.appendChild(ins);
+      cuerpo.appendChild(card);
+    });
+    if (!d.items.length && !d.extra.length) cuerpo.appendChild(el(doc, 'p', 'cv-libre', 'Sin actividades previstas · tiempo libre'));
+    var ex = textoPlano(doc, d.extra, 'cv-texto cv-nota');
+    if (ex) cuerpo.appendChild(ex);
+    li.appendChild(cuerpo);
+    return li;
+  }
+
   function pintarItinerario(doc, sec, seleccion) {
     var r = interpretarItinerario(sec.lineas);
     var s = tarjeta(doc, 'ITINERARIO', sec.titulo || 'Tu itinerario');
     s.className += ' cv-itinerario';
     if (!r.dias.length) {
-      var t = textoPlano(doc, sec.lineas);
+      var t = textoPlano(doc, sec.lineas.map(sinAlmohadillas));
       if (t) s.appendChild(t);
       return s;
     }
     var previo = textoPlano(doc, r.previo, 'cv-texto cv-nota');
     if (previo) s.appendChild(previo);
     var haySel = Array.isArray(seleccion) && seleccion.length > 0;
-    var linea = el(doc, 'ol', 'cv-dias');
-    r.dias.forEach(function (d) {
-      var li = el(doc, 'li', 'cv-dia');
-      var marca = el(doc, 'div', 'cv-dia-marca');
-      marca.appendChild(el(doc, 'span', 'cv-dia-num', 'Día ' + d.dia));
-      if (d.titulo) marca.appendChild(el(doc, 'span', 'cv-dia-fecha', d.titulo));
-      li.appendChild(marca);
-      var cuerpo = el(doc, 'div', 'cv-dia-cuerpo');
-      d.items.forEach(function (it) {
-        var sel = haySel ? coincideSeleccion(it.nombre, seleccion) : null;
-        var card = el(doc, 'article', 'cv-item' + (sel === true ? ' cv-elegida' : sel === false ? ' cv-adicional' : ''));
-        var cab = el(doc, 'div', 'cv-item-cab');
-        cab.appendChild(inline(doc, el(doc, 'strong'), it.nombre));
-        if (sel === true) cab.appendChild(el(doc, 'span', 'cv-chip cv-elegida-chip', 'Elegida por ti'));
-        else if (sel === false) cab.appendChild(el(doc, 'span', 'cv-chip cv-adicional-chip', 'Propuesta adicional'));
-        card.appendChild(cab);
-        if (it.detalle) card.appendChild(inline(doc, el(doc, 'p'), it.detalle));
-        var ins = it.clase !== 'ninguno' ? insignia(doc, it.clase) : null;
-        if (ins) card.appendChild(ins);
-        cuerpo.appendChild(card);
-      });
-      var ex = textoPlano(doc, d.extra, 'cv-texto cv-nota');
-      if (ex) cuerpo.appendChild(ex);
-      li.appendChild(cuerpo);
-      linea.appendChild(li);
+    var anterior = null;
+    r.ciudades.forEach(function (c) {
+      if (!c.dias.length) return;
+      var bloque = el(doc, 'section', 'cv-ciudad');
+      if (c.nombre) {
+        bloque.dataset.ciudad = c.nombre;
+        if (anterior && c.traslado.length) {
+          var tr = el(doc, 'div', 'cv-traslado');
+          tr.appendChild(el(doc, 'span', 'cv-traslado-icono', '⇄'));
+          var tt = el(doc, 'div', 'cv-traslado-texto');
+          tt.appendChild(el(doc, 'strong', null, 'Desde ' + anterior));
+          c.traslado.forEach(function (x) { tt.appendChild(inline(doc, el(doc, 'span'), x)); });
+          tr.appendChild(tt);
+          bloque.appendChild(tr);
+        }
+        var cab = el(doc, 'header', 'cv-ciudad-cab');
+        cab.appendChild(el(doc, 'h4', 'cv-ciudad-nombre', c.nombre));
+        var datos = el(doc, 'div', 'cv-ciudad-datos');
+        var primero = c.dias[0].dia, ultimo = c.dias[c.dias.length - 1].dia;
+        if (primero !== ultimo) datos.appendChild(el(doc, 'span', 'cv-chip cv-chip-dias', 'Días ' + primero + '–' + ultimo));
+        if (c.fechas) datos.appendChild(el(doc, 'span', 'cv-chip cv-chip-fechas', c.fechas));
+        if (c.noches !== null && isFinite(c.noches)) datos.appendChild(el(doc, 'span', 'cv-chip cv-chip-noches', c.noches + (c.noches === 1 ? ' noche' : ' noches')));
+        cab.appendChild(datos);
+        bloque.appendChild(cab);
+        if (c.meta.length) { var mt = textoPlano(doc, c.meta, 'cv-texto cv-nota'); if (mt) bloque.appendChild(mt); }
+        anterior = c.nombre;
+      }
+      var linea = el(doc, 'ol', 'cv-dias');
+      c.dias.forEach(function (d) { linea.appendChild(pintarDia(doc, d, haySel, seleccion)); });
+      bloque.appendChild(linea);
+      s.appendChild(bloque);
     });
-    s.appendChild(linea);
     return s;
   }
 
@@ -419,11 +540,56 @@
     return frag;
   }
 
+  /**
+   * Convierte en enlace Markdown el nombre de una actividad/alojamiento que el texto del agente menciona SIN enlace, usando la URL REAL
+   * que devolvió el proveedor para esa opción (bloques estructurados). No inventa nada: solo enlaza nombres exactos (sin distinguir
+   * mayúsculas) de opciones que tienen URL http(s); no toca lo que ya es un enlace; enlaza la primera mención de cada nombre.
+   */
+  function enlazarNombres(texto, ultimos) {
+    var t = String(texto == null ? '' : texto);
+    if (!t || !ultimos || typeof ultimos !== 'object') return t;
+    var opciones = [];
+    ['actividades', 'hoteles'].forEach(function (tipo) {
+      (Array.isArray(ultimos[tipo]) ? ultimos[tipo] : []).forEach(function (b) {
+        (b && Array.isArray(b.opciones) ? b.opciones : []).forEach(function (o) {
+          var nombre = o && typeof o.nombre === 'string' ? o.nombre.trim() : '';
+          var url = o && typeof o.enlace === 'string' && /^https?:\/\//i.test(o.enlace) ? o.enlace : '';
+          if (nombre.length >= 5 && url && url.indexOf(')') === -1 && nombre.indexOf(']') === -1 && nombre.indexOf('[') === -1) opciones.push({ nombre: nombre, url: url });
+        });
+      });
+    });
+    if (!opciones.length) return t;
+    var protegidos = [], re = /\[[^\]]*\]\([^)]*\)|https?:\/\/[^\s)<>]+/g, m;
+    while ((m = re.exec(t))) protegidos.push([m.index, m.index + m[0].length]);
+    var enProtegido = function (a, b) { return protegidos.some(function (r) { return a < r[1] && b > r[0]; }); };
+    var bajo = t.toLowerCase(), elegidos = [], vistos = {};
+    opciones.sort(function (a, b) { return b.nombre.length - a.nombre.length; }).forEach(function (o) {
+      var clave = o.nombre.toLowerCase();
+      if (vistos[clave]) return;
+      var desde = 0, i;
+      while ((i = bajo.indexOf(clave, desde)) !== -1) {
+        var fin = i + clave.length;
+        if (!enProtegido(i, fin) && !elegidos.some(function (e) { return i < e.fin && fin > e.ini; })) {
+          elegidos.push({ ini: i, fin: fin, url: o.url, nombre: t.slice(i, fin) }); vistos[clave] = true; return;
+        }
+        desde = i + 1;
+      }
+    });
+    elegidos.sort(function (a, b) { return b.ini - a.ini; }).forEach(function (e) {
+      t = t.slice(0, e.ini) + '[' + e.nombre + '](' + e.url + ')' + t.slice(e.fin);
+    });
+    return t;
+  }
+
   global.MogavelConversacion = {
+    enlazarNombres: enlazarNombres,
+    enlazarTexto: inline,
     analizar: analizar,
     renderizar: renderizar,
     clasificarImporte: clasificarImporte,
     interpretarPresupuesto: interpretarPresupuesto,
-    interpretarItinerario: interpretarItinerario
+    interpretarItinerario: interpretarItinerario,
+    normalizarEncabezado: normalizarEncabezado,
+    sinAlmohadillas: sinAlmohadillas
   };
 })(typeof window !== 'undefined' ? window : globalThis);

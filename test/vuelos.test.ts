@@ -10,6 +10,10 @@ const vuelo = (price: number | undefined, extra: Record<string, unknown> = {}) =
   arrival_airport: { name: 'Miami', id: 'MIA', time: '2027-01-11 12:00' },
   duration: '9 h', stops: 0, flight_number: 'XX 100', ...extra,
 });
+// Un vuelo de regreso sale del destino y llega al origen (el sentido contrario): la búsqueda comprueba el aeropuerto real.
+const regreso = (price: number | undefined, extra: Record<string, unknown> = {}) => vuelo(price, {
+  departure_airport: { name: 'Miami', id: 'MIA', time: '2027-01-18 08:00' }, arrival_airport: { name: 'Madrid', id: 'MAD', time: '2027-01-18 20:00' }, ...extra,
+});
 const P = { origen: 'MAD', destino: 'MIA', fechaIda: '2027-01-11', fechaVuelta: '2027-01-18', pasajeros: 2 };
 const buscarCon = (porLlamada: Array<unknown>) => {
   const llamadas: any[] = [];
@@ -31,7 +35,7 @@ const porDireccion = (ida: unknown, vuelta: unknown) => async (params: any) => {
 };
 
 test('ida y vuelta con precio: combina y ordena por precio total', async () => {
-  const r = await buscarVuelosConEstado(P, { buscar: porDireccion([vuelo(300), vuelo(100)], [vuelo(200)]) });
+  const r = await buscarVuelosConEstado(P, { buscar: porDireccion([vuelo(300), vuelo(100)], [regreso(200)]) });
   assert.equal(r.estado, 'ok');
   assert.equal(r.vuelos.length, 2);
   assert.equal(r.vuelos[0].precioTotal, 300);
@@ -50,7 +54,7 @@ test('falla la vuelta: se conservan las opciones válidas de la ida, marcadas co
 });
 
 test('falla la ida: se conservan las de la vuelta, marcadas como solo vuelta', async () => {
-  const r = await buscarVuelosConEstado(P, { buscar: porDireccion(new Error('boom'), [vuelo(90)]) });
+  const r = await buscarVuelosConEstado(P, { buscar: porDireccion(new Error('boom'), [regreso(90)]) });
   assert.equal(r.estado, 'parcial');
   assert.deepEqual(r.direccionesConError, ['ida']);
   assert.equal(r.vuelos[0].tipo, 'Solo vuelta');
@@ -78,7 +82,7 @@ test('ambas responden vacías: sin_resultados sin error', async () => {
 });
 
 test('un tramo sin precio no se combina (no subestima el total)', async () => {
-  const r = await buscarVuelosConEstado(P, { buscar: porDireccion([vuelo(100)], [vuelo(undefined)]) });
+  const r = await buscarVuelosConEstado(P, { buscar: porDireccion([vuelo(100)], [regreso(undefined)]) });
   assert.ok(r.vuelos.every((v: any) => v.precioTotal > 0));
   assert.notEqual(r.vuelos[0]?.tipo, 'Ida y vuelta');
 });

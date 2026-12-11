@@ -96,6 +96,20 @@
     }
   }
 
+  /** Texto del panel vacío. En actividades distingue «no solicitadas» (el usuario no marcó ninguna) de «aún sin resultados»;
+   *  la búsqueda sin resultados y el error de proveedor los muestra render-datos.js con su propio aviso cuando llega el bloque. */
+  function textoVacio(t) {
+    if (t === 'actividades') {
+      var e = null;
+      try { e = global.MogavelEstado && global.MogavelEstado.leer(); } catch (_) { e = null; }
+      var a = e && e.formulario && e.formulario.actividades;
+      if (a && a.solicitadas === false) return 'No has pedido actividades para este viaje. Si quieres verlas, escríbelo en el chat (por ejemplo «añade actividades de cultura») o márcalas en el formulario de inicio.';
+    }
+    var u = global.MogavelCarga && global.MogavelCarga.ultimosEstados && global.MogavelCarga.ultimosEstados();
+    if (u && u[t] === 'no_ejecutada') return 'No se llegó a buscar esta categoría en esta ocasión. Pídela en el chat y la buscamos ahora.';
+    return VACIO[t];
+  }
+
   function actualizarContadores() {
     var sel = [];
     try { sel = (global.MogavelTripBuilder && global.MogavelTripBuilder.snapshot()) || []; } catch (_) { sel = []; }
@@ -108,7 +122,7 @@
       chip.dataset.sel = elegidos ? '1' : '0';
       chip.title = elegidos ? (elegidos + (elegidos === 1 ? ' seleccionado' : ' seleccionados')) : '';
       var vacio = $('panel-' + t);
-      vacio.dataset.vacio = VACIO[t];
+      vacio.dataset.vacio = textoVacio(t);
     });
     vigilarPanel();
   }
@@ -125,12 +139,61 @@
     observadorPanel.observe(panel);
   }
 
+  /** Bloques a pintar: los guardados (ya fusionados por tramo) de cada tipo que trae la respuesta; si no hay estado, los de la respuesta. */
+  function fusionados(resultados) {
+    var out = Object.assign({}, resultados);
+    var e = null;
+    try { e = global.MogavelEstado && global.MogavelEstado.leer(); } catch (_) { e = null; }
+    if (e && e.ultimos) TABS.forEach(function (t) {
+      if (Array.isArray(resultados[t]) && resultados[t].length && Array.isArray(e.ultimos[t]) && e.ultimos[t].length) out[t] = e.ultimos[t];
+    });
+    return out;
+  }
+
+  function actualizarDestinos() {
+    try { if (global.MogavelDestinos) global.MogavelDestinos.actualizar(); } catch (_) { /* el selector es una ayuda: no rompe los resultados */ }
+  }
+
+  /**
+   * Acciones de selección pedidas en el chat (resultados.acciones): las aplica trip-builder.js sobre la selección real y devuelve lo que
+   * pasó con cada una. Se refleja en una nota visible: nunca se da por hecho lo que no se pudo hacer.
+   */
+  function aplicarAcciones(resultados) {
+    var lista = resultados && resultados.acciones;
+    if (!Array.isArray(lista) || !lista.length) return [];
+    var tb = global.MogavelTripBuilder;
+    if (!tb || typeof tb.aplicarAcciones !== 'function') return [];
+    var hechos = tb.aplicarAcciones(lista);
+    actualizarContadores();
+    actualizarDestinos();
+    return hechos;
+  }
+
   function mostrar(nodos, panel) {
     panel.replaceChildren.apply(panel, nodos);
   }
 
-  /** Pinta las pestañas con una respuesta del agente. Devuelve { notas, hayPestanas } (lo que no es de ninguna pestaña). */
-  function aplicarRespuesta(texto) {
+  /**
+   * Pinta las pestañas con una respuesta del agente.
+   *  - Con `resultados` (datos estructurados de /api/chat) las tarjetas salen DIRECTAMENTE de los datos (render-datos.js); el
+   *    texto del modelo solo es la explicación. Solo se sustituyen las pestañas cuyos tipos traen bloques en esta respuesta.
+   *  - Sin `resultados` (estados guardados por versiones anteriores) se interpreta el markdown como antes.
+   * Devuelve { notas, hayPestanas, datos }.
+   */
+  function aplicarRespuesta(texto, resultados) {
+    if (resultados !== undefined && global.MogavelDatos) {
+      // Los bloques de una ruta multidestino se SUMAN a los ya mostrados (estado-busqueda.js los fusiona por tramo): se pinta lo
+      // acumulado de los tipos que trae esta respuesta, no solo lo nuevo. Sin tramos (un solo destino) es lo de siempre.
+      var visibles = fusionados(resultados);
+      var p = global.MogavelDatos.paneles(visibles);
+      var hay = false;
+      TABS.forEach(function (t) { if (p[t].length) { mostrar(p[t], $('panel-' + t)); hay = true; } });
+      actualizarContadores();
+      actualizarDestinos();
+      var acciones = aplicarAcciones(resultados);
+      var rs = null; try { rs = global.MogavelDatos.resumenDeBloques(resultados); } catch (_) { rs = null; }
+      return { notas: [], hayPestanas: hay, datos: true, acciones: acciones, resumen: rs };
+    }
     var staging = document.createElement('div');
     global.renderResultados(texto, staging);
     var partes = particionar(staging);
@@ -140,8 +203,31 @@
     // Los nodos recién insertados los decora trip-builder.js (MutationObserver sobre #results).
     return {
       notas: partes.notas,
-      hayPestanas: partes.resumen.length + partes.vuelos.length + partes.hoteles.length + partes.actividades.length > 0
+      hayPestanas: partes.resumen.length + partes.vuelos.length + partes.hoteles.length + partes.actividades.length > 0,
+      datos: false
     };
+  }
+
+  var RE_TITULO_RESULTADOS = /^\s{0,3}#{1,6}\s*(?:\d+[.)]\s*)?(?:\*\*)?\s*(vuelos?|alojamientos?|hoteles?|actividades|experiencias(?!\s+complementarias))\b/i;
+  function esTituloMd(l) { return /^\s{0,3}#{1,6}\s+\S/.test(l); }
+  /**
+   * Con datos estructurados, las listas de vuelos/alojamientos/actividades ya están en las tarjetas: se quitan del texto del
+   * modelo las secciones que las repitan (por si el modelo las escribe pese a las instrucciones). El resto se conserva íntegro.
+   */
+  function limpiarExplicacion(texto) {
+    var salida = [], saltando = false;
+    String(texto || '').replace(/\r\n?/g, '\n').split('\n').forEach(function (l) {
+      if (esTituloMd(l)) { saltando = RE_TITULO_RESULTADOS.test(l); if (saltando) return; }
+      // Dentro de una sección de resultados solo se descartan sus elementos (listas, tablas, sangrías, blancos); un párrafo
+      // de prosa que siga a la lista es explicación y se conserva.
+      if (saltando) {
+        if (!l.trim() || /^\s*([-*•]\s+|\d+[.)]\s+|\|)/.test(l) || /^\s{2,}\S/.test(l)) return;
+        saltando = false;
+      }
+      if (/^\s*Estado de actividades:/i.test(l)) return;
+      salida.push(l);
+    });
+    return salida.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
   /* ---------- Conversación cronológica: propuesta → petición del usuario → respuesta del agente ---------- */
@@ -186,11 +272,30 @@
    * gastronomía) con presentación propia y, además, el texto que no se reconoce, íntegro. Si la respuesta solo
    * actualiza pestañas y no trae texto adicional, se indica con una línea breve.
    */
+  /** Quita marcas de Markdown de título y negrita sin tocar los '#' o '*' que puedan ir dentro de una URL. */
+  function sinMarcas(l) {
+    var conv = global.MogavelConversacion;
+    if (conv && conv.sinAlmohadillas) return conv.sinAlmohadillas(l);
+    return String(l).replace(/^\s*#{1,6}\s*/, '').replace(/\*\*/g, '').trim();
+  }
+
+  /** Texto del agente con enlaces seguros (http/https, rel noopener): los enlaces del chat deben poder pulsarse. */
+  function conectarTexto(padre, linea) {
+    var conv = global.MogavelConversacion;
+    if (conv && conv.enlazarTexto) conv.enlazarTexto(document, padre, linea); else padre.appendChild(document.createTextNode(linea));
+  }
+
   function pintarAgente(texto, info) {
+    // Las menciones de actividades/alojamientos sin enlace se enlazan con la URL real del proveedor (nunca inventada).
+    try {
+      var est = global.MogavelEstado && global.MogavelEstado.leer();
+      if (global.MogavelConversacion && global.MogavelConversacion.enlazarNombres && est) texto = global.MogavelConversacion.enlazarNombres(texto, est.ultimos);
+    } catch (_) { /* sin estado: se pinta el texto tal cual */ }
     var d = entrada('conv-agente', 'Mogavel');
     var cuerpo = document.createElement('div');
     cuerpo.className = 'conv-cuerpo';
     var conv = global.MogavelConversacion;
+    if (info && info.datos) return pintarAgenteDatos(d, cuerpo, texto, info, conv);
     var frag = conv ? conv.renderizar(texto, { seleccion: nombresActividadesElegidas(), incluirTextoSuelto: !info.hayPestanas }) : null;
     var reconocidas = frag ? conv.analizar(texto).secciones.filter(function (s) { return s.tipo !== 'otro'; }) : [];
     var titulos = reconocidas.map(function (s) { return normalizar(s.titulo); }).filter(Boolean);
@@ -201,10 +306,10 @@
       // Respuesta de solo texto: lo no reconocido (introducción, notas, cierre) se muestra completo.
       var a = conv.analizar(texto), resto = [];   // la introducción ya la pinta renderizar(), antes de las secciones
       a.secciones.forEach(function (sec) { if (sec.tipo === 'otro') { resto.push(sec.titulo); resto = resto.concat(sec.lineas); } });
-      var limpio = resto.map(function (l) { return String(l).replace(/[#*]{1,3}/g, '').trim(); }).filter(Boolean);
+      var limpio = resto.map(function (l) { return sinMarcas(l); }).filter(Boolean);
       if (limpio.length) {
         var t = document.createElement('div'); t.className = 'cv-texto cv-resto';
-        limpio.forEach(function (l, i) { if (i) t.appendChild(document.createElement('br')); t.appendChild(document.createTextNode(l)); });
+        limpio.forEach(function (l, i) { if (i) t.appendChild(document.createElement('br')); conectarTexto(t, l); });
         cuerpo.appendChild(t);
       }
     } else {
@@ -217,6 +322,56 @@
     }
     if (!hayContenido && !cuerpo.childNodes.length) {
       // Solo se indica la actualización cuando responde a una petición del usuario (no tras la búsqueda inicial).
+      var respondeAPeticion = d.previousElementSibling && d.previousElementSibling.classList.contains('conv-usuario');
+      if (!info.hayPestanas || !respondeAPeticion) { d.remove(); return null; }
+      var n = document.createElement('p'); n.className = 'conv-actualizado';
+      n.textContent = 'He actualizado los resultados de las pestañas.';
+      cuerpo.appendChild(n);
+    }
+    d.appendChild(cuerpo);
+    return d;
+  }
+
+  /** Respuesta con datos estructurados: el texto del modelo es SOLO la explicación y se muestra completo. */
+  function pintarAgenteDatos(d, cuerpo, texto, info, conv) {
+    var limpio = limpiarExplicacion(texto);
+    var frag = conv && limpio ? conv.renderizar(limpio, { seleccion: nombresActividadesElegidas(), incluirTextoSuelto: true }) : null;
+    // Tarjetas con lo encontrado (destino, fechas, viajeros, estado, importes): antes que la explicación del modelo.
+    if (info.resumen && global.MogavelDatos && global.MogavelDatos.tarjetasResumen) {
+      var tb = global.MogavelTripBuilder, sel = [];
+      try { sel = tb && tb.snapshot ? tb.snapshot() : []; } catch (_) { sel = []; }
+      var tj = global.MogavelDatos.tarjetasResumen(info.resumen, sel, function (t) { activarPestana(t); var p = $('panel-' + t); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      if (tj) cuerpo.appendChild(tj);
+    }
+    if (frag) {
+      cuerpo.appendChild(frag);
+      conv.analizar(limpio).secciones.forEach(function (sec) {
+        if (sec.tipo !== 'otro') return;
+        var lineas = [sec.titulo].concat(sec.lineas).map(function (l) { return sinMarcas(l); }).filter(Boolean);
+        if (!lineas.length) return;
+        var t = document.createElement('div'); t.className = 'cv-texto cv-resto';
+        lineas.forEach(function (l, i) { if (i) t.appendChild(document.createElement('br')); conectarTexto(t, l); });
+        cuerpo.appendChild(t);
+      });
+    } else if (limpio) {
+      var t2 = document.createElement('div'); t2.className = 'cv-texto cv-resto';
+      limpio.split('\n').map(function (l) { return sinMarcas(l); }).filter(Boolean).forEach(function (l, i) {
+        if (i) t2.appendChild(document.createElement('br')); conectarTexto(t2, l);
+      });
+      cuerpo.appendChild(t2);
+    }
+    // Resultado REAL de los cambios de selección pedidos en el chat (lo que trip-builder.js pudo o no aplicar).
+    if (info.acciones && info.acciones.length) {
+      var ul = document.createElement('ul'); ul.className = 'mtb-acciones'; ul.setAttribute('role', 'status');
+      info.acciones.forEach(function (r) {
+        var li = document.createElement('li'); li.dataset.aplicada = r.aplicada ? 'true' : 'false';
+        var que = (r.accion === 'quitar' ? 'Quitado' : 'Elegido') + ': ' + (r.tipo === 'hotel' ? 'hotel' : 'actividad') + ' de ' + r.ciudad + (r.nombre ? ' (' + r.nombre + ')' : '');
+        li.textContent = r.aplicada ? '✓ ' + que + '.' : '✗ No se ha cambiado la selección de ' + r.ciudad + '. ' + (r.motivo || '');
+        ul.appendChild(li);
+      });
+      cuerpo.appendChild(ul);
+    }
+    if (!cuerpo.childNodes.length) {
       var respondeAPeticion = d.previousElementSibling && d.previousElementSibling.classList.contains('conv-usuario');
       if (!info.hayPestanas || !respondeAPeticion) { d.remove(); return null; }
       var n = document.createElement('p'); n.className = 'conv-actualizado';
@@ -272,15 +427,55 @@
     return message;
   }
 
-  async function consultarAgente(message, sessionId) {
+  /** Fechas de entrada/salida del formulario de «Solo hoteles», solo para la primera búsqueda (en los seguimientos el usuario puede cambiarlas en texto libre). */
+  function fechasDeEstado(estado) {
+    var f = estado && estado.formulario;
+    return f && f.ida && f.vuelta ? { entrada: f.ida, salida: f.vuelta } : null;
+  }
+
+  /** Actividades elegidas en el formulario ({solicitadas, tipos, cualquiera}); viajan en la primera búsqueda y en cada seguimiento. */
+  function actividadesDeEstado(estado) {
+    var a = estado && estado.formulario && estado.formulario.actividades;
+    return a && typeof a === 'object' && Array.isArray(a.tipos) ? { solicitadas: !!a.solicitadas, tipos: a.tipos, cualquiera: !!a.cualquiera } : null;
+  }
+
+  /** Tipo de viaje del formulario («ida_vuelta» | «solo_ida»); solo existe con vuelo (Viaje completo y Solo vuelos). Viaja en CADA petición, también en los seguimientos. */
+  function tipoViajeDeEstado(estado) {
+    var t = estado && estado.formulario && estado.formulario.tipoViaje;
+    var modo = estado && estado.modo;
+    return (modo === 'complete' || modo === 'flights') && (t === 'solo_ida' || t === 'ida_vuelta') ? t : undefined;
+  }
+
+  var MODOS = { complete: 1, flights: 1, hotels: 1, activities: 1 };
+
+  /** El modo elegido en la portada (complete | flights | hotels | activities) viaja en CADA petición, también en los seguimientos. */
+  /** Datos del formulario que el servidor añade al mensaje de seguimiento (origen del viaje, fechas, viajeros): «desde Bogotá» no debe tomarse como origen. */
+  function viajeDeEstado(estado) {
+    var f = estado && estado.formulario;
+    if (!f || (estado.modo !== 'complete' && estado.modo !== 'flights')) return null;
+    var v = { origen: f.origen || '', ida: f.ida || '', vuelta: f.tipoViaje === 'solo_ida' ? '' : (f.vuelta || ''), viajeros: f.viajeros || '' };
+    return v.origen || v.ida || v.vuelta || v.viajeros ? v : null;
+  }
+
+  async function consultarAgente(message, sessionId, destinoSeleccionado, modo, fechas, actividades, busquedaInicial, tipoViaje, viaje) {
     var response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: conContextoDeSeleccion(message), sessionId: sessionId })
+      body: JSON.stringify(Object.assign(
+        { message: conContextoDeSeleccion(message), sessionId: sessionId },
+        MODOS[modo] ? { modo: modo } : {},
+        destinoSeleccionado ? { destinoSeleccionado: destinoSeleccionado } : {},
+        modo === 'hotels' && fechas && fechas.entrada && fechas.salida ? { fechas: { entrada: fechas.entrada, salida: fechas.salida } } : {},
+        modo !== 'flights' && modo !== 'hotels' && actividades ? { actividades: actividades } : {},
+        tipoViaje === 'solo_ida' || tipoViaje === 'ida_vuelta' ? { tipoViaje: tipoViaje } : {},
+        viaje ? { viaje: viaje } : {},
+        // Solo la primera búsqueda del formulario: el servidor completa entonces las categorías de «Viaje completo» que el agente omitiera.
+        busquedaInicial === true ? { busquedaInicial: true } : {}
+      ))
     });
     var data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Error en la búsqueda');
-    return data.response;
+    return { texto: typeof data.response === 'string' ? data.response : '', resultados: data.resultados, aviso: data.aviso || null };
   }
 
   function avisoEstado(html, esError) {
@@ -293,8 +488,34 @@
     return c;
   }
 
-  function terminarCarga(estado) {
-    if (global.MogavelCarga) global.MogavelCarga.terminar(estado.modo, conteosActuales());
+  /** El estado de cada categoría sale de los bloques de la respuesta, no del número de tarjetas (ver MogavelCarga.estadosDeRespuesta). */
+  function terminarCarga(estado, resultados) {
+    if (!global.MogavelCarga) return null;
+    var act = actividadesDeEstado(estado);
+    var conteos = conteosActuales();
+    var estados = global.MogavelCarga.estadosDeRespuesta(estado.modo, resultados, { conteos: conteos, actividadesSolicitadas: act ? act.solicitadas : undefined });
+    global.MogavelCarga.terminar(estado.modo, conteos, estados);
+    actualizarContadores();
+    return estados;
+  }
+
+  var PEDIR = {
+    vuelos: ['vuelos', 'Busca los vuelos de este viaje.'],
+    hoteles: ['alojamiento', 'Busca alojamiento para este viaje con las mismas fechas y viajeros.'],
+    actividades: ['actividades', 'Busca actividades en el destino de este viaje.']
+  };
+
+  /** Una categoría pedida que no llegó a ejecutarse NO se presenta como «sin resultados»: se avisa y se ofrece lanzarla. */
+  function avisarCategoriasOmitidas(estados, avisoPrevio) {
+    if (!estados) return;
+    var omitidas = Object.keys(PEDIR).filter(function (r) { return estados[r] === 'no_ejecutada'; });
+    if (!omitidas.length) return;
+    var botones = omitidas.map(function (r) { return '<button type="button" class="pedir-categoria" data-pedir="' + r + '">Buscar ' + PEDIR[r][0] + ' ahora</button>'; }).join(' ');
+    avisoEstado((avisoPrevio ? esc(avisoPrevio) + ' ' : '') + 'No se llegó a buscar ' + omitidas.map(function (r) { return PEDIR[r][0]; }).join(' ni ') + ' en esta ocasión (no es que no haya resultados). ' + botones, false);
+    omitidas.forEach(function (r) {
+      var b = document.querySelector('[data-pedir="' + r + '"]');
+      if (b) b.addEventListener('click', function () { $('chatMessage').value = PEDIR[r][1]; enviarSeguimiento(); });
+    });
   }
 
   async function lanzarBusqueda(estado) {
@@ -305,12 +526,14 @@
     // Se marca "en curso" ANTES de llamar: una recarga no repite la búsqueda (cada una consume créditos).
     global.MogavelEstado.marcarEnCurso();
     try {
-      var texto = await consultarAgente(estado.mensaje, estado.sessionId);
-      global.MogavelEstado.agregarRespuesta(texto);
-      pintarAgente(texto, aplicarRespuesta(texto));
+      // Primera petición: viaja también el destino elegido en el autocompletado (si lo hubo). Los seguimientos no lo repiten.
+      var turno = await consultarAgente(estado.mensaje, estado.sessionId, estado.formulario && estado.formulario.destinoSeleccionado, estado.modo, fechasDeEstado(estado), actividadesDeEstado(estado), true, tipoViajeDeEstado(estado), viajeDeEstado(estado));
+      global.MogavelEstado.agregarRespuesta(turno.texto, turno.resultados);
+      pintarAgente(turno.texto, aplicarRespuesta(turno.texto, turno.resultados));
       ajustarPestanaVacia();
-      avisoEstado('');
-      terminarCarga(estado);
+      avisoEstado(turno.aviso ? esc(turno.aviso) : '');
+      var estados = terminarCarga(estado, turno.resultados);
+      avisarCategoriasOmitidas(estados, turno.aviso);
     } catch (error) {
       if (global.MogavelCarga) global.MogavelCarga.fallar(estado.modo);
       global.MogavelEstado.marcarError(error.message);
@@ -341,12 +564,12 @@
     var burbuja = pintarUsuario(mensaje);
     burbuja.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     try {
-      var texto = await consultarAgente(mensaje, estado.sessionId);
-      global.MogavelEstado.agregarRespuesta(texto);
-      var respuestaNodo = pintarAgente(texto, aplicarRespuesta(texto));
+      var turno = await consultarAgente(mensaje, estado.sessionId, undefined, estado.modo, undefined, actividadesDeEstado(estado), false, tipoViajeDeEstado(estado), viajeDeEstado(estado));
+      global.MogavelEstado.agregarRespuesta(turno.texto, turno.resultados);
+      var respuestaNodo = pintarAgente(turno.texto, aplicarRespuesta(turno.texto, turno.resultados));
       if (respuestaNodo && respuestaNodo.scrollIntoView) respuestaNodo.scrollIntoView({ behavior: 'smooth', block: 'start' });
       ajustarPestanaVacia();
-      avisoEstado('');
+      avisoEstado(turno.aviso ? esc(turno.aviso) : '');
     } catch (error) {
       avisoEstado('Ha ocurrido un error: ' + esc(error.message), true);
     } finally {
@@ -387,13 +610,16 @@
       return;
     }
 
-    // Las pestañas se reconstruyen con las respuestas; la conversación, en el orden en que ocurrió.
-    var infos = estado.respuestas.map(aplicarRespuesta), k = infos.length - estado.mensajes.filter(function (m) { return m.tipo === 'agente'; }).length;
-    var idx = 0;
+    // Las pestañas se reconstruyen con los ÚLTIMOS datos guardados de cada tipo (estado.ultimos) y, para los mensajes de
+    // versiones anteriores sin datos, con el markdown como antes. La conversación, en el orden en que ocurrió.
+    if (estado.ultimos && global.MogavelDatos) aplicarRespuesta('', Object.assign({ version: 1, vuelos: [], hoteles: [], actividades: [] }, estado.ultimos));
     estado.mensajes.forEach(function (m) {
       if (m.tipo === 'usuario') pintarUsuario(m.texto);
       else if (m.tipo === 'propuesta') pintarPropuesta(m.items);
-      else if (m.tipo === 'agente') { var info = infos[k + idx] || { notas: [], hayPestanas: false }; idx++; pintarAgente(m.texto, info); }
+      else if (m.tipo === 'agente') {
+        var info = m.datos ? { notas: [], hayPestanas: !!m.hayDatos, datos: true, resumen: m.resumen || null } : aplicarRespuesta(m.texto);
+        pintarAgente(m.texto, info);
+      }
     });
     var props = $('conversacion').querySelectorAll('.conv-propuesta');
     if (props.length) props[props.length - 1].id = 'mogavel-trip-review';
@@ -406,7 +632,7 @@
     else if (estado.estado === 'error') mostrarReintento('Ha ocurrido un error: ' + esc(estado.error || 'desconocido'), estado, true);
   }
 
-  global.MogavelResultados = { particionar: particionar, aplicarRespuesta: aplicarRespuesta, activarPestana: activarPestana, mostrarPropuesta: mostrarPropuesta };
+  global.MogavelResultados = { particionar: particionar, aplicarRespuesta: aplicarRespuesta, limpiarExplicacion: limpiarExplicacion, activarPestana: activarPestana, mostrarPropuesta: mostrarPropuesta };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
   else iniciar();

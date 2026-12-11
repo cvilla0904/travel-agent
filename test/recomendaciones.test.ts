@@ -19,10 +19,11 @@ const sha = (f: string) => crypto.createHash('sha256').update(fs.readFileSync(pa
 
 const ORDEN = ['/toscana.html', '/colombia.html', '/jordania.html', '/corcega.html', '/viena.html', '/rajastan.html', '/sarajevo.html'];
 
-test('las tres páginas existentes no han cambiado (byte a byte)', () => {
-  assert.equal(sha('toscana.html'), '78b9c7da4f9a86dc563240cc4983dbea1c2a5d064c1ad298509da22e3b0da5b9');
-  assert.equal(sha('jordania.html'), '135550ed062feac60e61e83175fc9fc326041345c08a681b04172b1cd535f2be');
-  assert.equal(sha('viena.html'), 'f1d9e9d73845e188d63226cb2893d4cb984cec3be902619dafa3e22dd35c7ede');
+// Huellas actualizadas solo por la integración del logotipo (cabecera + favicon); el contenido de las tres páginas no cambia.
+test('las tres páginas existentes no han cambiado salvo la marca (byte a byte)', () => {
+  assert.equal(sha('toscana.html'), 'd76c88a42a154d02da5ea7c95ddeb39d9d81c31a750229825256d7c44dd6f2ea');
+  assert.equal(sha('jordania.html'), 'f3bf22c1c264469e175012b6ec91d0093a56d77636e9f6f837c681cd2e094c05');
+  assert.equal(sha('viena.html'), '635b546d2890766b51ad2172339164fcd0acabdf7ca7cd64870bbb4ff986e451');
 });
 
 test('index: siete tarjetas mezcladas, con duración, título, resumen y «Descúbrelo al detalle»', () => {

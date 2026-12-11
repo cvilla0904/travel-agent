@@ -19,6 +19,35 @@
     try { return global.sessionStorage || null; } catch (_) { return null; }
   }
 
+  // Las imágenes no se usan en las tarjetas: no ocupan espacio en sessionStorage.
+  function quitarImagenes(bloques) {
+    return bloques.map(function (b) {
+      return Object.assign({}, b, { opciones: (b.opciones || []).map(function (o) { var c = Object.assign({}, o); delete c.imagen; return c; }) });
+    });
+  }
+
+  /**
+   * Fusiona los bloques de una respuesta con los ya guardados. Sin tramos (un solo destino, vuelos) la respuesta SUSTITUYE a los
+   * anteriores, como siempre. Con tramos de una ruta multidestino (bloque.tramo.id = «<rutaId>:<orden>»), cada bloque sustituye
+   * solo al de SU tramo y los de las demás ciudades se conservan; si cambia la ruta (otro rutaId) se descartan los de la anterior.
+   */
+  function fusionarBloques(previos, nuevos) {
+    var conTramo = function (b) { return b && b.tramo && b.tramo.id; };
+    if (!Array.isArray(nuevos) || !nuevos.some(conTramo)) return nuevos;
+    var ruta = nuevos.filter(conTramo)[0].tramo.rutaId;
+    var mapa = {};
+    (Array.isArray(previos) ? previos : []).forEach(function (b) { if (conTramo(b) && b.tramo.rutaId === ruta) mapa[b.tramo.id] = b; });
+    nuevos.forEach(function (b) { if (conTramo(b) && b.tramo.rutaId === ruta) mapa[b.tramo.id] = b; });
+    return Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) { return (a.tramo.orden || 0) - (b.tramo.orden || 0); });
+  }
+
+  /** Ruta (rutaId) a la que pertenecen unos bloques de hoteles/actividades; '' = un solo destino; null = no hay bloques. */
+  function rutaDe(bloques) {
+    if (!Array.isArray(bloques) || !bloques.length) return null;
+    var b = bloques.filter(function (x) { return x && x.tramo && x.tramo.id; })[0];
+    return b ? String(b.tramo.rutaId || '') : '';
+  }
+
   function crear(almacen) {
     function leer() {
       try {
@@ -72,14 +101,45 @@
         return escribir(d);
       },
 
-      /** Añade una respuesta del agente (la primera o las de seguimiento) y marca la búsqueda como completa. */
-      agregarRespuesta: function (texto) {
+      /**
+       * Añade una respuesta del agente (la primera o las de seguimiento) y marca la búsqueda como completa.
+       * `resultados` (datos estructurados de /api/chat): se conservan los ÚLTIMOS bloques de cada tipo en `ultimos`
+       * (una búsqueda posterior del mismo tipo los sustituye; un seguimiento sin búsquedas no los borra).
+       */
+      agregarRespuesta: function (texto, resultados) {
         var d = leer(); if (!d || typeof texto !== 'string') return false;
         d.respuestas.push(texto);
         if (d.respuestas.length > MAX_RESPUESTAS) d.respuestas = d.respuestas.slice(-MAX_RESPUESTAS);
-        d.mensajes.push({ tipo: 'agente', texto: texto, t: Date.now() });
+        var mensaje = { tipo: 'agente', texto: texto, t: Date.now() };
+        if (resultados && typeof resultados === 'object') {
+          mensaje.datos = true;
+          d.ultimos = d.ultimos || {};
+          try { var rs = global.MogavelDatos && global.MogavelDatos.resumenDeBloques(resultados); if (rs) mensaje.resumen = rs; } catch (_) { /* sin resumen: solo se pierde la tarjeta */ }
+          // Cambio de ruta (otro rutaId, o de varios destinos a uno solo): lo que quedaba de la ruta anterior NO se mezcla con la
+          // nueva — ni los demás tipos de resultado ni los vuelos de aquel viaje (si esta respuesta trae vuelos, sustituyen).
+          var entrante = rutaDe(resultados.hoteles); if (entrante === null) entrante = rutaDe(resultados.actividades);
+          if (entrante !== null) {
+            var previa = rutaDe(d.ultimos.hoteles); if (previa === null) previa = rutaDe(d.ultimos.actividades);
+            if (previa !== null && previa !== entrante) {
+              d.ultimos = {}; d.tramoActivo = null; d.revisadas = {};
+            }
+          }
+          ['vuelos', 'hoteles', 'actividades'].forEach(function (tipo) {
+            var bloques = resultados[tipo];
+            if (Array.isArray(bloques) && bloques.length) { d.ultimos[tipo] = fusionarBloques(d.ultimos[tipo], quitarImagenes(bloques)); mensaje.hayDatos = true; }
+          });
+        }
+        d.mensajes.push(mensaje);
         if (d.mensajes.length > MAX_MENSAJES) d.mensajes = d.mensajes.slice(-MAX_MENSAJES);
         d.estado = 'completa'; d.error = null;
+        return escribir(d);
+      },
+
+      /** Destino (tramo) que se está viendo y destinos ya revisados, para recuperarlos tras recargar. */
+      fijarTramoActivo: function (id) {
+        var d = leer(); if (!d) return false;
+        d.tramoActivo = id || null;
+        if (id) { d.revisadas = d.revisadas || {}; d.revisadas[id] = true; }
         return escribir(d);
       },
 
@@ -122,5 +182,6 @@
 
   var api = crear(almacenPorDefecto());
   api.crear = crear;
+  api.fusionarBloques = fusionarBloques;
   global.MogavelEstado = api;
 })(typeof window !== 'undefined' ? window : globalThis);
