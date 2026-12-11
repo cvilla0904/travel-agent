@@ -163,6 +163,7 @@
    */
   function montar(opciones) {
     var inIda = opciones.ida, inVuelta = opciones.vuelta, cont = opciones.contenedor, ancla = opciones.ancla || inIda;
+    var anclaArriba = opciones.anclaArriba || null; // elemento por encima del cual se abre hacia arriba (p. ej. la fila de «Solo ida», que no debe quedar tapada)
     var op = { hoy: opciones.hoy || hoyIso(), soloIda: !!opciones.soloIda, minNoches: opciones.minNoches || 0 };
     var estado = { ida: '', vuelta: '', fase: 'ida' };
     var abierto = false, hover = '';
@@ -277,8 +278,45 @@
       var ancho = Math.min(anchoCont, dosMeses() ? 640 : anchoCont);
       raiz.style.width = ancho + 'px';
       raiz.style.top = (ref.offsetTop + ref.offsetHeight + 8) + 'px';
+      raiz.style.bottom = 'auto';
       var izq = dosMeses() ? Math.max(0, Math.min(ref.offsetLeft, anchoCont - ancho)) : 0;
       raiz.style.left = izq + 'px';
+    }
+
+    /**
+     * Posición vertical según el espacio REAL de la ventana (se llama con el calendario ya pintado, para conocer su alto):
+     *  - cabe debajo del campo → debajo (comportamiento de siempre);
+     *  - no cabe debajo pero sí encima → se abre hacia arriba, anclado por su borde inferior (no se mueve al cambiar de mes);
+     *  - no cabe en ninguno → se queda debajo y se desplaza la página lo justo para verlo entero sin perder de vista el campo.
+     * Si la propia ventana es más baja que el calendario, el CSS (max-height + scroll interno) garantiza llegar a días y «Listo».
+     */
+    function ajustarVertical() {
+      if (!abierto) return;
+      var ref = ancla.closest ? (ancla.closest('label') || ancla) : ancla;
+      var margen = 8, alto = raiz.offsetHeight;
+      var vh = global.innerHeight || document.documentElement.clientHeight;
+      var r = ref.getBoundingClientRect();
+      var tope = anclaArriba && cont.contains(anclaArriba) ? anclaArriba : ref; // la ventana subida acaba justo sobre este elemento
+      var rt = tope.getBoundingClientRect();
+      var debajo = vh - r.bottom - margen * 2, encima = rt.top - margen * 2;
+      var arriba = false;
+      raiz.style.top = (ref.offsetTop + ref.offsetHeight + margen) + 'px';
+      raiz.style.bottom = 'auto';
+      raiz.classList.remove('cal-arriba');
+      if (alto > debajo && encima > debajo) {
+        arriba = alto <= encima;
+        if (arriba) {
+          raiz.style.top = 'auto';
+          raiz.style.bottom = (cont.clientHeight - (tope === ref ? ref.offsetTop : tope.offsetTop) + margen) + 'px';
+          raiz.classList.add('cal-arriba');
+        }
+      }
+      if (!arriba && alto > debajo) {
+        // Ni arriba ni abajo caben enteros: se baja la página lo necesario (el campo sigue visible) y se vuelve a medir.
+        var caja = raiz.getBoundingClientRect();
+        var delta = Math.min(caja.bottom - (vh - margen), r.top - margen);
+        if (delta > 0 && typeof global.scrollBy === 'function') global.scrollBy(0, delta);
+      }
     }
 
     function abrir(fase) {
@@ -290,6 +328,7 @@
       raiz.hidden = false;
       posicionar();
       pintar();
+      ajustarVertical();
     }
 
     function cerrar() {
@@ -380,7 +419,7 @@
       var incoherente = revisarCoherencia();
       if (abierto) { pintar(); if (incoherente) resumen.textContent = 'La fecha de vuelta no puede ser anterior a la fecha de ida.'; }
     });
-    global.addEventListener('resize', function () { if (abierto) { posicionar(); pintar(); } });
+    global.addEventListener('resize', function () { if (abierto) { posicionar(); pintar(); ajustarVertical(); } });
 
     sincronizarLimites();
 
