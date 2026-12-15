@@ -851,7 +851,7 @@ const calcularPresupuesto = tool({
     'calcular_presupuesto',
 
   description:
-    'Calcula exactamente el coste total del viaje y el presupuesto restante.',
+    'Suma los importes dados (vuelos de itinerarios completos, alojamiento, actividades ya multiplicadas por viajeros) y calcula el restante respecto al presupuesto máximo indicado por la persona.',
 
   parameters: {
     type: 'object',
@@ -909,6 +909,10 @@ const calcularPresupuesto = tool({
       presupuestoTotal: number;
     };
 
+    for (const [k, v] of Object.entries({ vuelos, alojamiento, actividades, presupuestoTotal })) {
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new Error(`Importe no válido en «${k}»: debe ser un número ≥ 0. No inventes importes: usa solo los que devolvieron las herramientas.`);
+    }
+
     const total =
       vuelos +
       alojamiento +
@@ -925,6 +929,8 @@ const calcularPresupuesto = tool({
       presupuestoTotal,
       total,
       restante,
+      noIncluye: ['Transporte entre ciudades y traslados', 'Comidas y bebidas', 'Otros gastos (seguros, propinas, compras…)'],
+      nota: 'Referencia con los importes dados, no coste final. El total de vuelos debe ser de itinerarios COMPLETOS (nunca un solo sentido presentado como viaje); las actividades se cuentan por persona × viajeros.',
     };
   },
 });
@@ -1396,6 +1402,13 @@ export const travelAgent = new Agent({
       de cada destino; suma solo el total de la estancia, nunca noche y total a la vez.
     - Diferencia importes publicados por el proveedor de estimaciones ("desde").
     - Marca las actividades gratuitas y las de precio pendiente (no suman).
+    - En vuelos suma SOLO itinerarios completos (ida y vuelta o itinerario abierto con
+      ambos sentidos); una opción de un solo sentido de una búsqueda de ida y vuelta es
+      información parcial y no entra en el total.
+    - Vuelos y alojamiento son totales del grupo; el importe de una actividad es POR PERSONA:
+      multiplícalo por el número de viajeros antes de sumarlo y dilo.
+    - Un alojamiento cuyas fechas cambiaron al modificar la ruta NO conserva su precio:
+      está pendiente de volver a buscarse y no se suma.
     - Indica que NO incluye transporte entre ciudades, comidas ni otros gastos.
     - No muestres saldo ni dinero restante si el usuario no ha dado un presupuesto máximo,
       y no presentes el total conocido como coste final.

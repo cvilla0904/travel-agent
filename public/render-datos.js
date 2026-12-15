@@ -134,6 +134,7 @@
     var soloUnSentido = pedidoIdaYVuelta !== false && v.esIdaVuelta === false && (v.tipo === 'Solo ida' || v.tipo === 'Solo vuelta');
     var tramoUnico = soloUnSentido ? (v.tipo === 'Solo vuelta' ? 'vuelta' : 'ida') : null;
     // Información parcial de una búsqueda de ida y vuelta: se muestra, pero NO se puede elegir para el viaje (no es una opción completa).
+    card.dataset.viajeros = String(viajeros || 1); card.dataset.tipoVuelo = v.tipo || '';
     if (!tramoUnico) marcar(card, 'flight', v.id, titulo);
     else { card.dataset.tramo = tramoUnico; card.classList.add('flight-parcial'); card.dataset.parcial = 'true'; }
     var main = el('div', 'flight-main');
@@ -512,6 +513,7 @@
     marcar(card, 'hotel', h.id, h.nombre);
     var consulta = bloque.consulta || {};
     card.dataset.entrada = consulta.fechaEntrada || ''; card.dataset.salida = consulta.fechaSalida || '';
+    if (num(consulta.adultos) !== null && consulta.adultos > 0) card.dataset.viajeros = String(consulta.adultos);
 
     var top = el('div', 'hotel-top');
     var main = el('div', 'hotel-main');

@@ -81,7 +81,7 @@
         var eq = m.equivalencias && m.equivalencias[it.tramo];
         if (!eq) return null;
         it = Object.assign({}, it, { tramo: eq.id, orden: eq.orden, rutaId: m.a });
-        if (eq.fechasCambiadas) it.aviso = AVISO_FECHAS;
+        if (eq.fechasCambiadas) { it.aviso = AVISO_FECHAS; if (it.kind === 'hotel') it.precioObsoleto = true; }
       } else {
         it = Object.assign({}, it, { rutaId: m.a });
         if (m.vueloAfectado) it.aviso = AVISO_VUELO;

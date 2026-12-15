@@ -88,3 +88,84 @@ test('propuesta en el navegador: un solo bloque de presupuesto, con total conoci
     if (cuenta.total !== null) assert.equal(cuenta.suma, cuenta.total);
   } finally { await t.cerrar(); }
 });
+
+/* ---------- Fase 2: coherencia ---------- */
+const vueloIV = { ...vuelo, viajeros: 2, tipoVuelo: 'Ida y vuelta' };
+
+test('actividades POR PERSONA × viajeros (los vuelos y el alojamiento ya son totales del grupo)', () => {
+  const r = P.calcular([vueloIV, tour]);
+  assert.equal(r.viajeros, 2);
+  assert.equal(r.actividades[0].importe, 50);
+  assert.equal(r.actividades[0].porPersona, 25);
+  assert.equal(r.total.valor, 1250); // 1200 vuelo (total del grupo) + 25 × 2
+  assert.equal(r.total.confirmado, 1200); assert.equal(r.total.estimado, 50);
+});
+
+test('sin nº de viajeros conocido: no se multiplica ni se inventa, y se avisa', () => {
+  const r = P.calcular([hotelBogota, tour]);
+  assert.equal(r.viajeros, null);
+  assert.equal(r.actividades[0].importe, 25);
+  assert.equal(r.actividadesSinViajeros, true);
+});
+
+test('el nº de viajeros lo da el alojamiento si no hay vuelo; gratuitas y pendientes no se multiplican', () => {
+  const r = P.calcular([{ ...hotelBogota, viajeros: 3 }, tour, gratis, sinPrecio]);
+  assert.equal(r.viajeros, 3);
+  assert.equal(r.actividades[0].importe, 75);
+  assert.deepEqual(r.actividades.slice(1).map((a: any) => a.clase), ['gratis', 'pendiente']);
+});
+
+test('alojamiento con fechas cambiadas por una revisión de ruta: su precio antiguo NO se suma (pendiente) y se explica', () => {
+  const viejo = { ...hotelBogota, precioObsoleto: true, aviso: 'Las fechas de este destino han cambiado' };
+  const r = P.calcular([vueloIV, viejo, { ...hotelCartagena, entrada: '2027-03-14', salida: '2027-03-18', precioNoche: 100, precioTotal: 400 }]);
+  assert.equal(r.alojamientos[0].clase, 'pendiente'); assert.equal(r.alojamientos[0].obsoleto, true);
+  assert.deepEqual(r.pendientes.map((p: any) => [p.nombre, !!p.obsoleto]), [['Hotel Centro', true]]);
+  assert.equal(r.total.valor, 1600); // vuelo 1200 + Cartagena 400; sin los 360 de las fechas anteriores
+});
+
+test('el vuelo indica su tipo (ida y vuelta / itinerario abierto) y el aviso de ruta; un solo sentido nunca llega aquí como «completo»', () => {
+  const r = P.calcular([{ ...vueloIV, tipoVuelo: 'Itinerario abierto / multidestino', aviso: 'La ruta cambió' }]);
+  assert.equal(r.vuelos[0].tipo, 'Itinerario abierto / multidestino');
+  assert.equal(r.vuelos[0].aviso, 'La ruta cambió');
+});
+
+test('migrarItem: un hotel con fechas cambiadas queda marcado con precio obsoleto; uno sin cambio de fechas, no', async () => {
+  const E = (globalThis as any).MogavelEstado ?? (await import('../public/estado-busqueda.js'), (globalThis as any).MogavelEstado);
+  const mig = [{ de: 'A', a: 'B', equivalencias: { 'A:1': { id: 'B:1', orden: 1, fechasCambiadas: false }, 'A:2': { id: 'B:3', orden: 3, fechasCambiadas: true } } }];
+  const h2 = E.migrarItem({ kind: 'hotel', rutaId: 'A', tramo: 'A:2' }, mig);
+  const h1 = E.migrarItem({ kind: 'hotel', rutaId: 'A', tramo: 'A:1' }, mig);
+  const a2 = E.migrarItem({ kind: 'activity', rutaId: 'A', tramo: 'A:2' }, mig);
+  assert.equal(h2.precioObsoleto, true); assert.equal(h1.precioObsoleto, undefined); assert.equal(a2.precioObsoleto, undefined);
+});
+
+test('herramienta calcular_presupuesto: rechaza importes no válidos y recuerda lo no incluido', async () => {
+  const src = fs.readFileSync(path.join(root, 'src/index.ts'), 'utf8');
+  assert.match(src, /Importe no válido en/);
+  assert.match(src, /noIncluye: \['Transporte entre ciudades/);
+});
+
+test('NAVEGADOR: el presupuesto muestra «× 2 viajeros» y el alojamiento obsoleto como pendiente', { skip: omitir }, async () => {
+  const b = await chromium.launch(EXEC ? { executablePath: EXEC } : {});
+  try {
+    const p = await b.newPage(); await p.addInitScript('window.__name = (f) => f;');
+    await p.setContent('<!doctype html><body></body>');
+    await p.addScriptTag({ path: path.join(root, 'public/presupuesto-viaje.js') });
+    const txt = await p.evaluate((items: any) => (globalThis as any).MogavelPresupuesto.renderizar(document, items).textContent, [vueloIV, tour, { ...hotelBogota, precioObsoleto: true }]);
+    assert.match(txt, /× 2 viajeros/);
+    assert.match(txt, /Total pendiente/);
+    assert.match(txt, /no se suma/);
+    assert.match(txt, /Ida y vuelta · Total del itinerario/);
+  } finally { await b.close(); }
+});
+
+test('NAVEGADOR (flujo real): la selección guarda viajeros y tipo de vuelo y la actividad se multiplica por los 2 viajeros', { skip: omitir }, async () => {
+  const { p, cerrar } = await propuesta();
+  try {
+    const sel = await p.evaluate(() => JSON.parse(sessionStorage.getItem('mogavel:trip-selection:v2') || '{}'));
+    assert.equal(sel.flight.viajeros, 2);
+    assert.ok(sel.flight.tipoVuelo, 'el vuelo conserva su tipo');
+    const txt = await p.textContent('#conversacion .conv-propuesta .pv-presu');
+    assert.match(txt!, /× 2 viajeros|Gratuita/, 'la actividad elegida se cuenta por los 2 viajeros (o es gratuita)');
+    assert.doesNotMatch(txt!, /nº de viajeros no conocido/);
+  } finally { await cerrar(); }
+});

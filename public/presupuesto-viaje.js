@@ -8,6 +8,9 @@
  *    precio por noche cuando no hay total). Las actividades gratuitas y las de precio pendiente se identifican aparte.
  *  - No se suman monedas distintas ni importes sin moneda confirmada: sin total conjunto, subtotales por moneda.
  *  - Nunca hay «saldo disponible» (no se conoce un presupuesto máximo) y el total conocido no se presenta como coste final.
+ *  - Vuelos y alojamiento son totales del grupo; el importe de una actividad es POR PERSONA: se multiplica por el nº de viajeros solo si
+ *    se conoce (lo trae el vuelo o el alojamiento elegido); si no se conoce, no se inventa y se avisa.
+ *  - Un alojamiento cuyas fechas cambiaron al modificar la ruta conserva el precio de las fechas anteriores: NO se suma (pendiente).
  *  - Siempre se listan los conceptos NO incluidos (transporte entre ciudades, comidas, otros gastos).
  * Script clásico: expone `MogavelPresupuesto` { calcular, renderizar }. No inventa datos.
  */
@@ -36,7 +39,8 @@
    */
   function calcular(items) {
     var lista = (items || []).filter(Boolean);
-    var r = { vuelos: [], alojamientos: [], actividades: [], pendientes: [], subtotales: {}, monedaSinConfirmar: false, total: null, monedas: [], noIncluido: NO_INCLUIDO.slice(), ciudades: 0 };
+    var r = { vuelos: [], alojamientos: [], actividades: [], pendientes: [], subtotales: {}, monedaSinConfirmar: false, total: null, monedas: [], noIncluido: NO_INCLUIDO.slice(), ciudades: 0, viajeros: null, actividadesSinViajeros: false };
+    lista.forEach(function (x) { if (r.viajeros === null && (x.kind === 'flight' || x.kind === 'hotel') && num(x.viajeros) !== null && x.viajeros > 0) r.viajeros = Math.round(x.viajeros); });
     function sumar(mon, clase, v) {
       var m = r.subtotales[mon] || (r.subtotales[mon] = { confirmado: 0, estimado: 0 });
       m[clase] = redondear(m[clase] + v);
@@ -48,9 +52,10 @@
       if (x.kind === 'flight') {
         if (!p || num(p.value) === null || p.value <= 0) { r.pendientes.push({ kind: 'vuelo', nombre: x.name }); return; }
         var mv = moneda(p.currency); if (!mv) r.monedaSinConfirmar = true; else sumar(mv, 'confirmado', p.value);
-        r.vuelos.push({ nombre: x.name, importe: p.value, moneda: mv, clase: 'confirmado' });
+        r.vuelos.push({ nombre: x.name, importe: p.value, moneda: mv, clase: 'confirmado', tipo: x.tipoVuelo || null, aviso: x.aviso || null });
       } else if (x.kind === 'hotel') {
         var mon = moneda(x.moneda) || (p && moneda(p.currency));
+        if (x.precioObsoleto) { r.pendientes.push({ kind: 'alojamiento', nombre: x.name, ciudad: x.ciudad || null, obsoleto: true }); r.alojamientos.push({ nombre: x.name, ciudad: x.ciudad || null, noches: noches(x.entrada, x.salida), porNoche: null, total: null, moneda: mon, clase: 'pendiente', obsoleto: true, aviso: x.aviso || null }); return; }
         var n = noches(x.entrada, x.salida);
         var porNoche = num(x.precioNoche) || (p && p.basis === 'noche' ? num(p.value) : null);
         var total = num(x.precioTotal) || (p && p.basis === 'total' ? num(p.value) : null);
@@ -62,8 +67,12 @@
       } else {
         if (p && p.free) { r.actividades.push({ nombre: x.name, ciudad: x.ciudad || null, gratis: true, importe: 0, moneda: null, clase: 'gratis' }); return; }
         if (!p || num(p.value) === null || p.value <= 0) { r.pendientes.push({ kind: 'actividad', nombre: x.name, ciudad: x.ciudad || null }); r.actividades.push({ nombre: x.name, ciudad: x.ciudad || null, importe: null, moneda: null, clase: 'pendiente' }); return; }
-        var ma = moneda(p.currency); if (!ma) r.monedaSinConfirmar = true; else sumar(ma, 'estimado', p.value);
-        r.actividades.push({ nombre: x.name, ciudad: x.ciudad || null, importe: p.value, moneda: ma, clase: 'estimado', desde: p.basis === 'desde' });
+        var ma = moneda(p.currency);
+        var nv = r.viajeros && r.viajeros > 1 ? r.viajeros : 1;
+        if (r.viajeros === null) r.actividadesSinViajeros = true;
+        var importeTotal = redondear(p.value * nv);
+        if (!ma) r.monedaSinConfirmar = true; else sumar(ma, 'estimado', importeTotal);
+        r.actividades.push({ nombre: x.name, ciudad: x.ciudad || null, importe: importeTotal, porPersona: p.value, viajeros: nv, moneda: ma, clase: 'estimado', desde: p.basis === 'desde' });
       }
     });
     r.ciudades = Object.keys(ciudades).length;
@@ -104,7 +113,7 @@
     var s = el(doc, 'section', 'pv-presu'); s.setAttribute('aria-label', 'Presupuesto del viaje');
     var cab = el(doc, 'div', 'pv-cab'); cab.appendChild(el(doc, 'span', 'pv-kicker', 'PRESUPUESTO')); cab.appendChild(el(doc, 'h4', 'pv-titulo', 'Lo que sabemos hasta ahora')); s.appendChild(cab);
 
-    var gv = grupo(doc, 'Vuelos', r.vuelos.map(function (v) { return fila(doc, v.nombre, dinero(v.importe, v.moneda), 'Total del itinerario para todos los viajeros'); }));
+    var gv = grupo(doc, 'Vuelos', r.vuelos.map(function (v) { return fila(doc, v.nombre, dinero(v.importe, v.moneda), (v.tipo ? v.tipo + ' · ' : '') + 'Total del itinerario para todos los viajeros' + (v.aviso ? ' · ' + v.aviso : '')); }));
     if (gv) s.appendChild(gv);
     var ga = grupo(doc, 'Alojamiento por destino', r.alojamientos.map(function (a) {
       var etiqueta = etiquetaCon(a.ciudad, a.nombre);
@@ -112,6 +121,7 @@
       if (a.noches) partes.push(a.noches + (a.noches === 1 ? ' noche' : ' noches'));
       if (a.porNoche) partes.push(dinero(a.porNoche, a.moneda) + ' por noche');
       if (a.impuestos) partes.push('impuestos ' + a.impuestos);
+      if (a.obsoleto) return fila(doc, etiqueta, 'Total pendiente', 'El precio era de las fechas anteriores y no se suma: vuelve a buscar este destino', 'pv-pendiente');
       if (a.clase === 'pendiente') return fila(doc, etiqueta, 'Total pendiente', partes.join(' · ') || 'Sin total de estancia', 'pv-pendiente');
       return fila(doc, etiqueta, dinero(a.total, a.moneda), 'Total de la estancia' + (partes.length ? ' · ' + partes.join(' · ') : '') + (a.calculado ? ' · estimado (noches × precio por noche)' : ''), a.clase === 'estimado' ? 'pv-estimado' : '');
     }));
@@ -120,7 +130,8 @@
       var etiqueta = etiquetaCon(a.ciudad, a.nombre);
       if (a.clase === 'gratis') return fila(doc, etiqueta, 'Gratuita', null, 'pv-gratis');
       if (a.clase === 'pendiente') return fila(doc, etiqueta, 'Precio pendiente', null, 'pv-pendiente');
-      return fila(doc, etiqueta, dinero(a.importe, a.moneda), a.desde ? 'Precio «desde» por persona (estimación)' : 'Importe por persona', 'pv-estimado');
+      var base = a.desde ? 'Precio «desde» por persona (estimación)' : 'Importe por persona';
+      return fila(doc, etiqueta, dinero(a.importe, a.moneda), a.viajeros > 1 ? dinero(a.porPersona, a.moneda) + ' × ' + a.viajeros + ' viajeros' + (a.desde ? ' · «desde» (estimación)' : '') : (r.actividadesSinViajeros ? base + ' · nº de viajeros no conocido: no se ha multiplicado' : base), 'pv-estimado');
     }));
     if (gc) s.appendChild(gc);
 
@@ -139,6 +150,7 @@
     }
     s.appendChild(tot);
     if (r.pendientes.length) s.appendChild(el(doc, 'p', 'pv-aviso', 'Sin importe en el total: ' + r.pendientes.map(function (p) { return p.nombre; }).join(', ') + '.'));
+    if (r.actividadesSinViajeros && r.actividades.some(function (a) { return a.clase === 'estimado'; })) s.appendChild(el(doc, 'p', 'pv-aviso', 'Las actividades se cuentan por persona: elige vuelo o alojamiento para que se tenga en cuenta el número de viajeros.'));
     var no = el(doc, 'div', 'pv-noincl'); no.appendChild(el(doc, 'strong', null, 'No incluido'));
     var ul = el(doc, 'ul'); r.noIncluido.forEach(function (c) { ul.appendChild(el(doc, 'li', null, c)); }); no.appendChild(ul);
     s.appendChild(no);

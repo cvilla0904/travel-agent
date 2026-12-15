@@ -151,7 +151,7 @@
       // En /resultados.html la propuesta se inserta en su posición cronológica dentro de la conversación.
       const mostrarPropuesta = window.MogavelResultados && window.MogavelResultados.mostrarPropuesta;
       if (typeof mostrarPropuesta === 'function') {
-        mostrarPropuesta(items.map(x => ({ kind: x.kind, type: x.type, name: x.name, price: x.price, proveedor: x.proveedor || null, ciudad: x.ciudad || null, precioNoche: x.precioNoche || null, precioTotal: x.precioTotal || null, moneda: x.moneda || null, impuestosIncluidos: x.impuestosIncluidos === undefined ? null : x.impuestosIncluidos, entrada: x.entrada || null, salida: x.salida || null })));
+        mostrarPropuesta(items.map(x => ({ kind: x.kind, type: x.type, name: x.name, price: x.price, proveedor: x.proveedor || null, ciudad: x.ciudad || null, precioNoche: x.precioNoche || null, precioTotal: x.precioTotal || null, moneda: x.moneda || null, impuestosIncluidos: x.impuestosIncluidos === undefined ? null : x.impuestosIncluidos, entrada: x.entrada || null, salida: x.salida || null, viajeros: x.viajeros || null, tipoVuelo: x.tipoVuelo || null, aviso: x.aviso || null, precioObsoleto: x.precioObsoleto === true })));
       } else if (chatBox) {
         let review = document.getElementById('mogavel-trip-review');
         if (!review) {
@@ -421,7 +421,7 @@
               url:d.url||'',offerId:d.ofertaId||'',proveedor:d.proveedor||'',
               precioNoche:d.porNoche?Number(d.porNoche):null,precioTotal:d.total?Number(d.total):null,moneda:d.moneda||null,
               impuestosIncluidos:d.impuestos==='si'?true:d.impuestos==='no'?false:null,
-              entrada:card.dataset.entrada||'',salida:card.dataset.salida||'',condiciones:(c=>c?textOf(c):'')(card.querySelector('.hotel-cond'))||null};
+              entrada:card.dataset.entrada||'',salida:card.dataset.salida||'',viajeros:Number(card.dataset.viajeros)||null,condiciones:(c=>c?textOf(c):'')(card.querySelector('.hotel-cond'))||null};
             const boton=document.createElement('button');boton.type='button';boton.className='mtb-select mtb-select-oferta';
             boton.dataset.kind='hotel';boton.dataset.id=id;boton.dataset.oferta=item.offerId;boton.dataset.tramo=ctx.tramo;
             fila.appendChild(boton);refreshButton(boton);
@@ -436,6 +436,7 @@
         }
         let button=card.querySelector('.mtb-select'); if(button) return;
         const item={id,kind,type:labels[kind],name:titleOf(card,kind),price,url:externalUrlOf(card)};
+        if(kind==='flight'){item.viajeros=Number(card.dataset.viajeros)||null;item.tipoVuelo=card.dataset.tipoVuelo||'';}
         if(kind!=='flight'){item.tramo=ctx.tramo;item.ciudad=ctx.ciudad;item.orden=ctx.orden;item.rutaId=ctx.rutaId;} else item.rutaId=rutaActual();
         if(kind==='activity'&&card.dataset.proveedor) item.proveedor=card.dataset.proveedor;
         button=document.createElement('button');button.type='button';button.className='mtb-select';button.dataset.kind=kind;button.dataset.id=id;button.dataset.tramo=kind==='flight'?'':ctx.tramo;
