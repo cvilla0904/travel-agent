@@ -6,6 +6,8 @@ import { mensajeConDestinoSeleccionado } from '../src/services/destino-seleccion
 import { mensajeConDatosViaje, validarDatosViaje } from '../src/services/peticion-seguimiento.js';
 import { opcionesDeTurno, turnoChat } from '../src/services/chat-contrato.js';
 import { conTipoViaje, mensajeConTipoViaje, validarTipoViaje } from '../src/services/tipo-viaje.js';
+import { guardarResultados } from '../src/services/resultados-verificables.js';
+import { atenderPdf } from '../src/services/pdf-endpoint.js';
 import { claveModoSesion, resolverModo, validarModo, mensajeConActividades, mensajeConFechasHotel, validarActividades, validarFechasHotel } from '../src/services/modo-busqueda.js';
 
 const app = express();
@@ -71,6 +73,8 @@ app.post('/api/chat', async (req, res) => {
         { ex: SESSION_TTL_SECONDS },
       );
       await redis.set(claveModoSesion(sessionId), modo, { ex: SESSION_TTL_SECONDS });
+      // Índice de lo entregado a la web (importes incluidos): el PDF contrasta con él la selección que envía el navegador.
+      await guardarResultados(redis as any, sessionId, (turno.body as any)?.resultados).catch((e: unknown) => console.warn('No se pudo guardar el índice de resultados', e));
     }
 
     return res.status(turno.status).json(turno.body);
@@ -80,6 +84,21 @@ app.post('/api/chat', async (req, res) => {
     return res.status(500).json({
       error: error?.message ?? 'Error interno.',
     });
+  }
+});
+
+// PDF de la propuesta: la selección del navegador se valida en el servidor (src/services/pdf-viaje-validacion.ts).
+app.post('/api/pdf', async (req: any, res: any) => {
+  try {
+    const r = await atenderPdf(req.body, redis as any);
+    if (r.status !== 200 || !('pdf' in r)) return res.status(r.status).json({ error: (r as any).error });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${r.nombre}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).send(r.pdf);
+  } catch (error: any) {
+    console.error(error);
+    return res.status(500).json({ error: 'No se pudo generar el PDF.' });
   }
 });
 

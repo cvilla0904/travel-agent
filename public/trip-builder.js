@@ -113,12 +113,49 @@
       const ico = x.kind === 'flight' ? '✈' : x.kind === 'hotel' ? '▦' : '◇';
           return '<article class="mtr-card"><span class="mtr-icon" aria-hidden="true">' + ico + '</span><div class="mtr-copy"><small>' + esc(x.type) + '</small><strong>' + esc(x.name) + '</strong><span>' + esc(money(x.price)) + '</span></div><span class="mtr-check" aria-label="Incluido">✓</span></article>';
         }).join('') + '</div><div class="mtr-bottom"><div><small>Estado del viaje</small><strong>Propuesta · Sin reservar</strong></div><span>Los importes pendientes se confirmarán con el proveedor.</span></div>';
+    review.appendChild(botonPdf());
     // Presupuesto desglosado a partir de ESTA selección (misma fuente que el panel): una sola vez y sin mezclar «por noche» con totales.
     try {
       const P = window.MogavelPresupuesto;
       const nodo = P && P.renderizar(document, items);
       if (nodo) review.appendChild(nodo);
     } catch (_) { /* sin presupuesto desglosado: solo se pierde este bloque */ }
+  }
+
+  /* ---------- PDF de la propuesta ----------
+   * Solo se envía QUÉ se eligió (ids) y el contexto del viaje: nunca importes ni totales. El servidor los toma de los resultados
+   * que él mismo entregó (src/services/pdf-viaje-validacion.ts) y recalcula el presupuesto. */
+  function botonPdf() {
+    const caja = document.createElement('div'); caja.className = 'mtr-pdf';
+    caja.innerHTML = '<button type="button" class="mtr-pdf-btn">Descargar propuesta en PDF</button><p class="mtr-pdf-msg" role="status" aria-live="polite"></p>';
+    const btn = caja.querySelector('button'), msg = caja.querySelector('.mtr-pdf-msg');
+    btn.addEventListener('click', async () => {
+      msg.textContent = ''; msg.dataset.tipo = '';
+      const est = (window.MogavelEstado && window.MogavelEstado.leer && window.MogavelEstado.leer()) || null;
+      const f = (est && est.formulario) || {};
+      const items = allSelected();
+      if (!est || !est.sessionId) { msg.textContent = 'No se encuentra la sesión de esta búsqueda. Vuelve a buscar para crear el PDF.'; msg.dataset.tipo = 'error'; return; }
+      if (!items.length) { msg.textContent = 'Elige al menos un vuelo, alojamiento o actividad.'; msg.dataset.tipo = 'error'; return; }
+      if (!f.ida || !f.vuelta || f.tipoViaje === 'solo_ida') { msg.textContent = 'El PDF necesita las fechas de ida y de vuelta del viaje.'; msg.dataset.tipo = 'error'; return; }
+      const conCiudad = items.find(x => x.ciudad);
+      const cuerpo = {
+        version: 1, sessionId: est.sessionId,
+        viaje: { origen: f.origen || '', fechaIda: f.ida, fechaVuelta: f.vuelta, viajeros: parseInt(f.viajeros, 10) || null, rutaId: rutaActual() || '', destino: conCiudad ? conCiudad.ciudad : '' },
+        seleccion: items.map(x => ({ kind: x.kind, id: x.id, offerId: x.offerId || '', tramo: x.tramo || '', name: x.name })),
+      };
+      btn.disabled = true; const texto = btn.textContent; btn.textContent = 'Generando PDF…';
+      try {
+        const r = await fetch('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+        if (!r.ok) { let e = 'No se pudo generar el PDF.'; try { const j = await r.json(); if (j && j.error) e = j.error; } catch (_) {} throw new Error(e); }
+        const blob = await r.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'propuesta-mogavel.pdf'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        msg.textContent = 'PDF generado. Los importes se han verificado con los resultados de tu búsqueda.'; msg.dataset.tipo = 'ok';
+      } catch (e) { msg.textContent = e && e.message ? e.message : 'No se pudo generar el PDF.'; msg.dataset.tipo = 'error'; }
+      finally { btn.disabled = false; btn.textContent = texto; }
+    });
+    return caja;
   }
   function setupPanel() {
     if (panel?.isConnected) return;
@@ -203,7 +240,7 @@
       .flight-card>.mtb-select{grid-column:1/-1}
       .hotel-card>.mtb-select,.activity-card>.mtb-select{align-self:stretch;justify-self:stretch;flex-basis:100%}
       .mtb-continue:disabled{opacity:.6;cursor:wait}
-      .mtb-grupo{margin:10px 0 4px}.mtb-grupo-titulo{margin:0 0 4px;font:700 12px/1.2 Inter,sans-serif;letter-spacing:.9px;text-transform:uppercase;color:#d26c49}.mtb-aviso{display:block;margin-top:3px;color:#9a5a1f;font-size:11.5px;font-weight:600;line-height:1.35}.mtb-enlace{font-size:12px;font-weight:700;color:#203d60}.mtb-desglose{margin:8px 0 0;font-size:12px;color:#516176}.mtb-desglose[hidden]{display:none}
+      .mtb-grupo{margin:10px 0 4px}.mtb-grupo-titulo{margin:0 0 4px;font:700 12px/1.2 Inter,sans-serif;letter-spacing:.9px;text-transform:uppercase;color:#d26c49}.mtr-pdf{margin-top:14px}.mtr-pdf-btn{border:0;background:#142b48;color:#fff;border-radius:11px;padding:12px 18px;font:inherit;font-size:13px;font-weight:750;cursor:pointer}.mtr-pdf-btn:disabled{opacity:.6;cursor:wait}.mtr-pdf-msg{margin:8px 0 0;font-size:12px;color:#697789}.mtr-pdf-msg[data-tipo=error]{color:#9a3b1f;font-weight:650}.mtr-pdf-msg[data-tipo=ok]{color:#2f6b4f}.mtb-aviso{display:block;margin-top:3px;color:#9a5a1f;font-size:11.5px;font-weight:600;line-height:1.35}.mtb-enlace{font-size:12px;font-weight:700;color:#203d60}.mtb-desglose{margin:8px 0 0;font-size:12px;color:#516176}.mtb-desglose[hidden]{display:none}
       .mtb-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.mtb-head>div{display:grid;gap:3px}.mtb-head strong{font-size:18px;color:#142b48}.mtb-kicker{font-size:10px;letter-spacing:1.3px;color:#728498;font-weight:700}.mtb-head-total{font-size:12px;font-weight:700;color:#13864a}.mtb-head-total:empty{display:none}.mtb-close{border:1px solid #dce4ea;background:#fff;border-radius:8px;width:32px;height:32px;font-size:20px;color:#203d60;cursor:pointer}.mtb-items{display:grid;gap:10px}.mtb-item{display:flex;align-items:center;gap:11px;padding:13px;background:linear-gradient(110deg,#f5f8fa,#fff);border:1px solid #e7edf2;border-radius:13px;box-shadow:0 2px 8px #142b4808}.mtb-item-copy{display:grid;gap:3px}.mtb-item-icon{flex-basis:40px;height:40px;font-size:19px}.mtb-item span{font-size:13px}.mtb-item small{font-size:12px}.mtb-item-copy{flex:1;min-width:0}.mtb-item-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;background:#e8f0f4;border-radius:10px;font-size:16px}.mtb-item b{display:block;font-size:10px;letter-spacing:.35px;color:#718093;text-transform:uppercase}.mtb-item span{display:block;font-size:12px;font-weight:700;overflow-wrap:anywhere;line-height:1.35}.mtb-item small{display:block;color:#536b84;font-size:11px;font-weight:650;margin-top:3px}.mtb-remove{border:1px solid #ecd3d3;background:#fff;color:#a33;cursor:pointer;font-size:12px;font-weight:600;align-self:center;min-height:36px;min-width:44px;padding:6px 10px;border-radius:9px}.mtb-total{margin-top:14px;padding:13px;background:#f2f6f9;border:1px solid #e5ecf2;border-radius:12px;font-size:12px;color:#536b84}.mtb-total strong{display:block;color:#142b48;font-size:24px}.mtb-foot{font-size:10px;color:#778494;margin:8px 0}.mtb-continue{width:100%;padding:12px;border:0;border-radius:10px;background:#142b48;color:#fff;font-weight:700;cursor:pointer}.mtb-select{display:inline-flex;align-items:center;justify-content:center;margin-top:12px;padding:9px 13px;border:1px solid #203d60;border-radius:9px;background:#fff;color:#203d60;font-weight:700;cursor:pointer}.mtb-select[aria-pressed="true"]{background:#203d60;color:#fff}.mtb-collapsed .mtb-items,.mtb-collapsed .mtb-total,.mtb-collapsed .mtb-foot,.mtb-collapsed .mtb-continue{display:none}
       /* La cabecera con el control de plegar/desplegar se queda fija arriba del panel mientras se desplaza su contenido. */
       #mogavel-trip-builder .mtb-head{position:sticky;top:-17px;z-index:3;margin:-17px -17px 12px;padding:17px 17px 10px;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 1px 0 #e7edf2}

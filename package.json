@@ -32,10 +32,12 @@
     "@upstash/redis": "^1.39.0",
     "apify-client": "^2.25.0",
     "express": "^5.2.1",
+    "pdfkit": "^0.21.0",
     "zod": "^4.5.4"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
+    "@types/pdfkit": "^0.17.7",
     "playwright": "^1.65.1",
     "tsx": "^4.23.13",
     "typescript": "^7.0.2"

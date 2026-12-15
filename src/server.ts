@@ -5,6 +5,8 @@ import { mensajeConDestinoSeleccionado } from './services/destino-seleccionado.j
 import { mensajeConDatosViaje, validarDatosViaje } from './services/peticion-seguimiento.js';
 import { opcionesDeTurno, turnoChat } from './services/chat-contrato.js';
 import { conTipoViaje, mensajeConTipoViaje, validarTipoViaje } from './services/tipo-viaje.js';
+import { guardarResultados } from './services/resultados-verificables.js';
+import { atenderPdf } from './services/pdf-endpoint.js';
 import { resolverModo, validarModo, type ModoBusqueda, mensajeConActividades, mensajeConFechasHotel, validarActividades, validarFechasHotel } from './services/modo-busqueda.js';
 
 const app = express();
@@ -14,6 +16,8 @@ app.use(express.json());
 
 const sessions = new Map<string, MemorySession>();
 const modos = new Map<string, ModoBusqueda>();
+const memoria = new Map<string, unknown>();
+const almacenLocal = { get: async (k: string) => memoria.get(k) ?? null, set: async (k: string, v: unknown) => { memoria.set(k, v); } };
 
 app.post('/api/chat', async (req, res) => {
   try {
@@ -60,7 +64,7 @@ app.post('/api/chat', async (req, res) => {
       },
     ), opcionesDeTurno(req.body, modo, actividades.actividades, (mensaje) => run(agenteParaModo(modo), mensaje, { session }), userMessage)));
 
-    if (turno.status === 200) modos.set(sessionId, modo);
+    if (turno.status === 200) { modos.set(sessionId, modo); await guardarResultados(almacenLocal, sessionId, (turno.body as any)?.resultados).catch(() => {}); }
 
     return res.status(turno.status).json(turno.body);
   } catch (error: any) {
@@ -69,6 +73,19 @@ app.post('/api/chat', async (req, res) => {
     return res.status(500).json({
       error: error?.message ?? 'Error interno.',
     });
+  }
+});
+
+app.post('/api/pdf', async (req: any, res: any) => {
+  try {
+    const r = await atenderPdf(req.body, almacenLocal);
+    if (r.status !== 200 || !('pdf' in r)) return res.status(r.status).json({ error: (r as any).error });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${r.nombre}"`);
+    return res.status(200).send(r.pdf);
+  } catch (error: any) {
+    console.error(error);
+    return res.status(500).json({ error: 'No se pudo generar el PDF.' });
   }
 });
 
