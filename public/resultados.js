@@ -195,8 +195,9 @@
       actualizarContadores();
       actualizarDestinos();
       var acciones = aplicarAcciones(resultados);
+      var documentos = Array.isArray(resultados.documentos) ? resultados.documentos : [];
       var rs = null; try { rs = global.MogavelDatos.resumenDeBloques(resultados); } catch (_) { rs = null; }
-      return { notas: [], hayPestanas: hay, datos: true, acciones: acciones, resumen: rs };
+      return { notas: [], hayPestanas: hay, datos: true, acciones: acciones, documentos: documentos, resumen: rs };
     }
     var staging = document.createElement('div');
     global.renderResultados(texto, staging);
@@ -375,6 +376,8 @@
       });
       cuerpo.appendChild(ul);
     }
+    // «Quiero mi viaje en PDF» pedido en el chat: mismo mecanismo que el botón de la propuesta (pdf-viaje.js).
+    if (info.documentos && info.documentos.some(function (x) { return x && x.tipo === 'pdf'; }) && global.MogavelPdf) cuerpo.appendChild(global.MogavelPdf.entradaChat());
     if (!cuerpo.childNodes.length) {
       var respondeAPeticion = d.previousElementSibling && d.previousElementSibling.classList.contains('conv-usuario');
       if (!info.hayPestanas || !respondeAPeticion) { d.remove(); return null; }

@@ -65,8 +65,13 @@ export function generarPdfViaje(viaje: ViajeValidado, opc: OpcionesPdf = {}): Pr
 
 type Doc = InstanceType<typeof PDFDocument>;
 
+/** Los textos secundarios (hasta 10,5 pt) se reducen un 6 %; títulos y cifras destacadas conservan su tamaño. */
+const ESCALA_SECUNDARIO = 0.94;
+
 function construir(doc: Doc, v: ViajeValidado, opc: OpcionesPdf) {
   let y = 0;
+  const fontSizeOriginal = doc.fontSize.bind(doc);
+  (doc as any).fontSize = (s: number) => fontSizeOriginal(s <= 10.5 ? Math.round(s * ESCALA_SECUNDARIO * 10) / 10 : s);
   const limite = () => PH - M - PIE;
   const nuevaPagina = () => { doc.addPage(); doc.rect(0, 0, PW, PH).fill(C.white); y = M + 22; };
   const asegurar = (h: number) => { if (y + h > limite()) nuevaPagina(); };
@@ -118,11 +123,11 @@ function construir(doc: Doc, v: ViajeValidado, opc: OpcionesPdf) {
   const titulo = (n: number, t: string) => {
     asegurar(60);
     doc.font('Inter-B').fontSize(8.5).fillColor(C.orange).text(`SECCIÓN ${n}`, M, y, { characterSpacing: 1.8 });
-    y += 13;
+    y += 12;
     doc.font('Serif-B').fontSize(22).fillColor(C.navy).text(t, M, y, { width: CW });
-    y += 34;
+    y += 30;
     doc.rect(M, y - 2, 42, 3).fill(C.orange);
-    y += 14;
+    y += 10;
   };
   const subtitulo = (t: string) => { asegurar(30); texto(t, M, CW, { fuente: 'Serif-Sb', size: 13, color: C.navy, gap: 6 }); };
 
@@ -178,7 +183,7 @@ function construir(doc: Doc, v: ViajeValidado, opc: OpcionesPdf) {
   y += 92;
 
   // ================= 2. ITINERARIO DIARIO =================
-  nuevaPagina();
+  y += 14; asegurar(220);
   titulo(2, 'Itinerario diario');
   texto('Solo incluye lo que has elegido. Los horarios de vuelos y traslados dependen de cada reserva y no se han asignado aquí; los días sin actividades quedan como tiempo libre.', M, CW, { size: 9, color: C.muted, gap: 12 });
   const ROT: Record<BloqueDia['tipo'], { t: string; c: string }> = {
@@ -189,7 +194,7 @@ function construir(doc: Doc, v: ViajeValidado, opc: OpcionesPdf) {
   for (const d of v.itinerario.dias) {
     const bloqueH = (b: BloqueDia) => 4 + Math.max(14, altura(b.nombre, CW - 130, 'Inter-Sb', 9.5)) + (b.duracion ? 12 : 0) + (b.nota ? altura(b.nota, CW - 130, 'Inter', 8) + 2 : 0) + 4;
     const total = 30 + d.bloques.reduce((n, b) => n + bloqueH(b), 0) + 8;
-    asegurar(Math.min(total, 150));
+    asegurar(total <= 120 ? total : 90);
     if (d.ciudad !== ciudadPrev) {
       asegurar(44);
       doc.roundedRect(M, y, CW, 24, 5).fill(C.navy);
@@ -213,11 +218,11 @@ function construir(doc: Doc, v: ViajeValidado, opc: OpcionesPdf) {
       y = yy + 4;
     }
     doc.moveTo(M + 10, y).lineTo(M + CW, y).lineWidth(0.5).strokeColor(C.line).stroke();
-    y += 10;
+    y += 7;
   }
 
   // ================= 3. VUELOS =================
-  y += 10; asegurar(250); if (y > M + 40) y += 10;
+  y += 6; asegurar(250);
   titulo(3, 'Vuelos');
   if (!v.vuelo) {
     texto('No hay un vuelo elegido en esta propuesta.', M, CW, { color: C.muted, gap: 8 });
@@ -266,7 +271,7 @@ function construir(doc: Doc, v: ViajeValidado, opc: OpcionesPdf) {
   }
 
   // ================= 5. ACTIVIDADES =================
-  y += 14; asegurar(200);
+  y += 8; asegurar(200);
   titulo(5, 'Actividades');
   if (!v.actividades.length) texto('No hay actividades elegidas en esta propuesta.', M, CW, { color: C.muted });
   let ciudadAct = '';
@@ -294,7 +299,7 @@ function construir(doc: Doc, v: ViajeValidado, opc: OpcionesPdf) {
   }
 
   // ================= 6. PRESUPUESTO =================
-  nuevaPagina();
+  y += 12; asegurar(430);
   titulo(6, 'Presupuesto desglosado');
   texto('Cada importe se cuenta una sola vez y se distingue su naturaleza: PUBLICADO (precio que ofrece el proveedor), ESTIMACIÓN (precio «desde» o noches × precio por noche) y PENDIENTE (sin importe fiable: no se suma).', M, CW, { size: 9, color: C.muted, gap: 12 });
   const filaPres = (concepto: string, sub: string, estado: EstadoPrecio, importe: string, claro = false) => {
@@ -340,7 +345,7 @@ function construir(doc: Doc, v: ViajeValidado, opc: OpcionesPdf) {
   texto('El total conocido es una referencia, no el coste final del viaje: los importes se confirman con cada proveedor antes de reservar. No se muestra saldo disponible porque no se ha indicado un presupuesto máximo.', M, CW, { size: 8.5, color: C.muted });
 
   // ================= 7. INFORMACIÓN IMPORTANTE =================
-  y += 20;
+  y += 12;
   asegurar(220);
   titulo(7, 'Información importante');
   [
@@ -353,7 +358,7 @@ function construir(doc: Doc, v: ViajeValidado, opc: OpcionesPdf) {
 
   // ================= 8. VERIFICACIÓN =================
   const hayAvisos = v.avisos.length || v.noVerificados.length || v.rechazados.length;
-  y += 14;
+  y += 8;
   asegurar(150);
   titulo(8, 'Verificación de los datos');
   texto('Los importes de este documento no proceden del navegador: se han contrastado en el servidor con los resultados que Mogavel entregó en esta sesión, y el presupuesto se ha recalculado con los datos validados.', M, CW, { size: 9, color: C.muted, gap: 10 });

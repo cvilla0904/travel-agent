@@ -37,16 +37,16 @@ test('NAVEGADOR: «Descargar propuesta en PDF» envía ids y contexto, sin impor
     await p.click('#tab-hoteles'); await p.click('#panel-hoteles .multicity-section:not([hidden]) .hotel-offer .mtb-select >> nth=0');
     await p.click('#tab-actividades'); await p.click('#panel-actividades .multicity-section:not([hidden]) .activity-card .mtb-select >> nth=0');
     await p.click('#mogavel-trip-builder .mtb-continue');
-    await p.waitForSelector('#conversacion .conv-propuesta .mtr-pdf-btn');
+    await p.waitForSelector('#conversacion .conv-propuesta .mpdf-btn');
     // Sin fechas en el formulario guardado: el botón lo dice y NO llama al servidor.
     const fijar = (f: any) => p.evaluate((f2: any) => { const d = JSON.parse(sessionStorage.getItem('mogavel:search:v1')!); d.formulario = { ...(d.formulario || {}), ...f2 }; sessionStorage.setItem('mogavel:search:v1', JSON.stringify(d)); }, f);
     await fijar({ ida: '', vuelta: '' });
-    await p.click('.mtr-pdf-btn');
-    assert.match(await p.textContent('.mtr-pdf-msg') ?? '', /fechas de ida y de vuelta/);
+    await p.click('.mpdf-btn');
+    assert.match(await p.textContent('.mpdf-estado') ?? '', /fechas de ida y de vuelta/);
     assert.equal(cuerpo, null);
     // Con fechas: se envía.
     await fijar({ ida: '2027-03-10', vuelta: '2027-03-23', viajeros: '2', origen: 'Madrid' });
-    const [descarga] = await Promise.all([p.waitForEvent('download'), p.click('.mtr-pdf-btn')]);
+    const [descarga] = await Promise.all([p.waitForEvent('download'), p.click('.mpdf-btn')]);
     assert.match(descarga.suggestedFilename(), /\.pdf$/);
     assert.ok(cuerpo, 'se llamó a /api/pdf');
     const cu: any = cuerpo;

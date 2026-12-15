@@ -196,6 +196,8 @@ export interface ResultadosChat {
   actividades: BloqueActividades[];
   /** Solo presente cuando la persona pidió cambiar su selección desde el chat. */
   acciones?: AccionSeleccion[];
+  /** Documentos que la persona pidió en el chat (hoy solo el PDF del viaje). La web los genera con el mismo mecanismo que el botón de la propuesta. */
+  documentos?: Array<{ tipo: 'pdf' }>;
   /** Solo presente cuando la ruta se ha revisado (la web migra resultados y selecciones de lo que no cambió). */
   ruta?: RutaRevisada[];
 }
@@ -252,7 +254,7 @@ export function agruparBloques(bloques: Bloque[]): ResultadosChat {
 }
 
 export function sinResultados(r: ResultadosChat): boolean {
-  return !r.vuelos.length && !r.hoteles.length && !r.actividades.length && !r.acciones?.length && !r.ruta?.length;
+  return !r.vuelos.length && !r.hoteles.length && !r.actividades.length && !r.acciones?.length && !r.ruta?.length && !r.documentos?.length;
 }
 
 /* =========================================================

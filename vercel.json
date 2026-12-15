@@ -49,6 +49,10 @@
       "use": "@vercel/static"
     },
     {
+      "src": "public/pdf-viaje.js",
+      "use": "@vercel/static"
+    },
+    {
       "src": "public/destinos-ruta.js",
       "use": "@vercel/static"
     },
@@ -213,6 +217,10 @@
     {
       "src": "/presupuesto-viaje.js",
       "dest": "/public/presupuesto-viaje.js"
+    },
+    {
+      "src": "/pdf-viaje.js",
+      "dest": "/public/pdf-viaje.js"
     },
     {
       "src": "/destinos-ruta.js",

@@ -6,8 +6,9 @@ import { mensajeConDestinoSeleccionado } from '../src/services/destino-seleccion
 import { mensajeConDatosViaje, validarDatosViaje } from '../src/services/peticion-seguimiento.js';
 import { opcionesDeTurno, turnoChat } from '../src/services/chat-contrato.js';
 import { conTipoViaje, mensajeConTipoViaje, validarTipoViaje } from '../src/services/tipo-viaje.js';
+import { esPeticionPdf, respuestaPeticionPdf } from '../src/services/peticion-pdf.js';
 import { guardarResultados } from '../src/services/resultados-verificables.js';
-import { atenderPdf } from '../src/services/pdf-endpoint.js';
+import { atenderPdf, cabecerasPdf } from '../src/services/pdf-endpoint.js';
 import { claveModoSesion, resolverModo, validarModo, mensajeConActividades, mensajeConFechasHotel, validarActividades, validarFechasHotel } from '../src/services/modo-busqueda.js';
 
 const app = express();
@@ -33,6 +34,9 @@ app.post('/api/chat', async (req, res) => {
         error: 'Falta el identificador de sesión.',
       });
     }
+
+    // «Quiero mi viaje en PDF»: sin agente ni OpenAI; la web lo genera con el mismo mecanismo que el botón (peticion-pdf.ts).
+    if (esPeticionPdf(userMessage)) return res.status(200).json(respuestaPeticionPdf());
 
     // Modo de búsqueda (complete | flights | hotels | activities): validado aquí; si la web no lo envía se usa el de la sesión.
     const validacion = validarModo(req.body?.modo);
@@ -92,8 +96,7 @@ app.post('/api/pdf', async (req: any, res: any) => {
   try {
     const r = await atenderPdf(req.body, redis as any);
     if (r.status !== 200 || !('pdf' in r)) return res.status(r.status).json({ error: (r as any).error });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${r.nombre}"`);
+    for (const [k, val] of Object.entries(cabecerasPdf(r))) res.setHeader(k, val);
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).send(r.pdf);
   } catch (error: any) {
