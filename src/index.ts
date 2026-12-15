@@ -724,6 +724,11 @@ const buscarRecursosMultidestino = tool({
           enum: ['naturaleza', 'cultura', 'gastronomía', 'aventura'],
         },
       },
+      soloOrdenes: {
+        type: 'array',
+        items: { type: 'number' },
+        description: 'Opcional. Solo estas paradas por su número de orden en la ruta (úsalo cuando una ciudad aparece dos veces, p. ej. Bogotá al principio y al final). Tiene prioridad sobre soloCiudades.',
+      },
       soloCiudades: {
         type: 'array',
         items: { type: 'string' },
@@ -747,6 +752,7 @@ const buscarRecursosMultidestino = tool({
       adultos,
       tipos,
       soloCiudades,
+      soloOrdenes,
       incluir,
     } = input as {
       rutaId: string;
@@ -756,6 +762,7 @@ const buscarRecursosMultidestino = tool({
       adultos: number;
       tipos: string[];
       soloCiudades?: string[];
+      soloOrdenes?: number[];
       incluir?: TipoRecurso[];
     };
 
@@ -768,7 +775,7 @@ const buscarRecursosMultidestino = tool({
     // La ruta guardada es la fuente de verdad: ciudades, días y orden salen de ella, no de lo que repita el modelo.
     // Fechas, tramos, hoteles y actividades: recursos-multidestino.ts (probado con proveedores simulados).
     return buscarRecursosDeRuta(
-      { rutaId, ruta: rutaGuardada, fechaIda, fechaVuelta, adultos, tipos, ...(soloCiudades?.length ? { soloCiudades } : {}), ...(incluir?.length ? { incluir } : {}) },
+      { rutaId, ruta: rutaGuardada, fechaIda, fechaVuelta, adultos, tipos, ...(soloCiudades?.length ? { soloCiudades } : {}), ...(soloOrdenes?.length ? { soloOrdenes } : {}), ...(incluir?.length ? { incluir } : {}) },
       {
         // Una ejecución del actor por ciudad: misma configuración que la búsqueda individual (consulta, espera y tope de coste).
         buscarActividadesCiudad: (ciudad) => buscarActividadesApifyDetallado({ destino: ciudad }),

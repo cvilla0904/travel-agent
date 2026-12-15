@@ -19,7 +19,8 @@ export const PEDIDO = { rutaId: 'r-col', ruta: RUTA, fechaIda: '2027-03-10', fec
 
 export function clienteHoteles() {
   const llamadas: any[] = [];
-  let ultimo: any[] = [];
+  // Un dataset por ejecución (como Apify): con búsquedas simultáneas cada ciudad lee SUS filas, no las de la última que llamó.
+  const datasets = new Map<string, any[]>();
   const c = {
     actor: () => ({ call: async (input: any) => {
       llamadas.push(input);
@@ -28,16 +29,18 @@ export function clienteHoteles() {
       const consultada = String(input.searchQueries[0]).split(',')[0]!.trim();
       // Cada ciudad recibe SUS filas, con las fechas de SU tramo; el nombre lleva la ciudad para distinguirlas en las pruebas.
       const ciudad = clave === 'bogot' ? 'Bogotá' : clave === 'medell' ? 'Medellín' : clave === 'cartagena' ? 'Cartagena' : (q.includes('eje cafetero') ? 'Eje Cafetero' : consultada);
-      ultimo = COLOMBIA.filter((f) => String(f.searchQuery).toLowerCase().includes(clave))
+      const filas = COLOMBIA.filter((f) => String(f.searchQuery).toLowerCase().includes(clave))
         .map((f, i) => {
           const noches = Math.round((Date.parse(input.checkOutDate) - Date.parse(input.checkInDate)) / 86_400_000);
           const noche = 100 + i * 7; // precios simulados, distintos por hotel
           const oferta = (proveedor: string, n: number) => ({ provider: proveedor, nightlyPrice: n, totalStayPrice: n * noches, isOfficialSite: false, memberDeal: null, bookingUrl: `https://www.${proveedor.toLowerCase()}.test/${encodeURIComponent(ciudad)}/${i}` });
           return { ...f, name: `${ciudad} · ${f.name}`, checkInDate: input.checkInDate, checkOutDate: input.checkOutDate, nights: noches, bookingOptions: [oferta('Booking', noche), oferta('Expedia', noche + 3)] };
         });
-      return { id: `h${llamadas.length}`, status: 'SUCCEEDED', defaultDatasetId: 'd', usageTotalUsd: 0.01 };
+      const idEjecucion = `h${llamadas.length}`;
+      datasets.set(`d-${idEjecucion}`, filas);
+      return { id: idEjecucion, status: 'SUCCEEDED', defaultDatasetId: `d-${idEjecucion}`, usageTotalUsd: 0.01 };
     } }),
-    dataset: () => ({ listItems: async () => ({ items: ultimo }) }),
+    dataset: (id: string) => ({ listItems: async () => ({ items: datasets.get(id) ?? [] }) }),
     run: () => ({ abort: async () => {} }),
   };
   return { llamadas, deps: { apify: { crearCliente: () => c as any, token: 't', registrar: () => {}, env: {} } } };

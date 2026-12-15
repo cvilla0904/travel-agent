@@ -25,6 +25,14 @@ export interface RutaGuardada {
 
 /** Ciudades que se consultan a la vez como máximo (cada una es una ejecución del actor). */
 export const CONCURRENCIA_ACTIVIDADES = 4;
+/** Búsquedas (hoteles o actividades) en marcha a la vez en una ruta; el cupo común de Apify (apify-concurrencia.ts) las limita además. */
+export const CONCURRENCIA_BUSQUEDAS = 4;
+/**
+ * Ninguna búsqueda EMPIEZA pasado este tiempo desde que arranca la herramienta. Una búsqueda de hoteles espera hasta 90 s, la de
+ * actividades 45 s: lo que empieza a los 100 s termina a los ~190 s, dejando margen para el resto del turno (vuelos, respuesta del
+ * modelo) dentro de los 300 s de api/chat. Lo que no cabe se informa como pendiente, nunca como fallo.
+ */
+export const INICIO_MAXIMO_MS_POR_DEFECTO = 100_000;
 
 export type TipoRecurso = 'hoteles' | 'actividades';
 
@@ -38,6 +46,9 @@ export interface DependenciasRecursos {
   /** Alternativa: UNA ejecución compartida para varias ciudades (todas comparten espera y tope de coste). Solo si no hay `buscarActividadesCiudad`. */
   buscarActividades?: (ciudades: string[]) => Promise<EjecucionMultidestino>;
   hoteles?: DependenciasHoteles;
+  /** Reloj y límite de inicio de búsquedas (pruebas de rendimiento con tiempos simulados). */
+  ahora?: () => number;
+  inicioMaximoMs?: number;
 }
 
 export interface PedidoRecursos {
@@ -49,6 +60,8 @@ export interface PedidoRecursos {
   tipos: string[];
   /** Solo estas ciudades (nombres tal como las escribe la persona); por defecto, todas. */
   soloCiudades?: string[];
+  /** Solo estas paradas por su número de orden: la forma exacta de pedir UNA de las apariciones de una ciudad repetida (Bogotá 1 y 7). */
+  soloOrdenes?: number[];
   /** Qué buscar; por defecto, hoteles y actividades. */
   incluir?: TipoRecurso[];
 }
@@ -61,40 +74,106 @@ export async function buscarRecursosMultidestino(pedido: PedidoRecursos, deps: D
 
   // Tramos pedidos: se resuelven por la clave canónica, no por igualdad de texto. Una ciudad que no está en la ruta se dice.
   let seleccion: TramoConFechas[] = plan.tramos;
-  if (pedido.soloCiudades?.length) {
+  if (pedido.soloOrdenes?.length) {
+    const validos = new Set(plan.tramos.map((t) => t.orden));
+    for (const o of pedido.soloOrdenes) if (!validos.has(o)) avisos.push(`La parada nº ${o} no existe en la ruta guardada (tiene ${plan.tramos.length}): no se ha buscado nada para ella.`);
+    seleccion = plan.tramos.filter((t) => pedido.soloOrdenes!.includes(t.orden));
+  } else if (pedido.soloCiudades?.length) {
     const ids = new Set<string>();
     for (const nombre of pedido.soloCiudades) {
       const id = resolverTramo(plan.tramos, nombre);
       if (id === null) avisos.push(`«${nombre}» no es una ciudad de la ruta guardada (${plan.tramos.map((t) => t.ciudad).join(', ')}): no se ha buscado nada para ella.`);
-      else if (id === 'ambigua') avisos.push(`«${nombre}» coincide con varias paradas de la ruta; indica cuál (región o país).`);
+      else if (id === 'ambigua') avisos.push(`«${nombre}» coincide con varias paradas de la ruta (${plan.tramos.filter((t) => claveCiudad(t.ciudad) === claveCiudad(nombre)).map((t) => `nº ${t.orden}`).join(', ') || 'varias'}); indica cuál por su número de orden.`);
       else ids.add(id);
     }
     seleccion = plan.tramos.filter((t) => ids.has(t.id));
   }
   const ciudadesRuta = plan.tramos.map((t) => t.ciudad);
 
-  // Actividades: una ejecución del actor POR ciudad (independientes, en paralelo y con tope de simultáneas): cada destino conserva su
-  // propia consulta, su presupuesto y su resultado. Con la alternativa compartida, una sola ejecución sirve a todas las ciudades.
+  // Todas las búsquedas (hoteles de cada tramo y actividades de cada ciudad) se reparten en un mismo grupo de trabajadores: hasta
+  // CONCURRENCIA_BUSQUEDAS a la vez (por debajo del cupo común de Apify, apify-concurrencia.ts) en vez de una detrás de otra. Una búsqueda que no puede EMPEZAR antes de
+  // `inicioMaximoMs` no se lanza: se dice qué ciudades quedaron pendientes y la persona las pide después (soloCiudades), en lugar
+  // de agotar el tiempo de la función y perderlo todo.
+  const reloj = deps.ahora ?? Date.now;
+  const inicio = reloj();
+  const inicioMaximoMs = deps.inicioMaximoMs ?? INICIO_MAXIMO_MS_POR_DEFECTO;
+  const puedeIniciar = () => reloj() - inicio < inicioMaximoMs;
+  const msg = (e: any) => String(e?.message ?? 'No se pudieron consultar las actividades.');
+
   let ejecucion: EjecucionMultidestino | null = null;
   let errorActividades: string | null = null;
   const porCiudad = new Map<string, { ejecucion: EjecucionMultidestino | null; error: string | null }>();
+  const hotelesPorTramo = new Map<string, any>();
+  type Tarea = { pendiente: { ciudad: string; recurso: TipoRecurso }; ejecutar: () => Promise<void> };
+  const tareasHoteles = new Map<string, Tarea>();
+  const tareasActividades = new Map<string, Tarea>();
+  const tareas: Tarea[] = [];
+
+  if (incluir.has('hoteles')) {
+    for (const tramo of seleccion) {
+      const { ciudad, fechaEntrada, fechaSalida } = tramo;
+      const refTramo = { id: tramo.id, rutaId, orden: tramo.orden, ciudad, noches: tramo.noches };
+      tareasHoteles.set(tramo.id, {
+        pendiente: { ciudad, recurso: 'hoteles' },
+        ejecutar: async () => {
+          hotelesPorTramo.set(tramo.id, await buscarHotelesTramo(
+            { ciudad, fechaEntrada, fechaSalida },
+            { pais: ruta.pais, adultos },
+            { ...(deps.hoteles ?? {}), tramo: refTramo },
+          ));
+        },
+      });
+    }
+  }
   if (incluir.has('actividades') && seleccion.length) {
-    const msg = (e: any) => String(e?.message ?? 'No se pudieron consultar las actividades.');
     if (deps.buscarActividadesCiudad) {
-      const unicas = seleccion.filter((t, i) => seleccion.findIndex((o) => claveCiudad(o.ciudad) === claveCiudad(t.ciudad)) === i);
-      for (let i = 0; i < unicas.length; i += CONCURRENCIA_ACTIVIDADES) {
-        await Promise.all(unicas.slice(i, i + CONCURRENCIA_ACTIVIDADES).map(async (t) => {
-          try { porCiudad.set(claveCiudad(t.ciudad), { ejecucion: await deps.buscarActividadesCiudad!(t.ciudad), error: null }); }
-          catch (error: any) { porCiudad.set(claveCiudad(t.ciudad), { ejecucion: null, error: msg(error) }); }
-        }));
+      for (const t of seleccion) {
+        if (tareasActividades.has(claveCiudad(t.ciudad))) continue; // una ciudad repetida en la ruta se consulta una sola vez
+        tareasActividades.set(claveCiudad(t.ciudad), {
+          pendiente: { ciudad: t.ciudad, recurso: 'actividades' },
+          ejecutar: async () => {
+            try { porCiudad.set(claveCiudad(t.ciudad), { ejecucion: await deps.buscarActividadesCiudad!(t.ciudad), error: null }); }
+            catch (error: any) { porCiudad.set(claveCiudad(t.ciudad), { ejecucion: null, error: msg(error) }); }
+          },
+        });
       }
     } else if (deps.buscarActividades) {
-      try { ejecucion = await deps.buscarActividades(seleccion.map((t) => t.ciudad)); } catch (error: any) { errorActividades = msg(error); }
+      tareas.push({
+        pendiente: { ciudad: seleccion.map((t) => t.ciudad).join(', '), recurso: 'actividades' },
+        ejecutar: async () => { try { ejecucion = await deps.buscarActividades!(seleccion.map((t) => t.ciudad)); } catch (error: any) { errorActividades = msg(error); } },
+      });
     } else {
       errorActividades = 'No hay proveedor de actividades configurado.';
     }
   }
+  // Orden de lanzamiento: ciudad a ciudad (su alojamiento y sus actividades juntos). Si el tiempo no alcanza, quedan pendientes las
+  // ÚLTIMAS ciudades completas, no «las actividades de todas»: cada ciudad buscada es utilizable para presupuesto e itinerario.
+  const yaPuesta = new Set<string>();
+  for (const tramo of seleccion) {
+    const h = tareasHoteles.get(tramo.id); if (h) tareas.push(h);
+    const clave = claveCiudad(tramo.ciudad);
+    const a = tareasActividades.get(clave);
+    if (a && !yaPuesta.has(clave)) { tareas.push(a); yaPuesta.add(clave); }
+  }
 
+  const pendientes: Array<{ ciudad: string; recurso: TipoRecurso }> = [];
+  let siguiente = 0;
+  const trabajador = async () => {
+    for (;;) {
+      const tarea = tareas[siguiente++];
+      if (!tarea) return;
+      if (!puedeIniciar()) { pendientes.push(tarea.pendiente); continue; }
+      await tarea.ejecutar();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCIA_BUSQUEDAS, tareas.length) }, trabajador));
+  if (pendientes.length) {
+    const lista = pendientes.map((p) => `${p.recurso === 'hoteles' ? 'alojamiento' : 'actividades'} de ${p.ciudad}`).join('; ');
+    avisos.push(`Para no superar el tiempo máximo de la búsqueda no se han lanzado: ${lista}. No es un fallo ni significa que no existan: pide esas ciudades otra vez (solo ellas) y se buscarán sin perder lo ya obtenido.`);
+  }
+  const sinLanzar = (ciudad: string, recurso: TipoRecurso) => pendientes.some((p) => p.recurso === recurso && (p.ciudad === ciudad || p.ciudad.split(', ').includes(ciudad)));
+
+  // Los bloques y el resultado se componen en el orden de la ruta, no en el de llegada de cada búsqueda.
   const resultados: any[] = [];
   for (const tramo of seleccion) {
     const { ciudad, dias, fechaEntrada, fechaSalida } = tramo;
@@ -103,23 +182,25 @@ export async function buscarRecursosMultidestino(pedido: PedidoRecursos, deps: D
     let errorAlojamientos: string | null = null;
     let diagnosticoErrorAlojamientos: unknown = null;
     if (incluir.has('hoteles')) {
-      const hotelResult: any = await buscarHotelesTramo(
-        { ciudad, fechaEntrada, fechaSalida },
-        { pais: ruta.pais, adultos },
-        { ...(deps.hoteles ?? {}), tramo: refTramo },
-      );
-      hoteles = hotelResult.hoteles.slice(0, 10);
-      errorAlojamientos = hotelResult.error;
-      diagnosticoErrorAlojamientos = errorAlojamientos
-        ? { codigoError: hotelResult.codigoError, httpStatus: hotelResult.httpStatus, retryAfter: hotelResult.retryAfter, detalleProveedor: hotelResult.detalleProveedor, etapaError: hotelResult.etapaError }
-        : null;
+      const hotelResult: any = hotelesPorTramo.get(tramo.id);
+      if (hotelResult) {
+        hoteles = hotelResult.hoteles.slice(0, 10);
+        errorAlojamientos = hotelResult.error;
+        diagnosticoErrorAlojamientos = errorAlojamientos
+          ? { codigoError: hotelResult.codigoError, httpStatus: hotelResult.httpStatus, retryAfter: hotelResult.retryAfter, detalleProveedor: hotelResult.detalleProveedor, etapaError: hotelResult.etapaError }
+          : null;
+      } else if (sinLanzar(ciudad, 'hoteles')) {
+        errorAlojamientos = `El alojamiento de ${ciudad} no se ha buscado todavía para no superar el tiempo máximo de la búsqueda; pídelo de nuevo (solo esta ciudad).`;
+        diagnosticoErrorAlojamientos = { codigoError: 'pendiente_por_tiempo' };
+      }
     }
 
     let actividades: any[] = [];
     let observabilidad: unknown = null;
     if (incluir.has('actividades')) {
       const propia = porCiudad.get(claveCiudad(ciudad));
-      const r = actividadesDeTramo({ ciudad, ciudadesRuta, ejecucion: propia ? propia.ejecucion : ejecucion, error: propia ? propia.error : errorActividades });
+      const noLanzada = sinLanzar(ciudad, 'actividades');
+      const r = actividadesDeTramo({ ciudad, ciudadesRuta, ejecucion: noLanzada ? null : (propia ? propia.ejecucion : ejecucion), error: noLanzada ? null : (propia ? propia.error : errorActividades) });
       console.info('[ACTIVITIES_DIAG] Multidestino city filter', JSON.stringify(r.observabilidad));
       actividades = r.validas.slice(0, 10).map((a: any) => actividadParaMultidestino(a, tipos));
       observabilidad = r.observabilidad;

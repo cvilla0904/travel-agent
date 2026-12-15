@@ -233,14 +233,19 @@ export function resultadosActuales(): ResultadosChat {
   return agruparBloques(almacen.getStore() ?? []);
 }
 
+/** Las búsquedas de varias paradas terminan en cualquier orden: los bloques con tramo salen siempre en el orden de la ruta. */
+function enOrdenDeRuta<T extends { tramo?: { orden: number } | null }>(lista: T[]): T[] {
+  return lista.some((b) => b.tramo) ? [...lista].sort((a, b) => (a.tramo?.orden ?? 0) - (b.tramo?.orden ?? 0)) : lista;
+}
+
 export function agruparBloques(bloques: Bloque[]): ResultadosChat {
   const acciones = bloques.filter((b): b is BloqueAccion => b.tipo === 'accion').map((b) => b.accion);
   const rutas = bloques.filter((b): b is BloqueRuta => b.tipo === 'ruta').map((b) => b.ruta);
   return {
     version: VERSION_RESULTADOS,
     vuelos: bloques.filter((b): b is BloqueVuelos => b.tipo === 'vuelos'),
-    hoteles: bloques.filter((b): b is BloqueHoteles => b.tipo === 'hoteles'),
-    actividades: bloques.filter((b): b is BloqueActividades => b.tipo === 'actividades'),
+    hoteles: enOrdenDeRuta(bloques.filter((b): b is BloqueHoteles => b.tipo === 'hoteles')),
+    actividades: enOrdenDeRuta(bloques.filter((b): b is BloqueActividades => b.tipo === 'actividades')),
     ...(acciones.length ? { acciones } : {}),
     ...(rutas.length ? { ruta: rutas } : {}),
   };
