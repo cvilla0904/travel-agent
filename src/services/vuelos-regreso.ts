@@ -12,12 +12,12 @@ import { mismaCiudad } from './tramos-ruta.js';
 
 export interface EntradaRegreso {
   destino: string;
-  destinoRegreso?: string | null;
+  destinoRegreso?: string | null | undefined;
   /** El modelo afirma que la persona indicó expresamente esa ciudad de regreso. */
-  indicadoPorUsuario?: boolean | null;
+  indicadoPorUsuario?: boolean | null | undefined;
   /** Para redactar la pregunta (si se conoce la ruta). */
-  primeraCiudad?: string | null;
-  ultimaCiudad?: string | null;
+  primeraCiudad?: string | null | undefined;
+  ultimaCiudad?: string | null | undefined;
 }
 
 export type EvaluacionRegreso =

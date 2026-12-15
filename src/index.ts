@@ -17,6 +17,8 @@ import { parsearPrecio, extraerPrecio, esGratisVerificado } from './services/pre
 import { buscarHotelesConEstado } from './services/hoteles.js';
 import { pedirCambioSeleccion, type PeticionAccion } from './services/acciones-seleccion.js';
 import { buscarRecursosMultidestino as buscarRecursosDeRuta, type RutaGuardada, type TipoRecurso } from './services/recursos-multidestino.js';
+import { construirItinerario } from './services/itinerario-ruta.js';
+import { calcularTramos, diferenciaDias, resolverTramo } from './services/tramos-ruta.js';
 import { evaluarRegreso } from './services/vuelos-regreso.js';
 import { MAX_CIUDADES_RUTA, planificarRutaPura, revisarRuta, equivalenciasPorCiudad, rutaRevisada, type OperacionRuta } from './services/ruta-planificacion.js';
 import { crearPresupuestoApify } from './services/apify-hoteles.js';
@@ -932,101 +934,66 @@ const calcularPresupuesto = tool({
    ========================================================= */
 
 const crearItinerario = tool({
-  name:
-    'crear_itinerario',
-
+  name: 'crear_itinerario',
   description:
-    'Distribuye las actividades disponibles entre los días del viaje sin repetirlas.',
-
+    'Construye el itinerario DIARIO por destinos con SOLO lo que la persona ha elegido: llegada, traslados entre ciudades, actividades en su ciudad, tiempo libre y salida. No inventa horarios ni duraciones. Con rutaId usa la ruta guardada; sin ella, un único destino.',
   parameters: {
     type: 'object',
-
     properties: {
-      destino: {
-        type: 'string',
-
-        description:
-          'Destino del viaje.',
-      },
-
-      duracionDias: {
-        type: 'number',
-
-        description:
-          'Número exacto de días del itinerario.',
-      },
-
-      actividades: {
+      rutaId: { type: 'string', description: 'rutaId de la ruta multidestino. Omítelo en un viaje de un solo destino.' },
+      destino: { type: 'string', description: 'Destino (solo si no hay rutaId).' },
+      origen: { type: 'string', description: 'Ciudad de origen del vuelo, si se conoce.' },
+      fechaIda: { type: 'string', description: 'YYYY-MM-DD' },
+      fechaVuelta: { type: 'string', description: 'YYYY-MM-DD' },
+      elementos: {
         type: 'array',
-
+        description: 'Solo lo elegido por la persona (nunca opciones que solo se ofrecieron).',
         items: {
-          type: 'string',
+          type: 'object',
+          properties: {
+            nombre: { type: 'string' },
+            ciudad: { type: 'string', description: 'Ciudad del destino al que pertenece (como aparece en la ruta).' },
+            orden: { type: 'number', description: 'Nº de la parada en la ruta (obligatorio si la ciudad se repite).' },
+            tipo: { type: 'string', enum: ['actividad_proveedor', 'lugar_usuario', 'lugar_sugerido'], description: 'actividad_proveedor = encontrada en el proveedor y elegida; lugar_usuario = lugar que la persona pidió; lugar_sugerido = sugerencia tuya.' },
+            duracion: { type: 'string', description: 'Solo si el proveedor la publica.' },
+            url: { type: 'string' },
+            plataforma: { type: 'string' },
+            fecha: { type: 'string', description: 'Solo si la persona pidió un día concreto.' },
+          },
+          required: ['nombre'],
+          additionalProperties: false,
         },
-
-        description:
-          'Actividades disponibles para distribuir.',
       },
     },
-
-    required: [
-      'destino',
-      'duracionDias',
-      'actividades',
-    ],
-
+    required: ['fechaIda', 'fechaVuelta', 'elementos'],
     additionalProperties: false,
   },
 
   execute: async (input) => {
-    const {
-      destino,
-      duracionDias,
-      actividades,
-    } = input as {
-      destino: string;
-      duracionDias: number;
-      actividades: string[];
+    const { rutaId, destino, origen, fechaIda, fechaVuelta, elementos } = input as {
+      rutaId?: string; destino?: string; origen?: string; fechaIda: string; fechaVuelta: string;
+      elementos: Array<{ nombre: string; ciudad?: string; orden?: number; tipo?: 'actividad_proveedor' | 'lugar_usuario' | 'lugar_sugerido'; duracion?: string; url?: string; plataforma?: string; fecha?: string }>;
     };
-
-    const actividadesUnicas =
-      Array.from(
-        new Set(
-          actividades.filter(
-            (actividad) =>
-              typeof actividad ===
-                'string' &&
-              actividad.trim()
-                .length > 0,
-          ),
-        ),
-      );
-
-    const dias = [];
-
-    for (
-      let i = 0;
-      i < duracionDias;
-      i++
-    ) {
-      dias.push({
-        dia: i + 1,
-
-        actividades:
-          actividadesUnicas[i]
-            ? [
-                actividadesUnicas[i],
-              ]
-            : [],
-      });
+    const guardada = rutaId ? await routeStore.get<RutaGuardada>(`travel:route:${rutaId}`).catch(() => null) : null;
+    if (rutaId && !guardada?.ruta?.length) throw new Error('La ruta indicada ya no está disponible. Debe proponerse de nuevo antes de crear el itinerario.');
+    const ruta = guardada?.ruta ?? [{ ciudad: destino ?? 'Destino', dias: Math.max(1, diferenciaDias(fechaIda, fechaVuelta)) }];
+    const idRuta = rutaId ?? 'unico';
+    const plan = calcularTramos(idRuta, fechaIda, fechaVuelta, ruta);
+    const avisosPrevios: string[] = [];
+    const lista = [];
+    for (const el of elementos) {
+      let orden = el.orden;
+      if (!orden && el.ciudad) {
+        const r = resolverTramo(plan.tramos, el.ciudad);
+        if (r === 'ambigua') { avisosPrevios.push(`«${el.nombre}»: la ciudad ${el.ciudad} aparece más de una vez en la ruta; indica a qué parada (nº) pertenece.`); continue; }
+        if (r) orden = Number(String(r).split(':').pop());
+      }
+      if (!orden && plan.tramos.length === 1) orden = 1;
+      if (!orden) { avisosPrevios.push(`«${el.nombre}»: no se sabe a qué destino pertenece (${el.ciudad ?? 'sin ciudad'}); no se ha incluido.`); continue; }
+      lista.push({ nombre: el.nombre, tramo: orden, tipo: el.tipo, duracion: el.duracion, url: el.url, plataforma: el.plataforma, fecha: el.fecha });
     }
-
-    return {
-      destino,
-
-      duracionDias,
-
-      itinerario: dias,
-    };
+    const it = construirItinerario({ tramos: plan.tramos, fechaIda, fechaVuelta, origen, elementos: lista });
+    return { ...it, avisos: [...plan.avisos, ...avisosPrevios, ...it.avisos] };
   },
 });
 
@@ -1228,8 +1195,8 @@ export const travelAgent = new Agent({
       llamada (anadir, quitar, cambiar_dias, mover, sustituir; las referencias son a la ruta ORIGINAL);
     - si falta un dato (los días de una ciudad nueva, qué ciudad exacta si hay una repetida), pregúntalo;
       no lo inventes;
-    - confirma a la persona los `cambios` exactos que devuelve la herramienta, y avisa de
-      `paradasConFechasCambiadas` y de `vueloAfectado` si los hay; si requiereConfirmacion es true
+    - confirma a la persona los «cambios» exactos que devuelve la herramienta, y avisa de
+      «paradasConFechasCambiadas» y de «vueloAfectado» si los hay; si requiereConfirmacion es true
       pide confirmación antes de buscar;
     - los hoteles, actividades y vuelos ya elegidos se conservan salvo en paradas quitadas; no los
       vuelvas a buscar: busca SOLO las paradas nuevas o con fechas cambiadas con soloCiudades /
@@ -1441,8 +1408,14 @@ export const travelAgent = new Agent({
 
     calcula la duración mediante las fechas.
 
-    Utiliza crear_itinerario pasando únicamente las actividades
-    seleccionadas por el usuario.
+    Utiliza crear_itinerario con rutaId (si es multidestino), las fechas
+    y SOLO lo seleccionado por el usuario, indicando la ciudad (u orden de
+    la parada) de cada elemento y su tipo (actividad_proveedor, lugar_usuario
+    o lugar_sugerido). La herramienta devuelve los días con llegada,
+    traslados, actividades, tiempo libre y salida: preséntalos tal cual, sin
+    añadir horarios, duraciones ni precios que no vengan en el resultado, y
+    relata sus avisos. Distingue siempre lo que es una actividad de proveedor
+    elegida, un lugar que pidió la persona y una sugerencia tuya.
 
     No incluyas en el itinerario actividades que solo fueron
     ofrecidas como opciones.
