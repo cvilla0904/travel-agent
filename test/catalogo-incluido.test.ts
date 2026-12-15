@@ -78,7 +78,10 @@ test('vercel.json incluye el catálogo en api/geo.ts y en api/chat.ts, y solo lo
     assert.equal(archivos.some((f) => /paises-curados|indice\.json$/.test(f)), false, 'sin datos sobrantes');
     const bytes = archivos.reduce((a, f) => a + fs.statSync(path.join(raiz, f)).size, 0);
     assert.ok(bytes < 60 * 1048576, `${fn}: ${(bytes / 1048576).toFixed(1)} MB incluidos`);
-    assert.equal(archivos.length, 254 + 2 + 0, `${fn}: archivos incluidos`);
+    // api/chat.ts además lleva lo que necesita POST /api/pdf: fuentes + licencias + LEEME (9), script de presupuesto y los dos logos (3).
+    const extraPdf = fn === 'api/chat.ts' ? 9 + 3 : 0;
+    assert.equal(archivos.length, 254 + 2 + extraPdf, `${fn}: archivos incluidos`);
+    if (fn === 'api/chat.ts') for (const f of ['src/pdf/fuentes/inter-latin-400-normal.woff', 'src/pdf/fuentes/LICENSE-Inter-OFL-1.1.txt', 'src/pdf/fuentes/LICENSE-SourceSerif4-OFL-1.1.txt', 'public/presupuesto-viaje.js', 'public/brand/mogavel-logo.png']) assert.ok(archivos.includes(f), `${fn}: falta ${f}`);
   }
 });
 

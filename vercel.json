@@ -12,7 +12,7 @@
       "src": "api/chat.ts",
       "use": "@vercel/node",
       "config": {
-        "includeFiles": "src/geo/data/{catalogo/**,regiones.json,destacados.json},src/pdf/fuentes/**,public/presupuesto-viaje.js,public/brand/mogavel-logo.png,public/brand/mogavel-simbolo.png",
+        "includeFiles": "{src/geo/data/catalogo/**,src/geo/data/regiones.json,src/geo/data/destacados.json,src/pdf/fuentes/**,public/presupuesto-viaje.js,public/brand/mogavel-logo.png,public/brand/mogavel-simbolo.png}",
         "maxDuration": 300
       }
     },

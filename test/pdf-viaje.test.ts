@@ -225,7 +225,7 @@ test('endpoints y despliegue: /api/pdf en las dos apps, en vercel.json y con fue
   const vj = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
   assert.ok(vj.routes.some((r: any) => r.src === '/api/pdf' && r.dest === '/api/chat.ts'));
   const inc = vj.builds.find((b: any) => b.src === 'api/chat.ts').config.includeFiles as string;
-  for (const x of ['src/pdf/fuentes/**', 'public/presupuesto-viaje.js', 'public/brand/mogavel-logo.png']) assert.ok(inc.includes(x), x);
+  for (const x of ['src/pdf/fuentes/**', 'public/presupuesto-viaje.js', 'public/brand/mogavel-logo.png', 'public/brand/mogavel-simbolo.png']) assert.ok(inc.includes(x), x);
 });
 
 test('licencias: fuentes OFL-1.1 con su texto de licencia junto a los archivos; logo oficial sin modificar', () => {
