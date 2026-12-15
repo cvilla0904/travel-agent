@@ -17,6 +17,7 @@ import { parsearPrecio, extraerPrecio, esGratisVerificado } from './services/pre
 import { buscarHotelesConEstado } from './services/hoteles.js';
 import { pedirCambioSeleccion, type PeticionAccion } from './services/acciones-seleccion.js';
 import { buscarRecursosMultidestino as buscarRecursosDeRuta, type RutaGuardada, type TipoRecurso } from './services/recursos-multidestino.js';
+import { evaluarRegreso } from './services/vuelos-regreso.js';
 import { MAX_CIUDADES_RUTA, planificarRutaPura, revisarRuta, equivalenciasPorCiudad, rutaRevisada, type OperacionRuta } from './services/ruta-planificacion.js';
 import { crearPresupuestoApify } from './services/apify-hoteles.js';
 import { hotelApifyOutputSchema } from './schemas/hotels-apify.js';
@@ -237,7 +238,9 @@ const buscarVuelos = tool({
       fechaVuelta: { type: 'string', description: 'Fecha de vuelta en formato YYYY-MM-DD. Omítela SOLO si el usuario ha pedido un viaje de solo ida.' },
       pasajeros: { type: 'number', description: 'Número de pasajeros adultos.' },
       aeropuertoDestino: { type: 'string', description: 'Opcional: código IATA de destino si ya está identificado.' },
-      destinoRegreso: { type: 'string', description: 'Opcional: ciudad desde la que se vuelve al origen en un itinerario abierto.' },
+      destinoRegreso: { type: 'string', description: 'Opcional y solo si la PERSONA indicó otra ciudad de regreso distinta de destino. Si pidió ida y vuelta a una ciudad, NO lo envíes: la vuelta sale de esa misma ciudad.' },
+      regresoIndicadoPorUsuario: { type: 'boolean', description: 'true solo si la persona dijo expresamente desde qué ciudad vuelve (la de destinoRegreso). Si no lo dijo, no inventes la ciudad: no envíes destinoRegreso.' },
+      rutaId: { type: 'string', description: 'Opcional: rutaId de la ruta multidestino, solo para redactar bien la pregunta si falta la ciudad de regreso.' },
     },
     required: ['origen', 'destino', 'fechaIda', 'pasajeros'],
     additionalProperties: false,
@@ -245,11 +248,28 @@ const buscarVuelos = tool({
   execute: async (input) => {
     const {
       origen, destino, fechaIda, fechaVuelta = '', pasajeros,
-      aeropuertoDestino, destinoRegreso,
+      aeropuertoDestino, destinoRegreso, regresoIndicadoPorUsuario, rutaId,
     } = input as {
       origen: string; destino: string; fechaIda: string; fechaVuelta?: string;
-      pasajeros: number; aeropuertoDestino?: string; destinoRegreso?: string;
+      pasajeros: number; aeropuertoDestino?: string; destinoRegreso?: string; regresoIndicadoPorUsuario?: boolean; rutaId?: string;
     };
+
+    // La ciudad de regreso la decide la persona: una ciudad de regreso distinta de la de llegada solo se acepta si la indicó ella.
+    // Si no, NO se busca nada (ni se gasta Apify): se devuelve la pregunta que el agente debe hacerle.
+    if (fechaVuelta) {
+      const ruta = rutaId ? await routeStore.get<RutaGuardada>(`travel:route:${rutaId}`).catch(() => null) : null;
+      const ev = evaluarRegreso({
+        destino, destinoRegreso, indicadoPorUsuario: regresoIndicadoPorUsuario,
+        primeraCiudad: ruta?.ruta?.[0]?.ciudad ?? null, ultimaCiudad: ruta?.ruta?.[ruta.ruta.length - 1]?.ciudad ?? null,
+      });
+      if (!ev.ok) {
+        return {
+          origen, destino, destinoRegreso, aeropuertoDestino: aeropuertoDestino ?? destino, aeropuertoOrigen: origen, fechaIda, fechaVuelta, pasajeros,
+          estado: 'error_parametros', error: ev.pregunta, direccionesConError: [], avisos: [ev.pregunta], vuelos: [],
+        };
+      }
+      return await buscarVuelosConEstado({ origen, destino, fechaIda, fechaVuelta, pasajeros, aeropuertoDestino, destinoRegreso: ev.destinoRegreso });
+    }
 
     return await buscarVuelosConEstado({
       origen, destino, fechaIda, fechaVuelta, pasajeros, aeropuertoDestino, destinoRegreso,
@@ -331,10 +351,10 @@ const flightAgent = new Agent({
     Si el Travel Manager te proporciona un código IATA de destino,
     debes pasarlo a buscar_vuelos mediante aeropuertoDestino.
 
-    Para una ruta multidestino/itinerario abierto, pasa destino como
-    la primera ciudad de llegada y destinoRegreso como la última ciudad
-    desde la que se vuelve al origen. Así se buscarán dos trayectos de
-    solo ida y no un ida-vuelta a la primera ciudad.
+    Ida y vuelta: destino es la ciudad a la que llega el vuelo de ida y la vuelta sale de ESA misma ciudad hacia el origen. Pasa
+    destinoRegreso SOLO si el Travel Manager te indica expresamente que la persona quiere volver desde otra ciudad (y entonces envía
+    también regresoIndicadoPorUsuario = true). Si no te lo indica, no inventes ciudad de regreso ni uses la última ciudad de una ruta.
+    Si buscar_vuelos devuelve error_parametros pidiendo la ciudad de regreso, copia ese mensaje en error y no vuelvas a llamarla.
 
     Apify admite nombres de ciudades y códigos IATA; si un código IATA está disponible, úsalo.
 
@@ -1164,11 +1184,16 @@ export const travelAgent = new Agent({
     No ejecutes todavía vuelos y hoteles de un destino
     que el usuario no haya elegido.
 
-    En cualquier búsqueda de vuelos para una ruta multidestino aceptada,
-    llama a flight_agent con origen original, destino igual a la primera
-    ciudad de la ruta, destinoRegreso igual a la última ciudad de la ruta,
-    fechaIda, fechaVuelta y pasajeros. No aceptes vuelos de vuelta desde
-    la primera ciudad como sustituto de la última ciudad.
+    VUELOS Y CIUDAD DE REGRESO (la decide la PERSONA, no tú ni la ruta):
+    - Si pidió «ida y vuelta Madrid–Bogotá» (o equivalente), llama a flight_agent con origen Madrid y destino Bogotá y SIN ciudad de
+      regreso: la vuelta sale de Bogotá, aunque la ruta multidestino termine en otra ciudad.
+    - Si pidió volver desde otra ciudad («volveré desde Cali»), indícalo a flight_agent así: «Ciudad de regreso indicada por la
+      persona: Cali».
+    - Si NO ha dicho desde qué ciudad vuelve y la ruta termina en una ciudad distinta de la primera, NO busques todavía los vuelos:
+      pregúntaselo («¿Quieres volver desde X, desde Y o desde otra ciudad?»). Nunca asumas la última ciudad de la ruta.
+    - Si la ruta empieza y termina en la misma ciudad no hace falta preguntar.
+    - Un aeropuerto alternativo (Pereira por Eje Cafetero) se ofrece como alternativa claramente identificada, nunca como sustituto
+      silencioso de la ciudad pedida.
 
     =========================================================
     ELECCIÓN DE DESTINO O RUTA
@@ -1204,14 +1229,12 @@ export const travelAgent = new Agent({
     - si una ciudad devuelve cero hoteles o cero actividades,
       indícalo específicamente en esa ciudad, sin ocultar el resto.
 
-    VUELOS EN UNA RUTA MULTIDESTINO: en cuanto tengas el origen del
-    usuario y las fechas, llama también a flight_agent (origen, destino =
-    primera ciudad, destinoRegreso = última ciudad, fechaIda, fechaVuelta,
-    pasajeros). Si el origen coincide con la primera ciudad (mismo
-    aeropuerto), NO llames a flight_agent: dilo y pide el origen real. Si
-    flight_agent devuelve un aviso sobre el aeropuerto usado (por ejemplo
-    Eje Cafetero → Pereira), cítalo tal cual. No busques vuelos entre las
-    ciudades de la ruta salvo que el usuario lo pida.
+    VUELOS EN UNA RUTA MULTIDESTINO: en cuanto tengas el origen del usuario, las fechas y la ciudad de regreso (ver «VUELOS Y CIUDAD
+    DE REGRESO»), llama también a flight_agent (origen, destino = primera ciudad, fechaIda, fechaVuelta, pasajeros y, solo si la persona
+    la indicó, la ciudad de regreso). Si el origen coincide con la primera ciudad (mismo aeropuerto), NO llames a flight_agent: dilo y
+    pide el origen real. Si flight_agent devuelve un aviso sobre el aeropuerto usado (por ejemplo Eje Cafetero → Pereira), cítalo tal
+    cual. Si devuelve solo vuelos de un sentido (estado parcial) o ninguno de ida, dilo con claridad y no presentes el sentido
+    encontrado como un viaje completo. No busques vuelos entre las ciudades de la ruta salvo que el usuario lo pida.
 
     PETICIONES POSTERIORES SOBRE LA MISMA RUTA (mismo rutaId, sin volver a
     planificar y sin repetir lo ya buscado):

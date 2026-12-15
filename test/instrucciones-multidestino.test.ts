@@ -8,7 +8,8 @@ const fuente = fs.readFileSync(new URL('../src/index.ts', import.meta.url), 'utf
 
 test('multidestino: vuelos abiertos con el origen del usuario, sin llamar si coincide con la primera ciudad', () => {
   assert.match(fuente, /VUELOS EN UNA RUTA MULTIDESTINO/);
-  assert.match(fuente, /destinoRegreso = última ciudad/);
+  assert.match(fuente, /VUELOS Y CIUDAD DE REGRESO[\s\S]*la decide la PERSONA/);
+  assert.doesNotMatch(fuente, /destinoRegreso = última ciudad/, 'la última ciudad ya no se asume como regreso');
   assert.match(fuente, /Si el origen coincide con la primera ciudad[\s\S]{0,120}NO llames a flight_agent/);
   assert.match(fuente, /Eje Cafetero → Pereira/);
 });
