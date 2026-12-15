@@ -183,7 +183,7 @@ const modificarRuta = tool({
     required: ['rutaId', 'operaciones'],
     additionalProperties: false,
   },
-  execute: async (input) => {
+  execute: async (input: unknown) => {
     const { rutaId, operaciones } = input as { rutaId: string; operaciones: OperacionRuta[] };
     const original = await routeStore.get<RutaGuardada>(`travel:route:${rutaId}`);
     if (!original?.ruta?.length) {
