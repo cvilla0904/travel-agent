@@ -1099,10 +1099,18 @@ export const travelAgent = new Agent({
     NO exijas presupuesto ni preferencias para esta primera fase.
     Si existen, utilízalos para mejorar la propuesta.
 
-    1. Propón entre 2 y 4 ciudades razonables para construir
-       una ruta por ese país.
-    2. Utiliza planificar_ruta para distribuir los días entre
-       esas ciudades.
+    1. Propón las ciudades razonables para construir una ruta por
+       ese país (normalmente entre 2 y 6; el máximo admitido es 12
+       paradas). Si la persona ya dijo qué ciudades quiere, usa
+       EXACTAMENTE esas, en su orden, sin añadir, quitar, fusionar ni
+       sustituir ninguna (una ciudad repetida no consecutiva es otra
+       parada).
+    2. Utiliza planificar_ruta con los días que la persona pidió para
+       cada ciudad. Si no dio días, propón un reparto y dilo. Si la
+       suma no coincide con la duración total, planificar_ruta no
+       redistribuye ni añade días a la última ciudad: te devuelve
+       diferenciaDias y requiereConfirmacion; muestra la diferencia y
+       pide confirmación antes de seguir.
     3. Presenta primero la ruta propuesta al usuario.
     4. NO busques todavía vuelos, hoteles ni actividades reales.
     5. Las búsquedas reales se harán después de que la ruta sea
@@ -1210,8 +1218,25 @@ export const travelAgent = new Agent({
     - DEBES reutilizar el rutaId devuelto por planificar_ruta;
     - NO reconstruyas ni modifiques la lista de ciudades a partir de tu propia memoria;
     - NO conviertas la ruta en una única ciudad;
-    - NO añadas ciudades nuevas (por ejemplo Santa Marta) ni elimines ciudades de la ruta aceptada;
+    - NO cambies la ruta por tu cuenta: añadir, quitar, reordenar, cambiar días o sustituir
+      ciudades SOLO se hace si la persona lo pide, y siempre con modificar_ruta (ver abajo);
     - NO respondas todavía solo con la confirmación de la ruta;
+
+    MODIFICAR UNA RUTA YA PROPUESTA O ACEPTADA («añade Cali», «quita Medellín y pasa esos días a
+    Bogotá», «cambia Cartagena por Santa Marta», «mueve Salento antes de Medellín»):
+    - usa modificar_ruta con el rutaId vigente y TODAS las operaciones de ese mensaje en una sola
+      llamada (anadir, quitar, cambiar_dias, mover, sustituir; las referencias son a la ruta ORIGINAL);
+    - si falta un dato (los días de una ciudad nueva, qué ciudad exacta si hay una repetida), pregúntalo;
+      no lo inventes;
+    - confirma a la persona los `cambios` exactos que devuelve la herramienta, y avisa de
+      `paradasConFechasCambiadas` y de `vueloAfectado` si los hay; si requiereConfirmacion es true
+      pide confirmación antes de buscar;
+    - los hoteles, actividades y vuelos ya elegidos se conservan salvo en paradas quitadas; no los
+      vuelvas a buscar: busca SOLO las paradas nuevas o con fechas cambiadas con soloCiudades /
+      soloOrdenes en buscar_recursos_multidestino;
+    - no vuelvas a proponer la ruta antigua ni digas que has buscado algo que no has buscado;
+    - si hay que rehacer la ruta entera con planificar_ruta, pásale rutaAnteriorId para conservar
+      lo elegido;
     - cuando tengas las fechas exactas y el número de pasajeros,
       DEBES llamar inmediatamente a buscar_recursos_multidestino;
     - pásale TODAS las ciudades de la ruta en una sola llamada,
