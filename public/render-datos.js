@@ -867,6 +867,8 @@
         if (b.tramo.noches) sec.dataset.noches = String(b.tramo.noches);
       }
       sec.appendChild(el('h3', 'multicity-title', (b.tramo && b.tramo.ciudad) || (b.consulta && b.consulta.destino) || 'Destino'));
+      // Parada conservada al modificar la ruta pero con otras fechas: lo mostrado es de las fechas anteriores y se dice.
+      if (b.fechasCambiadas) sec.appendChild(el('p', 'search-note estado-bloque', 'Al modificar la ruta han cambiado las fechas de este destino: estos resultados corresponden a las fechas anteriores. Vuelve a buscarlo para ver precios y disponibilidad actualizados.'));
       sec.appendChild(SECCION[tipo](b));
       return sec;
     });

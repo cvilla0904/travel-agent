@@ -203,7 +203,7 @@
       .flight-card>.mtb-select{grid-column:1/-1}
       .hotel-card>.mtb-select,.activity-card>.mtb-select{align-self:stretch;justify-self:stretch;flex-basis:100%}
       .mtb-continue:disabled{opacity:.6;cursor:wait}
-      .mtb-grupo{margin:10px 0 4px}.mtb-grupo-titulo{margin:0 0 4px;font:700 12px/1.2 Inter,sans-serif;letter-spacing:.9px;text-transform:uppercase;color:#d26c49}.mtb-enlace{font-size:12px;font-weight:700;color:#203d60}.mtb-desglose{margin:8px 0 0;font-size:12px;color:#516176}.mtb-desglose[hidden]{display:none}
+      .mtb-grupo{margin:10px 0 4px}.mtb-grupo-titulo{margin:0 0 4px;font:700 12px/1.2 Inter,sans-serif;letter-spacing:.9px;text-transform:uppercase;color:#d26c49}.mtb-aviso{display:block;margin-top:3px;color:#9a5a1f;font-size:11.5px;font-weight:600;line-height:1.35}.mtb-enlace{font-size:12px;font-weight:700;color:#203d60}.mtb-desglose{margin:8px 0 0;font-size:12px;color:#516176}.mtb-desglose[hidden]{display:none}
       .mtb-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.mtb-head>div{display:grid;gap:3px}.mtb-head strong{font-size:18px;color:#142b48}.mtb-kicker{font-size:10px;letter-spacing:1.3px;color:#728498;font-weight:700}.mtb-head-total{font-size:12px;font-weight:700;color:#13864a}.mtb-head-total:empty{display:none}.mtb-close{border:1px solid #dce4ea;background:#fff;border-radius:8px;width:32px;height:32px;font-size:20px;color:#203d60;cursor:pointer}.mtb-items{display:grid;gap:10px}.mtb-item{display:flex;align-items:center;gap:11px;padding:13px;background:linear-gradient(110deg,#f5f8fa,#fff);border:1px solid #e7edf2;border-radius:13px;box-shadow:0 2px 8px #142b4808}.mtb-item-copy{display:grid;gap:3px}.mtb-item-icon{flex-basis:40px;height:40px;font-size:19px}.mtb-item span{font-size:13px}.mtb-item small{font-size:12px}.mtb-item-copy{flex:1;min-width:0}.mtb-item-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;background:#e8f0f4;border-radius:10px;font-size:16px}.mtb-item b{display:block;font-size:10px;letter-spacing:.35px;color:#718093;text-transform:uppercase}.mtb-item span{display:block;font-size:12px;font-weight:700;overflow-wrap:anywhere;line-height:1.35}.mtb-item small{display:block;color:#536b84;font-size:11px;font-weight:650;margin-top:3px}.mtb-remove{border:1px solid #ecd3d3;background:#fff;color:#a33;cursor:pointer;font-size:12px;font-weight:600;align-self:center;min-height:36px;min-width:44px;padding:6px 10px;border-radius:9px}.mtb-total{margin-top:14px;padding:13px;background:#f2f6f9;border:1px solid #e5ecf2;border-radius:12px;font-size:12px;color:#536b84}.mtb-total strong{display:block;color:#142b48;font-size:24px}.mtb-foot{font-size:10px;color:#778494;margin:8px 0}.mtb-continue{width:100%;padding:12px;border:0;border-radius:10px;background:#142b48;color:#fff;font-weight:700;cursor:pointer}.mtb-select{display:inline-flex;align-items:center;justify-content:center;margin-top:12px;padding:9px 13px;border:1px solid #203d60;border-radius:9px;background:#fff;color:#203d60;font-weight:700;cursor:pointer}.mtb-select[aria-pressed="true"]{background:#203d60;color:#fff}.mtb-collapsed .mtb-items,.mtb-collapsed .mtb-total,.mtb-collapsed .mtb-foot,.mtb-collapsed .mtb-continue{display:none}
       /* La cabecera con el control de plegar/desplegar se queda fija arriba del panel mientras se desplaza su contenido. */
       #mogavel-trip-builder .mtb-head{position:sticky;top:-17px;z-index:3;margin:-17px -17px 12px;padding:17px 17px 10px;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 1px 0 #e7edf2}
@@ -272,7 +272,7 @@
     const itemHtml = (x, i) => {
       const icon = x.kind === 'flight' ? '✈️' : x.kind === 'hotel' ? '🏨' : '◇';
       const amount = amountLabel(x.price);
-      return '<div class="mtb-item" data-kind="' + x.kind + '"><div class="mtb-item-icon" aria-hidden="true">' + icon + '</div><div class="mtb-item-copy"><b>' + x.type + '</b><span>' + esc(x.name) + '</span><small>' + esc(amount) + '</small>' + detalleHotel(x) + detalleActividad(x) + enlaceOferta(x) + '</div><button type="button" class="mtb-remove" data-i="' + i + '">Quitar</button></div>';
+      return '<div class="mtb-item" data-kind="' + x.kind + '"><div class="mtb-item-icon" aria-hidden="true">' + icon + '</div><div class="mtb-item-copy"><b>' + x.type + '</b><span>' + esc(x.name) + '</span><small>' + esc(amount) + '</small>' + (x.aviso ? '<small class="mtb-aviso">' + esc(x.aviso) + '</small>' : '') + detalleHotel(x) + detalleActividad(x) + enlaceOferta(x) + '</div><button type="button" class="mtb-remove" data-i="' + i + '">Quitar</button></div>';
     };
     const hayDestinos = items.some(x => x.tramo);
     let html = '';
@@ -370,11 +370,25 @@
   // Una selección pertenece a UNA ruta. Si lo que se muestra es otro viaje (otro rutaId, o un solo destino), lo elegido en la ruta
   // anterior se retira: no se mezcla en «Tu selección» ni suma importes. No se reasigna por parecido de nombres (solo por id de
   // tarjeta, y solo la selección v1 que no pertenece a ninguna ruta); no hay función para recuperarla.
+  // Revisión de la ruta (añadir, quitar, mover…): lo elegido en las paradas que se mantienen pasa a la ruta nueva (estado-busqueda.js:
+  // migrarItem) en lugar de descartarse. Una parada que ya no existe pierde su selección; una con fechas cambiadas la conserva con aviso.
+  function aplicarMigraciones() {
+    let est = null; try { est = window.MogavelEstado && window.MogavelEstado.leer(); } catch (_) {}
+    const migs = est && est.migraciones, M = window.MogavelEstado && window.MogavelEstado.migrarItem;
+    if (!Array.isArray(migs) || !migs.length || !M) return false;
+    let cambio = false;
+    const hoteles = [...chosen.hoteles.values()], actividades = [...chosen.activities.values()];
+    chosen.hoteles = new Map(); chosen.activities = new Map();
+    hoteles.forEach(h => { const n = M(h, migs); if (n !== h) cambio = true; if (n) chosen.hoteles.set(n.tramo || '', n); });
+    actividades.forEach(a => { const n = M(a, migs); if (n !== a) cambio = true; if (n) chosen.activities.set(claveActividad(n), n); });
+    if (chosen.flight) { const n = M(chosen.flight, migs); if (n !== chosen.flight) cambio = true; chosen.flight = n; }
+    return cambio;
+  }
   function depurarPorRuta() {
     const raiz = document.getElementById('results');
     if (!raiz || !raiz.querySelector('.flight-card,.hotel-card,.activity-card')) return false; // aún sin resultados: no hay con qué comparar
     const R = rutaActual();
-    let cambio = false;
+    let cambio = aplicarMigraciones();
     const ajena = x => (x.rutaId || '') !== R && !(R === '' && !x.rutaId);
     for (const [k, h] of [...chosen.hoteles]) if (ajena(h) || (R && !h.rutaId)) { chosen.hoteles.delete(k); cambio = true; }
     for (const [k, a] of [...chosen.activities]) if (ajena(a) || (R && !a.rutaId)) { chosen.activities.delete(k); cambio = true; }

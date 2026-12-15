@@ -172,7 +172,22 @@ export interface AccionSeleccion {
 }
 export interface BloqueAccion { tipo: 'accion'; accion: AccionSeleccion }
 
-export type Bloque = BloqueVuelos | BloqueHoteles | BloqueActividades | BloqueAccion;
+/**
+ * Revisión de una ruta (se añadió, quitó, movió o cambió una parada). Dice a la web qué parada de la ruta anterior es cuál en la
+ * nueva, para que conserve resultados y selecciones (hoteles, actividades, vuelo) de lo que no cambió. Clave = id de tramo anterior.
+ * Sin esto, un `rutaId` nuevo se entendería como otro viaje y se descartaría lo elegido.
+ */
+export interface RutaRevisada {
+  rutaId: string;
+  revisionDe: string;
+  ciudades: Array<{ orden: number; ciudad: string; dias: number }>;
+  equivalencias: Record<string, { id: string; orden: number; fechasCambiadas: boolean }>;
+  /** Cambió la primera o la última ciudad: el vuelo elegido puede no corresponder ya a la ruta. */
+  vueloAfectado: boolean;
+}
+export interface BloqueRuta { tipo: 'ruta'; ruta: RutaRevisada }
+
+export type Bloque = BloqueVuelos | BloqueHoteles | BloqueActividades | BloqueAccion | BloqueRuta;
 
 export interface ResultadosChat {
   version: typeof VERSION_RESULTADOS;
@@ -181,6 +196,8 @@ export interface ResultadosChat {
   actividades: BloqueActividades[];
   /** Solo presente cuando la persona pidió cambiar su selección desde el chat. */
   acciones?: AccionSeleccion[];
+  /** Solo presente cuando la ruta se ha revisado (la web migra resultados y selecciones de lo que no cambió). */
+  ruta?: RutaRevisada[];
 }
 
 /* =========================================================
@@ -218,17 +235,19 @@ export function resultadosActuales(): ResultadosChat {
 
 export function agruparBloques(bloques: Bloque[]): ResultadosChat {
   const acciones = bloques.filter((b): b is BloqueAccion => b.tipo === 'accion').map((b) => b.accion);
+  const rutas = bloques.filter((b): b is BloqueRuta => b.tipo === 'ruta').map((b) => b.ruta);
   return {
     version: VERSION_RESULTADOS,
     vuelos: bloques.filter((b): b is BloqueVuelos => b.tipo === 'vuelos'),
     hoteles: bloques.filter((b): b is BloqueHoteles => b.tipo === 'hoteles'),
     actividades: bloques.filter((b): b is BloqueActividades => b.tipo === 'actividades'),
     ...(acciones.length ? { acciones } : {}),
+    ...(rutas.length ? { ruta: rutas } : {}),
   };
 }
 
 export function sinResultados(r: ResultadosChat): boolean {
-  return !r.vuelos.length && !r.hoteles.length && !r.actividades.length && !r.acciones?.length;
+  return !r.vuelos.length && !r.hoteles.length && !r.actividades.length && !r.acciones?.length && !r.ruta?.length;
 }
 
 /* =========================================================

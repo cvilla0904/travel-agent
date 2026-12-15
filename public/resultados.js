@@ -144,8 +144,12 @@
     var out = Object.assign({}, resultados);
     var e = null;
     try { e = global.MogavelEstado && global.MogavelEstado.leer(); } catch (_) { e = null; }
+    // Si la respuesta revisa la ruta, hoteles y actividades guardados ya vienen migrados a la ruta nueva (estado-busqueda.js): se
+    // repintan los dos, aunque esta respuesta no traiga bloques de ese tipo, para que ninguna sección conserve el id de la ruta anterior.
+    var revisada = Array.isArray(resultados.ruta) && resultados.ruta.length > 0;
     if (e && e.ultimos) TABS.forEach(function (t) {
-      if (Array.isArray(resultados[t]) && resultados[t].length && Array.isArray(e.ultimos[t]) && e.ultimos[t].length) out[t] = e.ultimos[t];
+      var trae = Array.isArray(resultados[t]) && resultados[t].length > 0;
+      if ((trae || (revisada && t !== 'vuelos')) && Array.isArray(e.ultimos[t]) && e.ultimos[t].length) out[t] = e.ultimos[t];
     });
     return out;
   }

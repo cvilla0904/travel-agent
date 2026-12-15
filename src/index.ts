@@ -17,6 +17,7 @@ import { parsearPrecio, extraerPrecio, esGratisVerificado } from './services/pre
 import { buscarHotelesConEstado } from './services/hoteles.js';
 import { pedirCambioSeleccion, type PeticionAccion } from './services/acciones-seleccion.js';
 import { buscarRecursosMultidestino as buscarRecursosDeRuta, type RutaGuardada, type TipoRecurso } from './services/recursos-multidestino.js';
+import { MAX_CIUDADES_RUTA, planificarRutaPura, revisarRuta, equivalenciasPorCiudad, rutaRevisada, type OperacionRuta } from './services/ruta-planificacion.js';
 import { crearPresupuestoApify } from './services/apify-hoteles.js';
 import { hotelApifyOutputSchema } from './schemas/hotels-apify.js';
 import { DESCRIPCION_HERRAMIENTA_HOTELES_APIFY, INSTRUCCIONES_HOTELES_APIFY_AGENTE, INSTRUCCIONES_HOTELES_APIFY_MANAGER } from './services/hoteles-instrucciones.js';
@@ -54,10 +55,12 @@ const routeStore = Redis.fromEnv();
    3. TOOL: PLANIFICACIÓN DE RUTA MULTIDESTINO
    ========================================================= */
 
+const RUTA_TTL_SEGUNDOS = 24 * 60 * 60;
+
 const planificarRuta = tool({
   name: 'planificar_ruta',
   description:
-    'Organiza una ruta multidestino a partir de las ciudades que el Travel Manager considera adecuadas. Distribuye los días del viaje entre las ciudades sin superar la duración disponible.',
+    `Crea una ruta multidestino NUEVA con las paradas y los días que se le indican (hasta ${MAX_CIUDADES_RUTA}). Conserva el orden y los días tal cual; una ciudad puede repetirse si no es consecutiva (p. ej. empezar y acabar en Bogotá). NO redistribuye días ni elimina paradas: si la suma de días no coincide con la duración del viaje o se pasa del máximo, lo devuelve en avisos y requiereConfirmacion para que se lo preguntes a la persona. Para CAMBIAR una ruta que ya existe usa modificar_ruta.`,
   parameters: {
     type: 'object',
     properties: {
@@ -69,9 +72,9 @@ const planificarRuta = tool({
         type: 'number',
         description: 'Duración total del viaje en días.',
       },
-      rutaId: {
+      rutaAnteriorId: {
         type: 'string',
-        description: 'Identificador de la ruta propuesta y aceptada. Debe proceder directamente de planificar_ruta.',
+        description: 'Solo si esta ruta sustituye a otra ya existente: el rutaId de la anterior, para conservar lo elegido en las paradas que se mantienen.',
       },
       ciudades: {
         type: 'array',
@@ -84,13 +87,13 @@ const planificarRuta = tool({
             },
             dias: {
               type: 'number',
-              description: 'Número de días que se dedicarán a esta ciudad.',
+              description: 'Número de días que se dedicarán a esta parada.',
             },
           },
           required: ['ciudad', 'dias'],
           additionalProperties: false,
         },
-        description: 'Ciudades propuestas para la ruta y número de días para cada una.',
+        description: `Paradas de la ruta, en orden, con sus días (máximo ${MAX_CIUDADES_RUTA}).`,
       },
     },
     required: ['pais', 'duracionDias', 'ciudades'],
@@ -98,107 +101,121 @@ const planificarRuta = tool({
   },
 
   execute: async (input) => {
-    const {
-      pais,
-      duracionDias,
-      ciudades,
-    } = input as {
+    const { pais, duracionDias, ciudades, rutaAnteriorId } = input as {
       pais: string;
       duracionDias: number;
       ciudades: Array<{ ciudad: string; dias: number }>;
+      rutaAnteriorId?: string;
     };
 
-    const diasTotales = Math.max(1, Math.round(duracionDias));
-
-    const ciudadesUnicas = Array.from(
-      new Map(
-        ciudades
-          .filter(
-            (item) =>
-              item &&
-              typeof item.ciudad === 'string' &&
-              item.ciudad.trim() &&
-              Number.isFinite(item.dias) &&
-              item.dias > 0,
-          )
-          .map((item) => [
-            item.ciudad.trim(),
-            {
-              ciudad: item.ciudad.trim(),
-              dias: Math.max(1, Math.round(item.dias)),
-            },
-          ]),
-      ).values(),
-    ).slice(0, 4);
-
-    if (ciudadesUnicas.length === 0) {
-      throw new Error(
-        'No se han proporcionado ciudades válidas para construir la ruta.',
-      );
+    const plan = planificarRutaPura(ciudades, duracionDias);
+    if (plan.ruta.length === 0) {
+      throw new Error('No se han proporcionado ciudades válidas para construir la ruta.');
     }
-
-    let diasAsignados = ciudadesUnicas.reduce(
-      (total, item) => total + item.dias,
-      0,
-    );
-
-    while (
-      diasAsignados > diasTotales &&
-      ciudadesUnicas.some((item) => item.dias > 1)
-    ) {
-      const ciudad = [...ciudadesUnicas]
-        .reverse()
-        .find((item) => item.dias > 1);
-
-      if (!ciudad) break;
-
-      ciudad.dias -= 1;
-      diasAsignados -= 1;
-    }
-
-    const ultimaCiudad = ciudadesUnicas[ciudadesUnicas.length - 1];
-    if (!ultimaCiudad) {
-      throw new Error('No hay ciudades disponibles para distribuir los días.');
-    }
-
-    while (diasAsignados < diasTotales) {
-      ultimaCiudad.dias += 1;
-      diasAsignados += 1;
-    }
-
-    let diaInicio = 1;
-
-    const ruta = ciudadesUnicas.map((item, index) => {
-      const diaFin = diaInicio + item.dias - 1;
-
-      const tramo = {
-        orden: index + 1,
-        ciudad: item.ciudad,
-        dias: item.dias,
-        diaInicio,
-        diaFin,
-      };
-
-      diaInicio = diaFin + 1;
-      return tramo;
-    });
 
     const rutaId = randomUUID();
+    const anterior = rutaAnteriorId ? await routeStore.get<RutaGuardada>(`travel:route:${rutaAnteriorId}`) : null;
 
     await routeStore.set(
       `travel:route:${rutaId}`,
-      { pais, duracionDias: diasTotales, ruta },
-      { ex: 24 * 60 * 60 },
+      { pais, duracionDias: plan.duracionDias, ruta: plan.ruta, ...(anterior ? { revisionDe: rutaAnteriorId } : {}), ...(plan.avisos.length ? { avisos: plan.avisos } : {}) },
+      { ex: RUTA_TTL_SEGUNDOS },
     );
+
+    // Si sustituye a otra ruta, la web conserva resultados y selecciones de las paradas que se mantienen (misma ciudad, misma aparición).
+    if (anterior && rutaAnteriorId) {
+      const eq = equivalenciasPorCiudad(anterior.ruta, plan.ruta);
+      const primeraAntes = anterior.ruta[0]?.ciudad, ultimaAntes = anterior.ruta[anterior.ruta.length - 1]?.ciudad;
+      const vueloAfectado = !primeraAntes || !ultimaAntes || primeraAntes !== plan.ruta[0]!.ciudad || ultimaAntes !== plan.ruta[plan.ruta.length - 1]!.ciudad;
+      registrarBloque({ tipo: 'ruta', ruta: rutaRevisada(rutaId, rutaAnteriorId, plan.ruta, eq, vueloAfectado) });
+    }
 
     return {
       pais,
-      duracionDias: diasTotales,
-      ciudades: ruta.length,
-      ruta,
+      duracionDias: plan.duracionDias,
+      ciudades: plan.ruta.length,
+      ruta: plan.ruta,
       rutaId,
+      diasAsignados: plan.diasAsignados,
+      diferenciaDias: plan.diferenciaDias,
+      requiereConfirmacion: plan.requiereConfirmacion,
+      ...(plan.ciudadesNoIncluidas.length ? { ciudadesNoIncluidas: plan.ciudadesNoIncluidas } : {}),
+      ...(plan.avisos.length ? { avisos: plan.avisos } : {}),
       nota:
-        'Esta ruta queda fijada con un identificador. Cuando el usuario la acepte, las búsquedas reales deben utilizar exactamente esta ruta, sin añadir, eliminar ni sustituir ciudades.',
+        'Esta ruta queda fijada con un identificador. Si requiereConfirmacion es true, explica los avisos a la persona y pregúntale cómo quiere resolverlos ANTES de buscar. Cuando la acepte, las búsquedas reales deben utilizar exactamente esta ruta, sin añadir, eliminar ni sustituir ciudades.',
+    };
+  },
+});
+
+/**
+ * Revisa una ruta ya guardada con operaciones (añadir, quitar, mover, cambiar días, sustituir). La ruta nueva recibe su propio
+ * rutaId; la web recibe las equivalencias entre paradas para conservar lo elegido en las que no cambian (ruta-planificacion.ts).
+ */
+const modificarRuta = tool({
+  name: 'modificar_ruta',
+  description:
+    'Modifica una ruta multidestino YA creada aplicando operaciones sobre ella; no tienes que volver a escribir todas las ciudades. Admite VARIAS operaciones en una misma llamada («añade Barranquilla y Cali» son dos operaciones). Las referencias «después de la parada N» y «orden» se refieren a la ruta ORIGINAL. Conserva todo lo demás y devuelve un rutaId nuevo con avisos y qué paradas son nuevas o han cambiado de fechas. Si una ciudad se repite en la ruta, indica la parada por su número de orden.',
+  parameters: {
+    type: 'object',
+    properties: {
+      rutaId: { type: 'string', description: 'rutaId de la ruta vigente (el último devuelto por planificar_ruta o modificar_ruta).' },
+      operaciones: {
+        type: 'array',
+        description: 'Operaciones a aplicar.',
+        items: {
+          type: 'object',
+          properties: {
+            accion: { type: 'string', enum: ['anadir', 'quitar', 'cambiar_dias', 'mover', 'sustituir'] },
+            ciudad: { type: ['string', 'null'], description: 'anadir: ciudad nueva. Resto: ciudad de la ruta a la que se refiere (o usa orden).' },
+            orden: { type: ['number', 'null'], description: 'Número de la parada en la ruta original (obligatorio si la ciudad se repite).' },
+            dias: { type: ['number', 'null'], description: 'anadir y cambiar_dias: días de la parada. Si la persona no los ha dicho, pregúntaselo antes de llamar.' },
+            despuesDeOrden: { type: ['number', 'null'], description: 'anadir y mover: tras qué parada original se coloca (0 = al principio; vacío = al final al añadir).' },
+            por: { type: ['string', 'null'], description: 'sustituir: ciudad nueva. Solo si la persona lo pidió expresamente.' },
+          },
+          required: ['accion'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['rutaId', 'operaciones'],
+    additionalProperties: false,
+  },
+  execute: async (input) => {
+    const { rutaId, operaciones } = input as { rutaId: string; operaciones: OperacionRuta[] };
+    const original = await routeStore.get<RutaGuardada>(`travel:route:${rutaId}`);
+    if (!original?.ruta?.length) {
+      throw new Error('La ruta indicada ya no está disponible (caduca a las 24 h). Hay que proponerla de nuevo con planificar_ruta.');
+    }
+    const r = revisarRuta(original.ruta, original.duracionDias, operaciones);
+    if (!r.ok) throw new Error(`No se ha modificado la ruta: ${r.error}`);
+
+    const nuevoId = randomUUID();
+    await routeStore.set(
+      `travel:route:${nuevoId}`,
+      { pais: original.pais, duracionDias: r.duracionDias, ruta: r.ruta, revisionDe: rutaId, ...(r.avisos.length ? { avisos: r.avisos } : {}) },
+      { ex: RUTA_TTL_SEGUNDOS },
+    );
+    registrarBloque({ tipo: 'ruta', ruta: rutaRevisada(nuevoId, rutaId, r.ruta, r.equivalencias, r.vueloAfectado) });
+
+    const nombre = (orden: number) => r.ruta.find((p) => p.orden === orden)?.ciudad ?? `parada ${orden}`;
+    return {
+      rutaId: nuevoId,
+      pais: original.pais,
+      duracionDias: r.duracionDias,
+      ciudades: r.ruta.length,
+      ruta: r.ruta,
+      cambios: r.cambios,
+      paradasNuevas: r.paradasNuevas.map((o) => ({ orden: o, ciudad: nombre(o) })),
+      paradasConFechasCambiadas: r.equivalencias.filter((e) => e.fechasCambiadas).map((e) => ({ orden: e.ordenNuevo, ciudad: nombre(e.ordenNuevo) })),
+      paradasSinCambios: r.equivalencias.filter((e) => !e.fechasCambiadas).map((e) => ({ orden: e.ordenNuevo, ciudad: nombre(e.ordenNuevo) })),
+      vueloAfectado: r.vueloAfectado,
+      diasAsignados: r.diasAsignados,
+      diferenciaDias: r.diferenciaDias,
+      requiereConfirmacion: r.requiereConfirmacion,
+      ...(r.ciudadesNoIncluidas.length ? { ciudadesNoIncluidas: r.ciudadesNoIncluidas } : {}),
+      ...(r.avisos.length ? { avisos: r.avisos } : {}),
+      nota:
+        'Lo elegido (hoteles, actividades, vuelo) en las paradas que se mantienen se conserva en la web. Confirma a la persona los cambios EXACTOS de «cambios». Si requiereConfirmacion es true, explica los avisos y pregunta antes de buscar. Las paradas nuevas necesitan búsqueda; las de fechas cambiadas muestran un aviso porque sus precios son de las fechas anteriores: ofrece volver a buscarlas, no lo hagas sin que lo pida.',
     };
   },
 });
@@ -1507,6 +1524,8 @@ export const travelAgent = new Agent({
   tools: [
 
     planificarRuta,
+
+    modificarRuta,
 
     flightAgentTool,
 

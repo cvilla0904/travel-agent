@@ -17,6 +17,10 @@ export interface RutaGuardada {
   pais: string;
   duracionDias: number;
   ruta: Array<{ orden: number; ciudad: string; dias: number; diaInicio?: number; diaFin?: number }>;
+  /** rutaId de la ruta de la que esta es una revisión (si la hay). */
+  revisionDe?: string;
+  /** Avisos del planificador (diferencia de días, tope de paradas…). */
+  avisos?: string[];
 }
 
 /** Ciudades que se consultan a la vez como máximo (cada una es una ejecución del actor). */
