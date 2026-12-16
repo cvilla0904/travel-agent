@@ -8,7 +8,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { servirFrontend } from './servidor-frontend.ts';
-import { respuestaInicial, RUTA } from './utils/ruta-colombia.ts';
+import { respuestaInicial, RUTA, clienteHoteles, ACTIVIDADES_BASE } from './utils/ruta-colombia.ts';
 import { RESULTADOS_BCN_CTG, instantaneaBcnCtg } from './utils/muestra-barcelona-cartagena.ts';
 import { esPeticionPdf, respuestaPeticionPdf } from '../src/services/peticion-pdf.ts';
 import { atenderPdf, cabecerasPdf } from '../src/services/pdf-endpoint.ts';
@@ -40,6 +40,19 @@ test('CHAT: frases de descarga del PDF se reconocen; las que no lo piden, no', (
   const r = respuestaPeticionPdf();
   assert.deepEqual(r.resultados.documentos, [{ tipo: 'pdf' }]);
   assert.ok(!/ya (he|está) (generado|listo)/i.test(r.response), 'el texto no afirma que el PDF ya exista: lo confirma la web con el resultado real');
+});
+
+test('CHAT: formas naturales de pedir el documento (con y sin la palabra PDF) y frases que NO lo piden', () => {
+  const si = ['hazme un PDF', 'Hazme un pdf del viaje', 'prepara el viaje para imprimir', 'quiero guardar la propuesta en un documento', 'Quiero imprimir el viaje', 'me lo puedes pasar en PDF?',
+    'exporta la propuesta', 'guárdame el itinerario en un archivo', 'necesito el viaje en formato PDF', 'descárgame la propuesta', 'quiero llevarme el itinerario impreso', 'pásame todo en un documento',
+    'Mándame el viaje en pdf', 'genera un documento con el presupuesto', 'can you make a PDF of my trip', 'Descargar PDF', 'sácame una copia en papel del itinerario'];
+  const no = ['Busca hoteles en Cartagena', 'Quita el hotel de Medellín', '¿Cuánto cuesta el presupuesto total?', 'No quiero PDF', 'imprimir no hace falta', 'no quiero imprimir el viaje',
+    '¿Qué documentos necesito para viajar a Colombia?', 'guarda mi selección de hoteles', 'Cámbiame las fechas', 'Dame un resumen del itinerario', 'Busca actividades en Bogotá',
+    'hazme una ruta por Colombia', 'Quiero guardar el vuelo más barato', 'Necesito el pasaporte para imprimir el billete?'];
+  for (const t of si) assert.equal(esPeticionPdf(t), true, t);
+  for (const t of no) assert.equal(esPeticionPdf(t), false, t);
+  // Límite conocido y deliberado: «guardar mi viaje» a secas es ambiguo (¿guardar la selección?) y NO genera el PDF.
+  assert.equal(esPeticionPdf('guardar mi viaje'), false);
 });
 
 // ---------- Navegador: botón y chat con el mismo mecanismo ----------
@@ -132,6 +145,53 @@ test('NAVEGADOR: bloque «¿Quieres descargar tu viaje en PDF?» → botón → 
   } finally { await b.close(); cerrar(); }
 });
 
+test('NAVEGADOR: el enlace del chat funciona durante 30 min, luego se retira con aviso; tras recargar se informa y NO se genera solo, y «Generar de nuevo» funciona', { skip: omitir }, async () => {
+  const inicial = await respuestaInicial();
+  const { base, cerrar } = await servirFrontend(root);
+  const b = await chromium.launch(EXEC ? { executablePath: EXEC } : {});
+  try {
+    const mem = memoria();
+    const ctx0 = await b.newContext(); await ctx0.close();
+    const { p, llamadas, fijar } = await preparar(b, base, inicial, mem);
+    await fijar({ ida: '2027-03-10', vuelta: '2027-03-23', viajeros: '2', origen: 'Madrid' });
+    await elegirTodo(p);
+    await p.clock.install();
+    await enviarChat(p, 'hazme un PDF');
+    await p.waitForSelector('.mpdf-chat a.mpdf-descarga');
+    const descargar = async (sel: string) => {
+      const [d] = await Promise.all([p.waitForEvent('download'), p.click(sel)]);
+      const f = path.join(os.tmpdir(), `cad-${process.pid}-${Date.now()}.pdf`); await d.saveAs(f);
+      const bytes = fs.readFileSync(f); fs.rmSync(f, { force: true }); return bytes;
+    };
+    // Al principio y a los 29 minutos el enlace sigue sirviendo el PDF real.
+    assert.equal((await descargar('.mpdf-chat a.mpdf-descarga')).subarray(0, 5).toString(), '%PDF-');
+    await p.clock.fastForward('29:00');
+    assert.equal((await descargar('.mpdf-chat a.mpdf-descarga')).subarray(0, 5).toString(), '%PDF-', 'a los 29 min sigue funcionando');
+    // Pasados los 30 minutos: sin enlace roto; mensaje claro.
+    await p.clock.fastForward('02:00');
+    await p.waitForFunction(() => /ha caducado/i.test(document.querySelector('.mpdf-chat')?.textContent ?? ''));
+    assert.equal(await p.locator('.mpdf-chat a.mpdf-descarga').count(), 0);
+    // Pedirlo otra vez genera uno nuevo con la selección actual.
+    await enviarChat(p, 'prepara el viaje para imprimir');
+    await p.waitForFunction(() => document.querySelectorAll('.mpdf-chat a.mpdf-descarga').length === 1);
+    assert.equal(llamadas.pdf.length, 2);
+    // Recarga: el aviso aparece, no se llama a /api/pdf por su cuenta y no hay enlace roto.
+    const antes = llamadas.pdf.length;
+    await p.reload(); await p.waitForSelector('#conversacion .conv-agente');
+    await p.waitForFunction(() => document.querySelectorAll('.mpdf-chat').length >= 2);
+    await p.waitForTimeout(600);
+    assert.equal(llamadas.pdf.length, antes, 'recargar no genera ningún PDF');
+    assert.equal(await p.locator('.mpdf-chat a.mpdf-descarga').count(), 0, 'ningún enlace roto tras recargar');
+    const txt = await p.locator('.mpdf-chat').first().textContent();
+    assert.match(txt ?? '', /antes de recargar la página .* Hay que generarlo de nuevo/);
+    // «Generar de nuevo» usa el mismo mecanismo y devuelve un PDF real.
+    await p.locator('.mpdf-chat .mpdf-btn').last().click();
+    await p.waitForSelector('.mpdf-chat a.mpdf-descarga');
+    assert.equal(llamadas.pdf.length, antes + 1);
+    assert.equal((await descargar('.mpdf-chat a.mpdf-descarga')).subarray(0, 5).toString(), '%PDF-');
+  } finally { await b.close(); cerrar(); }
+});
+
 test('NAVEGADOR: errores del servidor se comunican tal cual (sin sesión indexada → 422) y no se ofrece una descarga falsa', { skip: omitir }, async () => {
   const inicial = await respuestaInicial();
   const { base, cerrar } = await servirFrontend(root);
@@ -176,23 +236,61 @@ test('SERVIDOR: precios pendientes y estimaciones: se informan, no suman y el PD
   const t = textoPdf(r.pdf); assert.match(t, /PENDIENTE/i); assert.match(t, /ESTIMACI/i);
 });
 
-test('SERVIDOR: ruta multidestino y revisión de la ruta: tras modificarla, el PDF nuevo usa la ruta nueva y no arrastra lo de la anterior', async () => {
-  // Se obtiene una selección real del navegador en el test anterior; aquí se comprueba con la ruta guardada.
+test('SERVIDOR: ruta modificada — el PDF no admite la ruta antigua, ni hoteles con fechas viejas, ni actividades/hoteles de ciudades eliminadas', async () => {
+  const mem = memoria();
   const inicial = await respuestaInicial();
-  const mem = memoria(); await guardarResultados(mem.a, 's-col', inicial); await mem.a.set('travel:route:r-col', RUTA);
-  const bloque: any = inicial.hoteles.find((bl: any) => bl.tramo && bl.opciones?.length);
-  assert.ok(bloque, 'hay hoteles con tramo en la ruta simulada');
-  const hot = { ...bloque.opciones[0], tramo: bloque.tramo, nombre: bloque.opciones[0].nombre };
-  const snap = (rutaId: string, tramoHotel: string) => ({ version: 1, sessionId: 's-col', viaje: { origen: 'Madrid', fechaIda: '2027-03-10', fechaVuelta: '2027-03-23', viajeros: 2, rutaId, destino: 'Bogotá' }, seleccion: [{ kind: 'hotel', id: hot.id, offerId: hot.ofertas[0].id ?? '', tramo: tramoHotel, name: hot.nombre }] });
-  const a: any = await atenderPdf(snap('r-col', hot.tramo.id), mem.a);
-  assert.equal(a.status, 200);
-  assert.match(textoPdf(a.pdf), /Ruta por Bogot/);
-  // Ruta revisada: se quita la ciudad del hotel elegido; el hotel ya no pertenece a la ruta y no se cuenta.
-  const revisada = { ...RUTA, ruta: RUTA.ruta.filter((c: any) => c.orden !== hot.tramo.orden).map((c: any, i: number) => ({ ...c, orden: i + 1 })) };
-  await mem.a.set('travel:route:r-col-2', revisada);
-  const b: any = await atenderPdf(snap('r-col-2', hot.tramo.id), mem.a);
-  if (b.status === 200) {
-    assert.ok(b.resumen.excluidos.length + b.resumen.noVerificados.length > 0, 'el hotel de una parada eliminada no se da por bueno');
-    assert.ok(!b.resumen.total || !(b.resumen.total.valor > 0), 'no suma importes de la ruta anterior');
-  } else assert.ok([400, 422].includes(b.status));
+  await mem.a.set('travel:route:r-col', RUTA);
+  await guardarResultados(mem.a, 's-rev', inicial);                      // ruta r-col vigente
+  const idxViejo: any = clonar(mem.m.get('travel:resultados:s-rev'));
+  // Revisión: se elimina Medellín y Bogotá pasa a 4 días → todas las fechas posteriores cambian.
+  const RUTA2 = { pais: 'Colombia', duracionDias: 12, ruta: [
+    { orden: 1, ciudad: 'Bogotá', dias: 4, diaInicio: 1, diaFin: 4 }, { orden: 2, ciudad: 'Cartagena', dias: 4, diaInicio: 5, diaFin: 8 }, { orden: 3, ciudad: 'Eje Cafetero', dias: 3, diaInicio: 9, diaFin: 11 }] };
+  await mem.a.set('travel:route:r-col-2', RUTA2);
+  const h = clienteHoteles();
+  const { conColectorResultados } = await import('../src/services/resultados-estructurados.ts');
+  const { buscarRecursosMultidestino } = await import('../src/services/recursos-multidestino.ts');
+  const nuevos = await conColectorResultados(async () => {
+    await buscarRecursosMultidestino({ rutaId: 'r-col-2', ruta: RUTA2 as any, fechaIda: '2027-03-10', fechaVuelta: '2027-03-23', adultos: 2, tipos: [] },
+      { buscarActividades: async () => ({ items: ACTIVIDADES_BASE, status: 'SUCCEEDED', runId: 'run-2', completa: true }), hoteles: h.deps } as any);
+  });
+  await guardarResultados(mem.a, 's-rev', nuevos.resultados);          // ahora r-col-2 es la vigente
+  assert.equal(mem.m.get('travel:ruta-vigente:s-rev'), 'r-col-2');
+  const idx: any = mem.m.get('travel:resultados:s-rev');
+  const de = (i: any, tramo: string, tipo: string) => Object.values(i).find((e: any) => e.tipo === tipo && e.tramoId === tramo) as any;
+  const hMed = de(idxViejo, 'r-col:2', 'hotel'), hCtgViejo = de(idxViejo, 'r-col:3', 'hotel'), hCtgNuevo = de(idx, 'r-col-2:2', 'hotel');
+  const aMed = Object.values(idxViejo).find((e: any) => e.tipo === 'actividad' && /medell/i.test(e.ciudad)) as any;
+  const aCtgNueva = Object.values(idx).find((e: any) => e.tipo === 'actividad' && /cartagena/i.test(e.ciudad)) as any;
+  assert.ok(hMed && hCtgViejo && hCtgNuevo && aMed && aCtgNueva);
+  assert.notEqual(hCtgViejo.fechaEntrada, hCtgNuevo.fechaEntrada, 'las fechas de Cartagena cambiaron con la revisión');
+  const sel = (kind: string, e: any, tramo: string) => ({ kind, id: e.id, offerId: e.ofertas?.[0]?.id ?? '', tramo, name: e.nombre });
+  const cuerpo = (rutaId: string, seleccion: any[]) => ({ version: 1, sessionId: 's-rev', viaje: { origen: 'Madrid', fechaIda: '2027-03-10', fechaVuelta: '2027-03-23', viajeros: 2, rutaId, destino: 'Bogotá' }, seleccion });
+
+  // A) Selección hecha con la ruta ANTIGUA (pestaña desfasada): el servidor la rechaza, no genera nada.
+  const a: any = await atenderPdf(cuerpo('r-col', [sel('hotel', hMed, 'r-col:2'), sel('hotel', hCtgViejo, 'r-col:3')]), mem.a);
+  assert.equal(a.status, 409); assert.match(a.error, /ruta .* modificado/);
+
+  // B) Ruta nueva con restos de la antigua: lo que no corresponde se EXCLUYE y no entra ni en el PDF ni en el total.
+  const b: any = await atenderPdf(cuerpo('r-col-2', [sel('hotel', hCtgNuevo, 'r-col-2:2'), sel('hotel', hMed, 'r-col:2'), sel('activity', aMed, 'r-col:2'), sel('hotel', hCtgViejo, 'r-col:3')]), mem.a);
+  assert.equal(b.status, 200);
+  assert.ok(b.resumen.excluidos.length >= 3, 'hotel y actividad de Medellín y hotel con tramo antiguo quedan excluidos: ' + JSON.stringify(b.resumen.excluidos));
+  const tb = textoPdf(b.pdf);
+  const cuerpoPdf = tb.split(/Verificaci[oó]n de los datos/i)[0]!;   // la sección 8 nombra lo excluido a propósito (transparencia)
+  assert.doesNotMatch(cuerpoPdf, /Medell/, 'Medellín no aparece en itinerario, alojamientos, actividades ni presupuesto');
+  assert.match(tb.split(/Verificaci[oó]n de los datos/i)[1] ?? '', /Medell/, 'lo excluido se explica en «Verificación de los datos»');
+  assert.match(tb, /Ruta por Bogot[^ ]* , ?Cartagena y Eje|Ruta por Bogot.+Cartagena y Eje Cafetero/);
+  const total = b.resumen.total?.valor ?? 0;
+  assert.equal(Math.round(total), Math.round(hCtgNuevo.ofertas[0].total ?? hCtgNuevo.ofertas[0].importe ?? total), 'el total solo suma el hotel vigente');
+
+  // C) Actividad de una ciudad eliminada con el tramo de la ruta nueva (cliente manipulado): no se acepta (la ciudad no coincide).
+  const c: any = await atenderPdf(cuerpo('r-col-2', [sel('hotel', hCtgNuevo, 'r-col-2:2'), sel('activity', aMed, 'r-col-2:2')]), mem.a);
+  assert.equal(c.status, 200); assert.ok([...c.resumen.excluidos, ...c.resumen.noVerificados].some((x: any) => x.tipo === 'actividad'), 'actividad de Medellín en un tramo de Cartagena: no se acepta');
+  assert.doesNotMatch(textoPdf(c.pdf).split(/Verificaci[oó]n de los datos/i)[0]!, new RegExp(aMed.nombre.slice(0, 12)), 'y no figura en el PDF');
+
+  // D) Hotel con fechas ANTIGUAS (solo existe el precio del tramo viejo): pendiente, nunca sumado como confirmado.
+  for (const k of Object.keys(idx)) if (idx[k].tipo === 'hotel' && idx[k].tramoId?.startsWith('r-col-2:')) delete idx[k];
+  mem.m.set('travel:resultados:s-rev', { ...idxViejo });
+  const d: any = await atenderPdf(cuerpo('r-col-2', [sel('hotel', hCtgViejo, 'r-col-2:2')]), mem.a);
+  assert.equal(d.status, 200);
+  assert.ok(d.resumen.pendientes.some((x: any) => x.tipo === 'alojamiento' && /fechas|precio publicado/i.test(x.motivo)), 'hotel con fechas viejas = pendiente: ' + JSON.stringify(d.resumen));
+  assert.ok(!d.resumen.total || d.resumen.total.valor === 0 || d.resumen.total.valor === undefined, 'no suma el hotel con fechas antiguas');
 });

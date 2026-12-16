@@ -377,7 +377,7 @@
       cuerpo.appendChild(ul);
     }
     // «Quiero mi viaje en PDF» pedido en el chat: mismo mecanismo que el botón de la propuesta (pdf-viaje.js).
-    if (info.documentos && info.documentos.some(function (x) { return x && x.tipo === 'pdf'; }) && global.MogavelPdf) cuerpo.appendChild(global.MogavelPdf.entradaChat());
+    if (info.documentos && info.documentos.some(function (x) { return x && x.tipo === 'pdf'; }) && global.MogavelPdf) cuerpo.appendChild(global.MogavelPdf.entradaChat(!!info.documentos.filter(function (x) { return x && x.tipo === 'pdf'; })[0].restaurado));
     if (!cuerpo.childNodes.length) {
       var respondeAPeticion = d.previousElementSibling && d.previousElementSibling.classList.contains('conv-usuario');
       if (!info.hayPestanas || !respondeAPeticion) { d.remove(); return null; }
@@ -624,7 +624,7 @@
       if (m.tipo === 'usuario') pintarUsuario(m.texto);
       else if (m.tipo === 'propuesta') pintarPropuesta(m.items);
       else if (m.tipo === 'agente') {
-        var info = m.datos ? { notas: [], hayPestanas: !!m.hayDatos, datos: true, resumen: m.resumen || null } : aplicarRespuesta(m.texto);
+        var info = m.datos ? { notas: [], hayPestanas: !!m.hayDatos, datos: true, resumen: m.resumen || null, documentos: m.pdf ? [{ tipo: 'pdf', restaurado: true }] : [] } : aplicarRespuesta(m.texto);
         pintarAgente(m.texto, info);
       }
     });

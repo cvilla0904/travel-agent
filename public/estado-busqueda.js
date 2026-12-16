@@ -162,6 +162,7 @@
         var mensaje = { tipo: 'agente', texto: texto, t: Date.now() };
         if (resultados && typeof resultados === 'object') {
           mensaje.datos = true;
+          if (Array.isArray(resultados.documentos) && resultados.documentos.some(function (x) { return x && x.tipo === 'pdf'; })) mensaje.pdf = true;
           d.ultimos = d.ultimos || {};
           try { var rs = global.MogavelDatos && global.MogavelDatos.resumenDeBloques(resultados); if (rs) mensaje.resumen = rs; } catch (_) { /* sin resumen: solo se pierde la tarjeta */ }
           // Revisión de la ruta (añadir, quitar, mover…): lo buscado en las paradas que se mantienen pasa a la ruta nueva y se

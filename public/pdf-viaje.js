@@ -9,6 +9,7 @@
 (function (global) {
   'use strict';
 
+  var CADUCIDAD_MS = 30 * 60 * 1000;
   var ESTILO = '.mpdf{margin:16px 0 0;padding:18px 20px;border-radius:16px;background:#f5efe5;border:1px solid #e3dccf;border-left:5px solid #e8743b;color:#142b48}' +
     '.mpdf h4{margin:0 0 4px;font-size:17px;font-family:Georgia,"Source Serif 4",serif}.mpdf p{margin:0;font-size:13px;line-height:1.5;color:#44546a}' +
     '.mpdf-btn,.mpdf-descarga{display:inline-block;margin-top:12px;border:0;background:#142b48;color:#fff!important;border-radius:11px;padding:12px 18px;font:inherit;font-size:13.5px;font-weight:750;cursor:pointer;text-decoration:none}' +
@@ -89,7 +90,12 @@
     var r = res.resumen || {};
     [lista('Pendientes (no suman al total)', r.pendientes), lista('No verificados (no se han podido contrastar y no suman)', r.noVerificados), lista('Excluidos del documento', r.excluidos), lista('Avisos', r.avisos)]
       .forEach(function (n) { if (n) caja.appendChild(n); });
-    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (_) {} }, 30 * 60 * 1000);
+    // El enlace es un blob de ESTA página y dura CADUCIDAD_MS: pasado ese tiempo se retira y se dice, en vez de dejar un enlace roto.
+    setTimeout(function () {
+      try { URL.revokeObjectURL(url); } catch (_) { /* ya liberado */ }
+      var aviso = el('p', 'mpdf-estado', 'El enlace de descarga ha caducado. Pídeme el PDF de nuevo y lo genero con tu selección actual.'); aviso.dataset.tipo = 'error'; aviso.setAttribute('role', 'status');
+      caja.replaceChildren(aviso);
+    }, CADUCIDAD_MS);
     return caja;
   }
 
@@ -134,13 +140,21 @@
   }
 
   /** Petición hecha en el chat (resultados.documentos): mismo mecanismo; devuelve el nodo para la conversación. */
-  function entradaChat() {
+  function entradaChat(restaurado) {
     estilo();
     var caja = el('div', 'mpdf mpdf-chat'); var salida = el('div', 'mpdf-salida'); salida.setAttribute('aria-live', 'polite');
     caja.appendChild(salida);
+    if (restaurado) {
+      // Conversación recuperada tras recargar: el PDF anterior ya no existe en la página. NO se genera nada solo; se avisa y se ofrece repetirlo.
+      var n = el('p', 'mpdf-estado', 'Este PDF se generó antes de recargar la página y su enlace ya no está disponible. Hay que generarlo de nuevo.'); n.dataset.tipo = 'error'; n.setAttribute('role', 'status');
+      var b = el('button', 'mpdf-btn', 'Generar de nuevo'); b.type = 'button';
+      b.addEventListener('click', async function () { b.disabled = true; try { await generarEn(salida, { descargar: false }); b.remove(); } finally { b.disabled = false; } });
+      salida.appendChild(n); salida.appendChild(b);
+      return caja;
+    }
     generarEn(salida, { descargar: false });
     return caja;
   }
 
-  global.MogavelPdf = { preparar: preparar, generar: generar, generarEn: generarEn, tarjeta: tarjeta, bloqueFinal: bloqueFinal, entradaChat: entradaChat };
+  global.MogavelPdf = { preparar: preparar, generar: generar, generarEn: generarEn, tarjeta: tarjeta, bloqueFinal: bloqueFinal, entradaChat: entradaChat, CADUCIDAD_MS: CADUCIDAD_MS };
 })(typeof window !== 'undefined' ? window : globalThis);

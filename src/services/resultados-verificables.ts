@@ -74,7 +74,21 @@ export const claveResultados = (sessionId: string) => `travel:resultados:${sessi
 const TTL = 7 * 24 * 60 * 60;
 
 /** Mezcla (lo nuevo sustituye a lo anterior con la misma clave) y limita el tamaño. */
+export const claveRutaVigente = (sessionId: string) => `travel:ruta-vigente:${sessionId}`;
+
+/** rutaId más reciente que aparece en una respuesta del chat (revisión de ruta o tramos de sus bloques), o '' si no hay. */
+export function rutaIdDeResultados(r: ResultadosChat | undefined | null): string {
+  if (!r) return '';
+  const rev = (r.ruta ?? []).map((b: any) => b?.ruta?.rutaId).filter((x: any) => typeof x === 'string' && x).pop();
+  if (rev) return rev;
+  const ids = [...(r.vuelos ?? []), ...(r.hoteles ?? []), ...(r.actividades ?? [])].map((b: any) => b?.tramo?.rutaId).filter((x: any) => typeof x === 'string' && x);
+  return ids.pop() ?? '';
+}
+
 export async function guardarResultados(almacen: Almacen, sessionId: string, r: ResultadosChat | undefined | null): Promise<void> {
+  // La ruta VIGENTE de la sesión la fija el servidor con lo que él mismo respondió; el PDF no acepta otra (p. ej. de una pestaña antigua).
+  const vigente = rutaIdDeResultados(r);
+  if (vigente) await almacen.set(claveRutaVigente(sessionId), vigente, { ex: TTL }).catch(() => undefined);
   const nuevo = indexarResultados(r);
   if (!Object.keys(nuevo).length) return;
   const previo = ((await almacen.get(claveResultados(sessionId)).catch(() => null)) ?? {}) as IndiceResultados;

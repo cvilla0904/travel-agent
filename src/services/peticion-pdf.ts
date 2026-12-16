@@ -18,12 +18,17 @@ export function esPeticionPdf(mensaje: unknown): boolean {
   if (!propio || propio.length > 600) return false;
   const t = sinTildes(propio);
   if (/\b(no (quiero|necesito|hace falta|me hagas|generes|prepares)|sin)\b[^.?!]{0,30}\b(pdf|documento)\b/.test(t)) return false;
+  if (/\bno\b[^.?!]{0,30}\b(imprim\w*|descarg\w*|exporta\w*)/.test(t)) return false;
   if (/\b(que es|como funciona|para que sirve)\b[^.?!]{0,20}\bpdf\b/.test(t)) return false;
-  const verbo = /\b(descarg\w*|gener\w*|prepar\w*|cre\w*|export\w*|haz\w*|dame|dam\w*|pasa\w*|quiero|necesito|me\s+gustaria|puedes|podrias|saca\w*)\b/.test(t);
-  if (/\bpdf\b/.test(t)) return verbo || /\b(en|un|el|mi|tu)\s+pdf\b/.test(t);
-  const objeto = /\b(documento|archivo|fichero)\b/.test(t) && /\b(todo el viaje|mi viaje|el viaje|itinerario|propuesta|presupuesto)\b/.test(t);
-  const descargar = /\bdescarg\w*\b[^.?!]{0,20}\b(mi|el|todo el|tu)\s+viaje\b/.test(t);
-  return (objeto && verbo) || descargar;
+  // Con la palabra «pdf» basta (salvo negación o pregunta por lo que es). Sin ella hacen falta tres señales: salida + objeto + soporte.
+  if (/\bpdf\b/.test(t)) return true;
+  const objeto = /\b(viaje|itinerario|propuesta|presupuesto|plan|ruta|reserva|todo)\b/.test(t);
+  if (!objeto) return false;
+  const soporte = /\b(documento|archivo|fichero|papel|impres\w*|imprimir|copia|formato)\b/.test(t);
+  const salida = /\b(descarg\w*|export\w*|imprim\w*|guard\w*|prepar\w*|gener\w*|cre[ae]\w*|pas[ae]\w*|mand\w*|envi\w*|haz\w*|dame|dam\w*|saca\w*|llev\w*|quiero|necesito|me\s+gustaria|puedes|podrias)\b/.test(t);
+  if (/\b(imprimir|impreso|impresa|papel)\b/.test(t)) return true; // «para imprimir», «impreso»: solo se imprime un documento
+  if (/\b(descarg\w*|export\w*)\b/.test(t) && /\b(mi viaje|el viaje|la propuesta|el itinerario|el presupuesto|todo el viaje)\b/.test(t)) return true;
+  return salida && soporte;
 }
 
 export function respuestaPeticionPdf(): CuerpoChatOk {
