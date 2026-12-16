@@ -303,6 +303,19 @@
 
   var RE_INLINE = /\[([^\]]{1,120})\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s)<>]+)/g;
 
+  /** Etiqueta descriptiva por proveedor: una URL nunca se muestra como texto del enlace. */
+  function etiquetaEnlace(url) {
+    var host = '';
+    try { host = new URL(String(url)).hostname.replace(/^www\./, '').toLowerCase(); } catch (_) { return 'Ver enlace'; }
+    if (/booking\.com$/.test(host)) return 'Ver en Booking';
+    if (/expedia\./.test(host)) return 'Ver en Expedia';
+    if (/hotels\.com$/.test(host)) return 'Ver en Hotels.com';
+    if (/civitatis\.com$/.test(host)) return 'Ver en Civitatis';
+    if (/google\.[a-z.]+$/.test(host)) return 'Ver en Google';
+    return 'Ver enlace';
+  }
+  function parecidoAUrl(t) { return /^\s*(https?:\/\/|www\.)\S+\s*$/i.test(String(t)) || (String(t).length > 90 && !/\s/.test(String(t).trim())); }
+
   /** Texto con enlaces seguros (solo http/https, rel noopener). */
   function inline(doc, padre, texto) {
     var t = String(texto == null ? '' : texto).replace(/\*\*/g, ''), ultimo = 0, m;
@@ -310,7 +323,7 @@
     while ((m = RE_INLINE.exec(t))) {
       if (m.index > ultimo) padre.appendChild(doc.createTextNode(t.slice(ultimo, m.index)));
       var a = doc.createElement('a');
-      a.href = m[2] || m[3]; a.textContent = m[1] || 'Ver enlace'; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.href = m[2] || m[3]; a.textContent = m[1] && !parecidoAUrl(m[1]) ? m[1] : etiquetaEnlace(a.href); a.target = '_blank'; a.rel = 'noopener noreferrer';
       padre.appendChild(a);
       ultimo = m.index + m[0].length;
     }

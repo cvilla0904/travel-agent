@@ -153,6 +153,8 @@
       const chatBox = document.getElementById('chatBox');
       // En /resultados.html la propuesta se inserta en su posición cronológica dentro de la conversación.
       const mostrarPropuesta = window.MogavelResultados && window.MogavelResultados.mostrarPropuesta;
+      // Al pasar a la propuesta el panel se pliega: flotante, tapaba el presupuesto y el bloque del PDF (escritorio y móvil).
+      if (typeof mostrarPropuesta === 'function' && !panel.classList.contains('mtb-collapsed')) { panel.classList.add('mtb-collapsed'); syncCollapsed(); }
       if (typeof mostrarPropuesta === 'function') {
         mostrarPropuesta(items.map(x => ({ kind: x.kind, type: x.type, name: x.name, price: x.price, proveedor: x.proveedor || null, ciudad: x.ciudad || null, precioNoche: x.precioNoche || null, precioTotal: x.precioTotal || null, moneda: x.moneda || null, impuestosIncluidos: x.impuestosIncluidos === undefined ? null : x.impuestosIncluidos, entrada: x.entrada || null, salida: x.salida || null, viajeros: x.viajeros || null, tipoVuelo: x.tipoVuelo || null, aviso: x.aviso || null, precioObsoleto: x.precioObsoleto === true })));
       } else if (chatBox) {

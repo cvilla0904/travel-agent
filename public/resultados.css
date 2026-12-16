@@ -39,7 +39,7 @@ header{height:78px;display:flex;align-items:center;border-bottom:1px solid rgba(
 .flight-price{white-space:nowrap;text-align:right;color:var(--navy);font-weight:850;font-size:20px;letter-spacing:-.3px}
 .flight-price small{display:block;margin-top:3px;color:#8a96a5;font-size:10px;font-weight:600;letter-spacing:.02em}
 .result-text{white-space:pre-wrap;line-height:1.65;color:#53677d}
-.result-link{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:#315f75;text-decoration:none;font-weight:750}
+.result-link{max-width:100%;min-width:0;overflow-wrap:anywhere;display:inline-flex;align-items:center;justify-content:center;gap:5px;color:#315f75;text-decoration:none;font-weight:750}
 .result-link:hover{text-decoration:underline}
 .flight-no-link{font-size:11px;color:#8a96a4}
 .flight-select{border:0;background:var(--navy);color:white;border-radius:11px;padding:11px 15px;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap;box-shadow:0 4px 10px rgba(20,43,72,.12)}
@@ -256,3 +256,7 @@ header{height:92px}
 .flight-leg-stops[data-clase="2"]{background:#fdf0e1;color:#8a4b08;border-color:#efcb9d}
 .flight-price-person{display:block;font-weight:600;opacity:.9}
 .flight-leg-head .flight-leg-label{margin:0;font-size:12px;color:#0e5a73;letter-spacing:.1em}
+
+/* Fase 4: ningún texto largo (enlaces, nombres) ensancha la página; los contenedores de flex/grid pueden encoger. */
+.conv-cuerpo,.cv-texto,.cv-resto,.res-nota,.conv-propuesta,.mpdf,.mpdf-estado,.mpdf-lista li{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.conv-cuerpo a,.cv-texto a,.res-nota a,.mtb-enlace{overflow-wrap:anywhere;word-break:break-word}

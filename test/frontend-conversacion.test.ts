@@ -217,10 +217,13 @@ test('conversación: el mensaje del usuario aparece al enviarlo (antes de que re
     await t.p.waitForSelector('#conversacion .conv-agente');
     assert.deepEqual(await orden(t.p), ['conv-propuesta', 'conv-usuario', 'conv-agente']);
     // Pulsar «continuar» otra vez con la misma selección no añade otra propuesta.
+    if (await t.p.locator('#mogavel-trip-builder.mtb-collapsed').count()) await t.p.click('#mogavel-trip-builder .mtb-close');
     await t.p.click('#mogavel-trip-builder .mtb-continue');
     assert.equal(await t.p.locator('#conversacion .conv-propuesta').count(), 1);
     // Si cambia la selección, se añade una propuesta nueva AL FINAL (cronología) y la anterior se conserva.
     await t.p.click('#tab-actividades'); await t.p.click('#panel-actividades .activity-card:nth-of-type(2) .mtb-select');
+    // Tras la primera propuesta el panel queda plegado (Fase 4): se despliega para volver a continuar.
+    if (await t.p.locator('#mogavel-trip-builder.mtb-collapsed').count()) await t.p.click('#mogavel-trip-builder .mtb-close');
     await t.p.click('#mogavel-trip-builder .mtb-continue');
     assert.deepEqual(await orden(t.p), ['conv-propuesta', 'conv-usuario', 'conv-agente', 'conv-propuesta']);
     assert.equal(await t.p.locator('#mogavel-trip-review').count(), 1, 'un solo id');
