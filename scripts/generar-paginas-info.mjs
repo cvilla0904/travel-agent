@@ -59,7 +59,7 @@ const ver = `Última actualización: ${ACTUALIZADO}.`;
 const etapas = (lista) => `<ol class="pg-timeline">${lista.map(([cuando, titulo, texto]) => `<li class="pg-etapa"><span class="pg-cuando">${cuando}</span><h3>${titulo}</h3><p>${texto}</p></li>`).join('')}</ol>`;
 const tarjetas = (lista) => `<div class="pg-cards">${lista.map(([t, p]) => `<div class="pg-card"><h3>${t}</h3><p>${p}</p></div>`).join('')}</div>`;
 const checks = (lista) => `<ul class="pg-checks">${lista.map((t) => `<li>${t}</li>`).join('')}</ul>`;
-const chips = (titulo, lista) => `<div class="pg-grupo"><h3>${titulo}</h3><ul class="pg-herr">${lista.map(([n, d]) => `<li><strong>${n}</strong><span>${d}</span></li>`).join('')}</ul></div>`;
+const chips = (titulo, intro, lista) => `<div class="pg-grupo"><h3>${titulo}</h3><p class="pg-grupo-intro">${intro}</p><ul class="pg-herr">${lista.map(([n, d]) => `<li><strong>${n}</strong><span>${d}</span></li>`).join('')}</ul></div>`;
 
 export const PAGINAS = [
   // ───────────────────────────────────────────── SOBRE MOGAVEL
@@ -123,7 +123,7 @@ ${checks([
       },
       {
         id: 'como-se-construyo', titulo: 'Cómo se construyó Mogavel',
-        html: `<p>Mogavel lo he dirigido yo y lo he construido con ayuda de herramientas de IA. Esto es lo que consta en el historial del proyecto: el primer registro es del 6 de octubre de 2026 y hasta el 16 de diciembre de 2026 hay más de 370 cambios registrados.</p>
+        html: `<p>Mogavel lo he dirigido yo y lo he construido con ayuda de herramientas de IA. Esto es lo que consta en el historial del proyecto: el primer registro del historial es del 6 de octubre de 2026 y el trabajo continúa en diciembre.</p>
 ${etapas([
   ['Octubre 2026', 'La idea y el primer prototipo', 'Partí de una pregunta: ¿puede un asistente reunir vuelos, hoteles y actividades en una sola propuesta? Las primeras versiones ya mostraban resultados de viaje a partir de una conversación.'],
   ['Octubre 2026', 'Definir el producto', 'Decidí cómo debía comportarse: formulario y texto libre se combinan en una sola petición; cada categoría tiene una única fuente; los huecos no se rellenan con datos de otro origen; y quien usa Mogavel decide y reserva con el proveedor.'],
@@ -146,21 +146,24 @@ ${tarjetas([
       },
       {
         id: 'herramientas', titulo: 'Herramientas y tecnologías',
-        html: `<p>Separo lo que he usado para construir Mogavel de lo que forma parte de la aplicación.</p>
-${chips('Herramientas de trabajo y asistencia con IA', [
-  ['Claude', 'Asistente de IA que ha participado en el código y en las pruebas bajo mi dirección; consta en más de 140 cambios del historial del proyecto.'],
-  ['GitHub y GitHub Actions', 'Control de versiones y comprobaciones automáticas.'],
+        html: `<p>Separo tres cosas: la IA que me ha asistido, las herramientas con las que he trabajado y lo que forma parte de la aplicación.</p>
+${chips('Asistencia e inteligencia artificial', 'Herramientas de IA que he usado mientras construía el proyecto. Las decisiones sobre qué hacer y cómo debía comportarse Mogavel las he tomado yo.', [
+  ['ChatGPT', 'Asistente de IA que he usado como apoyo durante el proyecto. No se le atribuye la escritura del código de la aplicación.'],
+  ['Claude', 'Asistente de IA que ha participado en la generación y modificación del código y de las pruebas, siguiendo mis decisiones y directrices.'],
+])}
+${chips('Desarrollo y colaboración', 'Lo que sirve para guardar, revisar y comprobar el trabajo.', [
+  ['GitHub', 'Control de versiones y registro de los cambios del proyecto.'],
+  ['GitHub Actions', 'Comprobaciones automáticas en cada cambio.'],
   ['Playwright', 'Pruebas automáticas en navegador.'],
 ])}
-${chips('Tecnologías y servicios del producto', [
-  ['OpenAI Agents SDK', 'Agentes de IA que organizan la propuesta.'],
+${chips('Tecnologías y servicios del producto', 'Lo que forma parte de Mogavel y funciona cuando lo usas.', [
+  ['OpenAI Agents SDK', 'Agentes de IA que interpretan lo que escribes y organizan la propuesta.'],
+  ['Node.js y TypeScript', 'Código del servidor y de las herramientas del asistente.'],
   ['Apify', 'Ejecuta las búsquedas de vuelos (Google Flights), hoteles (Google Hotels) y actividades (Civitatis).'],
   ['Upstash Redis', 'Almacenamiento temporal de la sesión.'],
   ['Vercel', 'Alojamiento de la web y de las funciones.'],
-  ['TypeScript y Node.js', 'Código del servidor y de las herramientas del asistente.'],
   ['HTML, CSS y JavaScript', 'La web, sin framework.'],
-  ['pdfkit', 'Generación del PDF.'],
-  ['Catálogo propio', 'Destinos y aeropuertos a partir de GeoNames y OurAirports.'],
+  ['PDFKit', 'Generación del PDF.'],
 ])}
 <p>La lista recoge lo que interviene en la versión actual. Cada servicio externo trata datos según sus propias condiciones; las explico en la <a href="/privacidad.html">política de privacidad</a>.</p>`,
       },
@@ -216,13 +219,14 @@ ${chips('Tecnologías y servicios del producto', [
         html: `<p>La idea de Mogavel surgió de un problema muy común —planificar un viaje con decenas de pestañas abiertas— y de querer comprobar si la IA podía ayudar a resolverlo. Para convertirla en una aplicación funcional hubo que definir el producto, diseñar su arquitectura, integrar proveedores de vuelos, hoteles y actividades, incorporar agentes de IA, construir el chat y la planificación de rutas, generar el PDF y probarlo todo. El proceso, con fechas y retos, está en <a href="/sobre-mogavel.html#como-se-construyo">Cómo se construyó Mogavel</a>.</p>
 <div class="pg-cards">
 <div class="pg-card"><h3>Lo que hago yo</h3><p>Impulsar el proyecto, decidir qué debe hacer y cómo debe comportarse, pedir y dirigir los cambios, revisar los resultados y las pruebas, y decidir qué se acepta.</p></div>
-<div class="pg-card"><h3>Lo que hacen las herramientas de IA</h3><p>Dentro de Mogavel, la IA organiza las propuestas con datos de los proveedores. En el desarrollo, Claude ha participado en el código y en las pruebas bajo mi dirección; consta en más de 140 cambios del historial del proyecto.</p></div>
+<div class="pg-card"><h3>Lo que hacen las herramientas de IA</h3><p>Dentro de Mogavel, la IA organiza las propuestas con datos de los proveedores. En el desarrollo, Claude ha participado en la generación y modificación del código y de las pruebas, siguiendo mis decisiones y directrices; su participación consta en el historial del proyecto. También he usado ChatGPT como asistente de apoyo.</p></div>
 </div>
 <p>Mi papel es el de impulsor y responsable del proyecto: no he escrito yo todo el código, y no quiero dar a entender lo contrario.</p>`,
       },
       {
         id: 'contacto', titulo: 'Hablemos',
-        html: `<p>Si quieres comentarme una idea, un error o una sugerencia, escríbeme:</p><p><a class="pg-contacto" href="mailto:${CORREO}">${CORREO}</a></p>`,
+        html: `<p>Si quieres comentarme una idea, un error o una sugerencia, escríbeme:</p><p><a class="pg-contacto" href="mailto:${CORREO}">${CORREO}</a></p>
+<p class="pg-redes"><a class="pg-linkedin" href="https://www.linkedin.com/in/christian-villarino-cuenca/" target="_blank" rel="noopener noreferrer" aria-label="Perfil de LinkedIn de ${NOMBRE} (se abre en una pestaña nueva)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a></p>`,
       },
     ],
   },

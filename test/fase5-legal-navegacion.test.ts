@@ -130,7 +130,13 @@ test('«Sobre el creador»: nombre completo, primera persona del singular, sin f
   const h = leer('sobre-el-creador.html');
   const cuerpo = principal('sobre-el-creador.html');
   assert.doesNotMatch(cuerpo, /<img/i, 'no se usan fotografías');
-  assert.doesNotMatch(h, /linkedin|github\.com\/|twitter|x\.com\/|instagram|facebook/i, 'sin enlaces a perfiles');
+  // Único enlace profesional permitido: LinkedIn del titular, accesible y en pestaña nueva; ningún otro perfil
+  const enlacesLi = h.match(/<a [^>]*linkedin[^>]*>/gi) ?? [];
+  assert.equal(enlacesLi.length, 1);
+  assert.match(enlacesLi[0]!, /href="https:\/\/www\.linkedin\.com\/in\/christian-villarino-cuenca\/"/);
+  assert.match(enlacesLi[0]!, /target="_blank"/); assert.match(enlacesLi[0]!, /rel="noopener noreferrer"/);
+  assert.match(enlacesLi[0]!, /aria-label="Perfil de LinkedIn de Christian Villarino Cuenca \(se abre en una pestaña nueva\)"/);
+  assert.doesNotMatch(h, /github\.com\/|twitter|x\.com\/|instagram|facebook/i, 'sin otros perfiles');
   assert.match(cuerpo, /<h1>Christian Villarino Cuenca<\/h1>/);
   assert.match(texto('sobre-el-creador.html'), /Impulsé Mogavel como proyecto personal y he dirigido su diseño, desarrollo e integración de herramientas de IA/);
   assert.doesNotMatch(cuerpo, /\ba[ñn]os de experiencia|licenciad|graduad|m[aá]ster|certificad|premio|galardon|trabaj[eé] en |Pasaia|Gipuzkoa|\bDNI\b|\bNIF\b|Jas[oó]n|Yondbee|GI Group|Luckia|Mediaset|Holded/i);
@@ -149,10 +155,12 @@ test('voz en primera persona del singular: ninguna página pública mezcla el pl
 
 test('Sobre Mogavel: modelo del proyecto, «Cómo se construyó», herramientas separadas y sin tecnologías no verificadas', () => {
   const t = texto('sobre-mogavel.html');
-  for (const k of ['No vende viajes', 'No gestiona reservas', 'No cobra al usuario', 'No recibe comisiones', 'No muestra publicidad', 'No tiene cuentas de usuario', 'No guarda perfiles personales', 'No ofrece almacenamiento permanente de viajes', 'personal, independiente, gratuito y demostrativo', 'Cómo se construyó Mogavel', 'Herramientas de trabajo y asistencia con IA', 'Tecnologías y servicios del producto', 'OpenAI Agents SDK', 'Apify', 'Upstash Redis', 'Vercel', 'pdfkit', 'Claude', 'Limitaciones conocidas', 'Reservas tú, con el proveedor', 'impulsor|Lo impulso yo']) assert.match(t, new RegExp(k), `falta «${k}»`);
+  for (const k of ['No vende viajes', 'No gestiona reservas', 'No cobra al usuario', 'No recibe comisiones', 'No muestra publicidad', 'No tiene cuentas de usuario', 'No guarda perfiles personales', 'No ofrece almacenamiento permanente de viajes', 'personal, independiente, gratuito y demostrativo', 'Cómo se construyó Mogavel', 'Asistencia e inteligencia artificial', 'Desarrollo y colaboración', 'Tecnologías y servicios del producto', 'ChatGPT', 'GitHub Actions', 'Node\\.js y TypeScript', 'HTML, CSS y JavaScript', 'siguiendo mis decisiones y directrices', 'No se le atribuye la escritura del código', 'OpenAI Agents SDK', 'Apify', 'Upstash Redis', 'Vercel', 'PDFKit', 'Claude', 'Limitaciones conocidas', 'Reservas tú, con el proveedor', 'impulsor|Lo impulso yo']) assert.match(t, new RegExp(k), `falta «${k}»`);
   assert.doesNotMatch(t, /lo desarrolla y mantiene una persona/);
+  // Sin cifras de actividad (commits/cambios) que no se hayan comprobado
+  assert.doesNotMatch(t, /\d+\s+(commits|cambios registrados)|m[aá]s de \d+ (commits|cambios)/i);
   // Solo lo verificado: ni Next.js, ni Geoapify como activo, ni ChatGPT/Codex (sin rastro en el repositorio), ni proveedores descartados
-  assert.doesNotMatch(principal('sobre-mogavel.html').replace(/<[^>]+>/g, ' '), /Next\.?js|ChatGPT|Codex|Geoapify|SerpApi|SearchAPI|Hotelbeds|Tiqets|Booking API/i);
+  assert.doesNotMatch(principal('sobre-mogavel.html').replace(/<[^>]+>/g, ' '), /Next\.?js|Codex|Geoapify|SerpApi|SearchAPI|Hotelbeds|Tiqets|Booking API/i);
   assert.doesNotMatch(t, /api[_ -]?key|secret|variable de entorno|OPENAI_|APIFY_|UPSTASH_|sk-[A-Za-z0-9]/i, 'no debe revelar información sensible');
   const pkg = JSON.parse(leer('package.json')); const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
   for (const d of ['@openai/agents', '@upstash/redis', 'apify-client', 'pdfkit']) assert.ok(deps.includes(d), `${d} ya no está en package.json: la lista de tecnologías dejaría de ser correcta`);

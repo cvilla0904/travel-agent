@@ -6,7 +6,7 @@ en *Preview* debe pedirse/confirmarse antes de cambiarla.
 | Funcionalidad | Proveedor principal | Alternativa | Variables |
 |---|---|---|---|
 | Autocompletado de destinos | Catálogo de destinos versionado (`src/geo/data/catalogo`, ~3.500 ciudades; ver `docs/CATALOGO-DESTINOS.md`), sin llamadas externas | — | — |
-| Lugares de interés (herramienta de lugares del agente) | Geoapify | — | `GEOAPIFY_API_KEY` |
+| Lugares de interés | **No activo en la versión actual.** La integración con Geoapify existe en el código pero no se invoca desde ninguna ruta (comprobado el 16/12/2026); no se envían datos a Geoapify | — | `GEOAPIFY_API_KEY` (solo si se reactivara; decisión pendiente) |
 | Vuelos | Apify · `johnvc/google-flights-data-scraper-flight-and-price-search` | — | `APIFY_API_TOKEN` (obligatoria), `APIFY_FLIGHTS_BUILD` (opcional, por defecto 0.0.450), `APIFY_FLIGHTS_MAX_CHARGE_USD` (tope económico por ejecución, 0,10 por defecto, acotado a 0,01–0,25) |
 | Hoteles | Apify · Google Hotels (`eiv/google-hotels-scraper`) | — (sin alternativa ni respaldo en otro proveedor) | `APIFY_API_TOKEN`, `APIFY_HOTELS_WAIT_SECS`, `APIFY_HOTELS_MAX_CHARGE_USD` (tope por búsqueda, máx. 0,25 USD), `APIFY_HOTELS_ITINERARY_BUDGET_USD`, `APIFY_HOTELS_BUILD` |
 | Actividades | Apify · `scrapesage/tours-activities-scraper` con **solo Civitatis** (Tiqets eliminado) | — | `APIFY_API_TOKEN`, `APIFY_ACTIVIDADES_WAIT_SECS` (opcional: 45 s por defecto, máx. 120), `APIFY_ACTIVIDADES_MAX_CHARGE_USD` (tope económico por ejecución, 0,10 por defecto, acotado a 0,01–0,25) |

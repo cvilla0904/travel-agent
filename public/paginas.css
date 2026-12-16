@@ -122,3 +122,12 @@ footer{padding:28px 0;color:#8290a0;font-size:12px;border-top:1px solid #e7ebef;
 .pg-etiquetas li{margin:0;padding:7px 14px;background:#fff;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--navy)}
 @media(max-width:700px){.pg-herr{grid-template-columns:minmax(0,1fr)}.pg-timeline{padding-left:22px}.pg-etapa:before{left:-30px}}
 .prose ul.pg-etiquetas,.prose ul.pg-checks,.prose ul.pg-herr{margin-left:0;padding-left:0}
+
+/* Icono de LinkedIn (Sobre el creador) y descripción de grupos de herramientas */
+.pg-redes{margin:6px 0 0}
+.pg-linkedin{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--navy);text-decoration:none;border-bottom:1px solid var(--line);transition:color .15s,border-color .15s,background .15s}
+.pg-linkedin:hover,.pg-linkedin:focus-visible{color:#0a66c2;border-color:#0a66c2;background:#f3f8fd}
+.pg-linkedin:focus-visible{outline:3px solid #9cc4ee;outline-offset:2px}
+.pg-grupo-intro{margin:0 0 10px;font-size:14.5px;color:#4a5b70}
+.prose a.pg-linkedin,.pg-redes a.pg-linkedin{color:var(--navy);border-bottom:1px solid var(--line)}
+.prose a.pg-linkedin:hover,.prose a.pg-linkedin:focus-visible,.pg-redes a.pg-linkedin:hover,.pg-redes a.pg-linkedin:focus-visible{color:#0a66c2;border-color:#0a66c2}
