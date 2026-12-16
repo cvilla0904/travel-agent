@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { pieSimple, CSS_PIE_SIMPLE } from '../scripts/pie-comun.mjs';
 import { createRequire } from 'node:module';
 import { servirFrontend } from './servidor-frontend.ts';
 import { DESTINOS } from '../scripts/destinos-datos.mjs';
@@ -15,7 +16,9 @@ const EXEC = ['/opt/pw-browsers/chromium', process.env.CHROMIUM_PATH].find((p) =
 const omitir = !chromium ? 'playwright no disponible' : false;
 const root = path.resolve(import.meta.dirname, '..');
 const leer = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
-const sha = (f: string) => crypto.createHash('sha256').update(fs.readFileSync(path.join(root, f))).digest('hex');
+// La Fase 5 solo añade a estas páginas el pie común (enlaces de información y legales): se deshace ese cambio antes de calcular la huella.
+const PIE_ANTIGUO = '<footer><div class="wrap">Mogavel · Tu próxima aventura empieza con una idea. <a href="/#inicio">Volver al inicio</a></div></footer>';
+const sha = (f: string) => crypto.createHash('sha256').update(fs.readFileSync(path.join(root, f), 'utf8').replace(pieSimple(), PIE_ANTIGUO).replace(CSS_PIE_SIMPLE, '')).digest('hex');
 
 const ORDEN = ['/toscana.html', '/colombia.html', '/jordania.html', '/corcega.html', '/viena.html', '/rajastan.html', '/sarajevo.html'];
 

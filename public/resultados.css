@@ -260,3 +260,14 @@ header{height:92px}
 /* Fase 4: ningún texto largo (enlaces, nombres) ensancha la página; los contenedores de flex/grid pueden encoger. */
 .conv-cuerpo,.cv-texto,.cv-resto,.res-nota,.conv-propuesta,.mpdf,.mpdf-estado,.mpdf-lista li{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .conv-cuerpo a,.cv-texto a,.res-nota a,.mtb-enlace{overflow-wrap:anywhere;word-break:break-word}
+
+/* Menú móvil: en pantallas estrechas los enlaces de la barra pasan a un desplegable (sin JavaScript). */
+.nav-menu{display:none;position:relative;margin-left:auto}
+.nav-menu summary{list-style:none;cursor:pointer;border:1px solid #d8dee6;background:#fff;color:#102b4d;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:650;line-height:1.2}
+.nav-menu summary::-webkit-details-marker{display:none}
+.nav-menu[open] summary{background:#102b4d;color:#fff;border-color:#102b4d}
+.nav-menu-panel{position:absolute;right:0;top:calc(100% + 10px);min-width:220px;display:grid;gap:2px;padding:8px;background:#fff;border:1px solid #eee5d9;border-radius:14px;box-shadow:0 18px 40px rgba(20,43,72,.16);z-index:60}
+.nav-menu-panel a{padding:11px 12px;border-radius:9px;font-size:14px;color:#25364c}
+.nav-menu-panel a:hover,.nav-menu-panel a:focus-visible{background:#f3f7fa;color:#102b4d}
+@media(max-width:600px){.nav-menu{display:block}.nav{gap:10px}.login{white-space:nowrap}}
+@media(max-width:400px){header .nav{gap:6px}header .brand .brand-logo{height:42px}header .nav-menu summary{padding:8px 9px}header .nav a.login{padding:8px 9px;font-size:11px}}

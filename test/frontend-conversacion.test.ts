@@ -330,7 +330,7 @@ for (const [nombre, viewport] of [['móvil', { width: 390, height: 844 }], ['esc
   });
 }
 
-test('móvil estrecho (320–414 px): la portada con el indicador no desborda y el botón «Crear cuenta» sigue visible', { skip: omitir }, async () => {
+test('móvil estrecho (320–414 px): la portada con el indicador no desborda y el botón «Planificar viaje» y el menú siguen visibles', { skip: omitir }, async () => {
   for (const w of [320, 360, 375, 414]) {
     const t = await preparar({ viewport: { width: w, height: 700 } });
     try {
@@ -340,7 +340,9 @@ test('móvil estrecho (320–414 px): la portada con el indicador no desborda y 
       const [sw, cw] = await t.p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
       assert.ok(sw <= cw, `a ${w}px desborda: ${sw} > ${cw}`);
       const login = await t.p.locator('header .login').boundingBox();
-      assert.ok(login && login.x + login.width <= w, `a ${w}px «Crear cuenta» queda fuera`);
+      assert.ok(login && login.x >= 0 && login.x + login.width <= w, `a ${w}px «Planificar viaje» queda fuera`);
+      const menu = await t.p.locator('header .nav-menu summary').boundingBox();
+      assert.ok(menu && menu.x >= 0 && menu.x + menu.width <= login.x, `a ${w}px el menú queda fuera o se solapa con el botón`);
     } finally { await t.cerrar(); }
   }
 });

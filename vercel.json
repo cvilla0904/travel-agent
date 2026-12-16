@@ -171,6 +171,34 @@
     {
       "src": "public/brand/apple-touch-icon.png",
       "use": "@vercel/static"
+    },
+    {
+      "src": "sobre-el-creador.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "contacto.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "privacidad.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "cookies.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "condiciones.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "atribuciones.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/paginas.css",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
@@ -205,6 +233,34 @@
     {
       "src": "/jordania.html",
       "dest": "/jordania.html"
+    },
+    {
+      "src": "/sobre-el-creador.html",
+      "dest": "/sobre-el-creador.html"
+    },
+    {
+      "src": "/contacto.html",
+      "dest": "/contacto.html"
+    },
+    {
+      "src": "/privacidad.html",
+      "dest": "/privacidad.html"
+    },
+    {
+      "src": "/cookies.html",
+      "dest": "/cookies.html"
+    },
+    {
+      "src": "/condiciones.html",
+      "dest": "/condiciones.html"
+    },
+    {
+      "src": "/atribuciones.html",
+      "dest": "/atribuciones.html"
+    },
+    {
+      "src": "/paginas.css",
+      "dest": "/public/paginas.css"
     },
     {
       "src": "/",
