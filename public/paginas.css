@@ -101,3 +101,24 @@ footer{padding:28px 0;color:#8290a0;font-size:12px;border-top:1px solid #e7ebef;
 @media(max-width:700px){.pg-tabla-envoltura{border:0;background:none;overflow:visible}.pg-tabla,.pg-tabla tbody,.pg-tabla tr,.pg-tabla td{display:block;width:100%}.pg-tabla thead{position:absolute;left:-9999px}.pg-tabla tr{margin:0 0 12px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.pg-tabla td{border-bottom:1px solid #f1ebe2;padding:10px 14px}.pg-tabla td:first-child{min-width:0;background:#fbf6ee}.pg-tabla td:before{content:attr(data-label);display:block;margin-bottom:2px;color:#8a7a68;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}.pg-tabla td:first-child:before{display:none}}
 @media(max-width:400px){header .nav{gap:6px}header .brand .brand-logo{height:42px}header .nav-menu summary{padding:8px 9px}header .nav a.login{padding:8px 9px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Cómo se construyó Mogavel: línea de etapas, listas de funciones y herramientas */
+.pg-timeline{list-style:none;margin:22px 0 28px;padding:0 0 0 26px;border-left:2px solid #f0d9cb}
+.pg-etapa{position:relative;margin:0 0 20px;padding:0 0 0 6px}
+.pg-etapa:before{content:"";position:absolute;left:-34px;top:6px;width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--coral)}
+.pg-etapa h3{margin:2px 0 6px;font-size:18px;color:var(--navy)}
+.pg-etapa p{margin:0;font-size:15px}
+.pg-cuando{display:inline-block;padding:2px 10px;border-radius:999px;background:#fff0e7;color:#c25a42;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.pg-checks{list-style:none;margin:14px 0 8px;padding:0;display:grid;gap:8px}
+.pg-checks li{position:relative;margin:0;padding:12px 16px 12px 46px;background:#fff;border:1px solid var(--line);border-radius:14px;font-size:15px}
+.pg-checks li:before{content:"✓";position:absolute;left:16px;top:11px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#fff0e7;color:#e87854;font-size:12px;font-weight:800}
+.pg-grupo{margin:22px 0}
+.pg-grupo h3{margin:0 0 10px}
+.pg-herr{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pg-herr li{margin:0;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:14px}
+.pg-herr strong{display:block;color:var(--navy);font-size:15px}
+.pg-herr span{display:block;margin-top:2px;font-size:13.5px;line-height:1.5;color:#4a5b70}
+.pg-etiquetas{list-style:none;margin:12px 0 4px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.pg-etiquetas li{margin:0;padding:7px 14px;background:#fff;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--navy)}
+@media(max-width:700px){.pg-herr{grid-template-columns:minmax(0,1fr)}.pg-timeline{padding-left:22px}.pg-etapa:before{left:-30px}}
+.prose ul.pg-etiquetas,.prose ul.pg-checks,.prose ul.pg-herr{margin-left:0;padding-left:0}

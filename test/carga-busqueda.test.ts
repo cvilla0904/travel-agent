@@ -76,8 +76,8 @@ test('mientras /api/chat sigue en vuelo: pantalla de carga, todo «Buscando…»
   try {
     await lanzar(t.p, t.base);
     await t.p.waitForSelector('#carga:not([hidden])');
-    assert.match(await t.p.evaluate(() => document.querySelector('#carga h2')!.textContent!), /Estamos preparando el viaje que tienes en mente/);
-    assert.match(await t.p.evaluate(() => document.querySelector('#carga p')!.textContent!), /Exploramos vuelos, alojamientos y experiencias para encontrar las mejores opciones para ti/);
+    assert.match(await t.p.evaluate(() => document.querySelector('#carga h2')!.textContent!), /Preparando el viaje que tienes en mente/);
+    assert.match(await t.p.evaluate(() => document.querySelector('#carga p')!.textContent!), /Buscando vuelos, alojamientos y experiencias para encontrar las mejores opciones para ti/);
     const e = await estados(t.p);
     for (const r of ['vuelos', 'hoteles', 'actividades']) assert.deepEqual(e[r], ['buscando', 'Buscando…']);
     assert.equal(await t.p.evaluate(() => document.getElementById('carga')!.getAttribute('aria-busy')), 'true');
@@ -204,7 +204,7 @@ test('modelo: cada estado tiene su mensaje y el título cambia solo al terminar'
   assert.equal(panel.items.recursovuelos.msg.textContent, 'Buscando vuelos para tu aventura');
   assert.equal(panel.items.recursohoteles.msg.textContent, 'Encontrando alojamientos que encajen contigo');
   assert.equal(panel.items.recursoactividades.msg.textContent, 'Descubriendo experiencias en tu destino');
-  assert.equal(panel.h2.textContent, 'Estamos preparando el viaje que tienes en mente');
+  assert.equal(panel.h2.textContent, 'Preparando el viaje que tienes en mente');
   ctx.MogavelCarga.fallar('complete');
   assert.equal(panel.items.recursovuelos.msg.textContent, 'No se pudo completar la búsqueda de vuelos');
   assert.equal(panel.items.marcavuelos.attrs['data-estado'], 'error');

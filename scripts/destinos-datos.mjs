@@ -78,7 +78,7 @@ export const DESTINOS = [
       'Hace falta coche de alquiler: reserva con antelación en temporada alta.',
       'Las carreteras son estrechas y sinuosas: los tiempos de este itinerario son orientativos y conviene sumar paradas.',
       'Las excursiones en barco a Scandola, los Agriates y las Lavezzi dependen de la meteorología y la temporada: consúltalas con antelación.',
-      'Destinos cercanos que hemos dejado fuera a propósito: Cerdeña (a un ferry corto desde Bonifacio) merece un viaje aparte y no cabe en este circuito sin recortar Córcega.',
+      'Destinos cercanos que he dejado fuera a propósito: Cerdeña (a un ferry corto desde Bonifacio) merece un viaje aparte y no cabe en este circuito sin recortar Córcega.',
       'Llegada y salida por Bastia: comprueba vuelos y ferris; si prefieres, cambia a Ajaccio o Calvi como puerta de entrada.'
     ],
     enlace: ['https://www.visit-corsica.com/es', 'Turismo oficial de Córcega'],
@@ -122,7 +122,7 @@ export const DESTINOS = [
       'Los tiempos de traslado son orientativos: el tráfico en India es impredecible.',
       'Vestimenta: hombros y rodillas cubiertos en templos; calzado fácil de quitar.',
       'Consulta requisitos de visado y sanidad con antelación.',
-      'No hemos incluido Jaisalmer ni Bikaner para no sumar jornadas de carretera de más; pueden añadirse si amplías la ruta.'
+      'No he incluido Jaisalmer ni Bikaner para no sumar jornadas de carretera de más; pueden añadirse si amplías la ruta.'
     ],
     enlace: ['https://www.tourism.rajasthan.gov.in/', 'Turismo oficial de Rajastán'],
     paleta: { cielo: ['#f4a46c', '#fde5b5'], sol: '#f58a4a', lejos: '#c9825a', medio: '#a85a3c', cerca: '#6a3426', motivo: 'fuerte' }

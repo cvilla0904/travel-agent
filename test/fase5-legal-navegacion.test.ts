@@ -86,45 +86,86 @@ test('cada página nueva y su hoja de estilos se publican en vercel.json (build 
   assert.ok(builds.has('public/paginas.css')); assert.equal(rutas.get('/paginas.css'), '/public/paginas.css');
 });
 
+const texto = (f: string) => leer(f).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const principal = (f: string) => { const h = leer(f); return h.slice(h.indexOf('<main>'), h.indexOf('</main>')); };
+
 test('la política de privacidad refleja el funcionamiento real y no afirma lo no comprobado', () => {
   const h = leer('privacidad.html');
-  const t = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  for (const k of ['OpenAI', 'Apify', 'Geoapify', 'Upstash', 'Vercel', 'sessionStorage', 'identificador de sesión', 'Unsplash', 'Pexels', 'no incluyen las copias']) assert.match(t, new RegExp(k), `falta «${k}»`);
+  const t = texto('privacidad.html');
+  for (const k of ['OpenAI', 'Apify', 'Upstash', 'Vercel', 'sessionStorage', 'identificador de sesión', 'Unsplash', 'Pexels', 'Christian Villarino Cuenca', 'holamogavel@gmail.com', 'pendientes? de verificación|pendiente de verificación|No los he verificado']) assert.match(t, new RegExp(k), `falta «${k}»`);
   // Plazos de Mogavel = plazos del código
   assert.match(leer('api/index.ts'), /SESSION_TTL_SECONDS = 7 \* 24 \* 60 \* 60/);
   assert.match(leer('src/services/resultados-verificables.ts'), /const TTL = 7 \* 24 \* 60 \* 60/);
   assert.match(leer('src/index.ts'), /RUTA_TTL_SEGUNDOS = 24 \* 60 \* 60/);
   assert.match(t, /7 días/); assert.match(t, /24 horas/);
-  // Ninguna garantía que no se pueda cumplir ni región inventada
-  for (const mala of [/no se realizan transferencias/i, /dentro de la Uni[oó]n Europea\./i, /garantizamos la (supresi[oó]n|eliminaci[oó]n)/i, /eliminaremos .{0,30}(OpenAI|Apify|Vercel)/i, /datos (se )?alojad[oa]s? en (la UE|Europa|Frankfurt|Irlanda)/i, /\b(eu-west|eu-central|fra1|cdg1|iad1)\b/i]) assert.doesNotMatch(t, mala, `afirmación no comprobada: ${mala}`);
-  assert.match(t, /no puede asegurar que tus datos se traten únicamente dentro del Espacio Económico Europeo/);
-  assert.match(t, /no elimina automáticamente/);
-  assert.match(t, /Mogavel no tiene cuentas/);
+  // Ninguna garantía no verificada: región, mecanismo de transferencia, borrado global, rol uniforme de proveedores
+  for (const mala of [/no se realizan transferencias/i, /dentro de la Uni[oó]n Europea\./i, /garantizo la (supresi[oó]n|eliminaci[oó]n)/i, /eliminar[eé] .{0,30}(OpenAI|Apify|Vercel)/i, /datos (se )?alojad[oa]s? en (la UE|Europa|Frankfurt|Irlanda)/i, /\b(eu-west|eu-central|fra1|cdg1|iad1)\b/i, /cl[aá]usulas contractuales tipo/i, /Data Privacy Framework/i, /son (todos )?responsables (independientes|del tratamiento) /i, /obligaci[oó]n legal de (tener|designar)/i, /imposible (localizar|identificar)/i, /(OpenAI|Apify|Upstash|Vercel) (elimina|borra|conserva) .{0,40}\d+ (d[ií]as|horas|meses)/i]) assert.doesNotMatch(t, mala, `afirmación no verificada: ${mala}`);
+  assert.match(t, /No puedo asegurar que tus datos se traten únicamente dentro del Espacio Económico Europeo/);
+  assert.match(t, /Mogavel no elimina las ejecuciones de Apify/);
+  assert.match(t, /puede resultar más difícil/); assert.match(t, /información adicional/);
+  assert.match(t, /No escribas datos personales sensibles en el chat/);
+  assert.match(t, /Mogavel no solicita nombre/); assert.match(t, /no existe registro de usuarios/);
   assert.match(t, /Agencia Española de Protección de Datos/);
-  assert.doesNotMatch(h, /\[PENDIENTE|\[CONFIRMAR|TODO|XXX/);
+  assert.match(t, /no he obtenido validación jurídica profesional/);
+  // Geoapify: la integración existe en el código pero no se invoca; la política lo dice y no lo lista como proveedor activo
+  assert.match(t, /Geoapify\. El código incluye una integración con Geoapify, pero la versión actual de Mogavel no la utiliza/);
+  const src = ['src/index.ts', 'api/chat.ts', 'api/index.ts', 'api/geo.ts'].map(leer).join('\n');
+  assert.doesNotMatch(src.replace(/import[^\n]*buscarLugaresGeoapify[^\n]*\n/g, ''), /buscarLugaresGeoapify\(|resolverConGeoapify\(/, 'Geoapify se invoca en el código: hay que actualizar la política');
+  assert.doesNotMatch(h, /\[PENDIENTE|\[CONFIRMAR|TODO|XXX|\[INTRODUCIR/);
 });
 
 test('cookies: sin banner, sin cookies propias; lista exactamente las claves de sessionStorage que usa el código', () => {
   const t = leer('cookies.html');
   for (const clave of ['mogavel:search:v1', 'mogavel:trip-selection:v2']) { assert.match(t, new RegExp(clave)); assert.ok(leer('public/estado-busqueda.js').includes(clave) || leer('public/trip-builder.js').includes(clave), `${clave} ya no existe en el código`); }
-  const codigo = [...htmls.map(leer), ...fs.readdirSync(path.join(root, 'public')).filter((f) => f.endsWith('.js')).map((f) => leer(`public/${f}`))].join('\n');
+  // El código de la web (sin las páginas de información, que describen estas técnicas) no usa cookies, localStorage ni analítica.
+  const codigo = [...htmls.filter((f) => !INFO.includes(f)).map(leer), ...fs.readdirSync(path.join(root, 'public')).filter((f) => f.endsWith('.js')).map((f) => leer(`public/${f}`))].join('\n');
   assert.doesNotMatch(codigo, /document\.cookie|localStorage|googletagmanager|google-analytics|gtag\(|fbq\(|hotjar|clarity\.ms|plausible/i, 'el código usa cookies, localStorage o analítica: la política de cookies dejaría de ser correcta');
   assert.doesNotMatch(codigo, /cookie-banner|consentimiento de cookies|aceptar (todas )?las cookies/i);
+  // Todos los scripts son propios (ningún <script src> externo) y la política explica que sessionStorage no es una cookie
+  for (const f of htmls) assert.doesNotMatch(leer(f), /<script[^>]+src="https?:\/\//i, `${f} carga un script externo`);
+  assert.match(texto('cookies.html'), /no es una cookie/); assert.match(texto('cookies.html'), /Recursos de terceros/);
 });
 
-test('«Sobre el creador» no inventa nada: sin fotos, sin enlaces a perfiles, sin experiencia, titulaciones ni datos personales', () => {
+test('«Sobre el creador»: nombre completo, primera persona del singular, sin fotos ni enlaces a perfiles ni datos no confirmados', () => {
   const h = leer('sobre-el-creador.html');
-  const cuerpo = h.slice(h.indexOf('<main>'), h.indexOf('</main>'));
+  const cuerpo = principal('sobre-el-creador.html');
   assert.doesNotMatch(cuerpo, /<img/i, 'no se usan fotografías');
   assert.doesNotMatch(h, /linkedin|github\.com\/|twitter|x\.com\/|instagram|facebook/i, 'sin enlaces a perfiles');
-  assert.doesNotMatch(cuerpo, /\ba[ñn]os de experiencia|licenciad|graduad|m[aá]ster|certificad|premio|galardon|trabaj[eé] en|Villarino|Christian|Pasaia|Gipuzkoa/i);
-  for (const k of ['Diseño de producto', 'Arquitectura y desarrollo', 'Integración de APIs y proveedores', 'Agentes de IA y automatización', 'Resolución de problemas y mejora continua', 'iniciativa personal']) assert.match(cuerpo, new RegExp(k));
+  assert.match(cuerpo, /<h1>Christian Villarino Cuenca<\/h1>/);
+  assert.match(texto('sobre-el-creador.html'), /Impulsé Mogavel como proyecto personal y he dirigido su diseño, desarrollo e integración de herramientas de IA/);
+  assert.doesNotMatch(cuerpo, /\ba[ñn]os de experiencia|licenciad|graduad|m[aá]ster|certificad|premio|galardon|trabaj[eé] en |Pasaia|Gipuzkoa|\bDNI\b|\bNIF\b|Jas[oó]n|Yondbee|GI Group|Luckia|Mediaset|Holded/i);
+  for (const k of ['De dónde vengo', 'Mi evolución', 'Mi experiencia', 'Mi siguiente etapa', 'Mogavel: qué es mío y qué es de las herramientas', 'No soy un experto en IA', 'Periodismo']) assert.match(cuerpo, new RegExp(k));
+  assert.match(cuerpo, /href="\/sobre-mogavel\.html#como-se-construyo"/);
+  assert.ok(leer('sobre-mogavel.html').includes('id="como-se-construyo"'));
 });
 
-test('Sobre Mogavel explica el modelo del proyecto y lo que no hace', () => {
-  const t = leer('sobre-mogavel.html').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  for (const k of ['No vende viajes', 'No gestiona reservas', 'No cobra a los usuarios', 'No recibe comisiones', 'No tiene publicidad', 'No ofrece cuentas de usuario', 'No guarda perfiles personales', 'No guarda viajes de forma permanente', 'personal e independiente', 'OpenAI', 'Apify', 'Geoapify', 'Upstash', 'Vercel', 'PDF']) assert.match(t, new RegExp(k), `falta «${k}»`);
-  assert.doesNotMatch(t, /api[_ -]?key|token|secret|variable de entorno|OPENAI_/i, 'no debe revelar información sensible');
+test('voz en primera persona del singular: ninguna página pública mezcla el plural («nosotros», «escríbenos», «nuestro»…)', () => {
+  const plural = /\b(escr[ií]benos|cu[eé]ntanos|atenderemos|nuestr[oa]s?|nosotros|hemos|podemos|queremos|ofrecemos|recomendamos|elaboramos|organizamos|exploramos|utilizamos|usamos|creemos|ayudamos|garantizamos|eliminaremos)\b/i;
+  for (const f of htmls) {
+    const t = principal(f).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
+    assert.doesNotMatch(t, plural, `${f}: plural en la voz del proyecto`);
+  }
+});
+
+test('Sobre Mogavel: modelo del proyecto, «Cómo se construyó», herramientas separadas y sin tecnologías no verificadas', () => {
+  const t = texto('sobre-mogavel.html');
+  for (const k of ['No vende viajes', 'No gestiona reservas', 'No cobra al usuario', 'No recibe comisiones', 'No muestra publicidad', 'No tiene cuentas de usuario', 'No guarda perfiles personales', 'No ofrece almacenamiento permanente de viajes', 'personal, independiente, gratuito y demostrativo', 'Cómo se construyó Mogavel', 'Herramientas de trabajo y asistencia con IA', 'Tecnologías y servicios del producto', 'OpenAI Agents SDK', 'Apify', 'Upstash Redis', 'Vercel', 'pdfkit', 'Claude', 'Limitaciones conocidas', 'Reservas tú, con el proveedor', 'impulsor|Lo impulso yo']) assert.match(t, new RegExp(k), `falta «${k}»`);
+  assert.doesNotMatch(t, /lo desarrolla y mantiene una persona/);
+  // Solo lo verificado: ni Next.js, ni Geoapify como activo, ni ChatGPT/Codex (sin rastro en el repositorio), ni proveedores descartados
+  assert.doesNotMatch(principal('sobre-mogavel.html').replace(/<[^>]+>/g, ' '), /Next\.?js|ChatGPT|Codex|Geoapify|SerpApi|SearchAPI|Hotelbeds|Tiqets|Booking API/i);
+  assert.doesNotMatch(t, /api[_ -]?key|secret|variable de entorno|OPENAI_|APIFY_|UPSTASH_|sk-[A-Za-z0-9]/i, 'no debe revelar información sensible');
+  const pkg = JSON.parse(leer('package.json')); const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
+  for (const d of ['@openai/agents', '@upstash/redis', 'apify-client', 'pdfkit']) assert.ok(deps.includes(d), `${d} ya no está en package.json: la lista de tecnologías dejaría de ser correcta`);
+  assert.ok(!deps.includes('next'), 'el proyecto usa Next.js: hay que actualizar la lista de tecnologías');
+});
+
+test('condiciones y atribuciones: proyecto gratuito y demostrativo, PDF no vinculante, responsabilidad sin excluir lo irrenunciable, sin Geoapify', () => {
+  const c = texto('condiciones.html');
+  assert.match(c, /gratuito y demostrativo/); assert.match(c, /orientativos/); assert.match(c, /no es una reserva, ni una oferta contractual/i);
+  assert.match(c, /directamente en las webs de los proveedores/);
+  assert.match(c, /no excluye ni limita la responsabilidad que la ley no permita/);
+  assert.doesNotMatch(c, /14 a[ñn]os|menores de 14|exclusi[oó]n total de responsabilidad|en ning[uú]n caso (ser[eé]|me hago) responsable/i);
+  assert.doesNotMatch(texto('atribuciones.html'), /Geoapify|OpenStreetMap|OSM/i);
 });
 
 test('la portada ya no describe guardar viajes en un perfil: el paso 4 habla de descargar el PDF y reservar con el proveedor', () => {
@@ -226,4 +267,22 @@ test('contacto: muestra el correo real, con enlace mailto, y explica cómo ident
     assert.equal((await a.innerText()).trim(), 'holamogavel@gmail.com');
     assert.match(await t.p.locator('main').innerText(), /mogavel:search:v1/);
   } finally { await t.cerrar(); }
+});
+
+test('servidor de revisión local: sirve la web y el catálogo sin credenciales, y el chat real queda desactivado', async () => {
+  const { spawn } = await import('node:child_process');
+  const puerto = 3900 + Math.floor(Math.random() * 90);
+  const env = { ...process.env, PORT: String(puerto), OPENAI_API_KEY: '', APIFY_TOKEN: '' };
+  const hijo = spawn(process.execPath, ['--import', 'tsx', 'scripts/revision-local.ts'].filter((a) => a !== '--import' && a !== 'tsx').length ? ['--experimental-transform-types', '--no-warnings', '--import', '/home/claude/tools/loader2.mjs', 'scripts/revision-local.ts'] : [], { cwd: root, env });
+  try {
+    let listo = false; hijo.stdout.on('data', (d: Buffer) => { if (String(d).includes('revisión local')) listo = true; });
+    for (let i = 0; i < 100 && !listo; i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(listo, 'el servidor de revisión no arrancó');
+    const base = `http://127.0.0.1:${puerto}`;
+    for (const u of ['/', '/sobre-mogavel.html', '/sobre-el-creador.html', '/privacidad.html', '/paginas.css']) assert.equal((await fetch(base + u)).status, 200, u);
+    const geo: any = await (await fetch(`${base}/api/geo?q=barce`)).json();
+    assert.ok(geo.ok && geo.total > 0);
+    const chat = await fetch(`${base}/api/chat`, { method: 'POST', body: '{}' });
+    assert.equal(chat.status, 503); assert.match(((await chat.json()) as any).error, /desactivados|créditos/);
+  } finally { hijo.kill(); }
 });

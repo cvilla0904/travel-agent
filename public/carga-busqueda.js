@@ -56,8 +56,8 @@
       no_solicitado: 'No incluido en esta búsqueda'
     }
   };
-  var TITULO_INICIAL = 'Estamos preparando el viaje que tienes en mente';
-  var SUBTITULO_INICIAL = 'Exploramos vuelos, alojamientos y experiencias para encontrar las mejores opciones para ti';
+  var TITULO_INICIAL = 'Preparando el viaje que tienes en mente';
+  var SUBTITULO_INICIAL = 'Buscando vuelos, alojamientos y experiencias para encontrar las mejores opciones para ti';
   var TITULOS = { terminada_con: 'Tu viaje ya está sobre la mesa', terminada_sin: 'La búsqueda ha terminado' };
   // Avisos por espera prolongada: solo constatan que la respuesta aún no ha llegado.
   var AVISOS_ESPERA = [
