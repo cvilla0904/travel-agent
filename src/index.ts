@@ -195,7 +195,11 @@ const modificarRuta = tool({
     const nuevoId = randomUUID();
     await routeStore.set(
       `travel:route:${nuevoId}`,
-      { pais: original.pais, duracionDias: r.duracionDias, ruta: r.ruta, revisionDe: rutaId, ...(r.avisos.length ? { avisos: r.avisos } : {}) },
+      {
+        pais: original.pais, duracionDias: r.duracionDias, ruta: r.ruta, revisionDe: rutaId, ...(r.avisos.length ? { avisos: r.avisos } : {}),
+        // Qué hay que (re)buscar tras esta modificación: paradas nuevas y paradas cuyas fechas cambiaron. Se vacía al buscarlas.
+        pendientes: (() => { const o = [...new Set([...r.paradasNuevas, ...r.equivalencias.filter((e) => e.fechasCambiadas).map((e) => e.ordenNuevo)])].sort((a, b) => a - b); return { hoteles: o, actividades: [...o] }; })(),
+      },
       { ex: RUTA_TTL_SEGUNDOS },
     );
     registrarBloque({ tipo: 'ruta', ruta: rutaRevisada(nuevoId, rutaId, r.ruta, r.equivalencias, r.vueloAfectado) });
@@ -211,6 +215,8 @@ const modificarRuta = tool({
       paradasNuevas: r.paradasNuevas.map((o) => ({ orden: o, ciudad: nombre(o) })),
       paradasConFechasCambiadas: r.equivalencias.filter((e) => e.fechasCambiadas).map((e) => ({ orden: e.ordenNuevo, ciudad: nombre(e.ordenNuevo) })),
       paradasSinCambios: r.equivalencias.filter((e) => !e.fechasCambiadas).map((e) => ({ orden: e.ordenNuevo, ciudad: nombre(e.ordenNuevo) })),
+      // Todo lo que hay que buscar tras el cambio, en UNA llamada a buscar_recursos_multidestino (nuevas + fechas cambiadas).
+      paradasAActualizar: [...new Set([...r.paradasNuevas, ...r.equivalencias.filter((e) => e.fechasCambiadas).map((e) => e.ordenNuevo)])].sort((a, b) => a - b).map((o) => ({ orden: o, ciudad: nombre(o), motivo: r.paradasNuevas.includes(o) ? 'nueva' : 'fechas_cambiadas' })),
       vueloAfectado: r.vueloAfectado,
       diasAsignados: r.diasAsignados,
       diferenciaDias: r.diferenciaDias,
@@ -218,7 +224,7 @@ const modificarRuta = tool({
       ...(r.ciudadesNoIncluidas.length ? { ciudadesNoIncluidas: r.ciudadesNoIncluidas } : {}),
       ...(r.avisos.length ? { avisos: r.avisos } : {}),
       nota:
-        'Lo elegido (hoteles, actividades, vuelo) en las paradas que se mantienen se conserva en la web. Confirma a la persona los cambios EXACTOS de «cambios». Si requiereConfirmacion es true, explica los avisos y pregunta antes de buscar. Las paradas nuevas necesitan búsqueda; las de fechas cambiadas muestran un aviso porque sus precios son de las fechas anteriores: ofrece volver a buscarlas, no lo hagas sin que lo pida.',
+        'Lo elegido (hoteles, actividades, vuelo) en las paradas que se mantienen se conserva en la web. Confirma a la persona los cambios EXACTOS de «cambios». Si requiereConfirmacion es true, explica los avisos y pregunta antes de buscar. Las paradas de «paradasAActualizar» (nuevas, motivo «nueva», y con fechas cambiadas, motivo «fechas_cambiadas») necesitan búsqueda: sus precios antiguos son de otras fechas. Si la persona ya había buscado esta ruta y no hay que confirmar nada (requiereConfirmacion false), busca TODAS las de «paradasAActualizar» en UNA sola llamada a buscar_recursos_multidestino (soloOrdenes con todos sus órdenes), no solo las nuevas. En tu respuesta separa claramente: lo NUEVO, lo ACTUALIZADO por cambio de fechas y lo CONSERVADO sin cambios (paradasSinCambios); nunca presentes un resultado antiguo como confirmado para las fechas nuevas ni una búsqueda parcial como la ruta completa.',
     };
   },
 });
@@ -242,7 +248,8 @@ const buscarVuelos = tool({
       aeropuertoDestino: { type: 'string', description: 'Opcional: código IATA de destino si ya está identificado.' },
       destinoRegreso: { type: 'string', description: 'Opcional y solo si la PERSONA indicó otra ciudad de regreso distinta de destino. Si pidió ida y vuelta a una ciudad, NO lo envíes: la vuelta sale de esa misma ciudad.' },
       regresoIndicadoPorUsuario: { type: 'boolean', description: 'true solo si la persona dijo expresamente desde qué ciudad vuelve (la de destinoRegreso). Si no lo dijo, no inventes la ciudad: no envíes destinoRegreso.' },
-      rutaId: { type: 'string', description: 'Opcional: rutaId de la ruta multidestino, solo para redactar bien la pregunta si falta la ciudad de regreso.' },
+      vueltaDesdeLlegadaIndicada: { type: 'boolean', description: 'true solo si la persona dijo expresamente que vuelve desde la MISMA ciudad a la que llega la ida (aunque la ruta termine en otra).' },
+      rutaId: { type: 'string', description: 'rutaId de la ruta multidestino. Pásalo SIEMPRE que exista: permite comprobar en qué ciudad termina la ruta y preguntar por el regreso en vez de asumirlo.' },
     },
     required: ['origen', 'destino', 'fechaIda', 'pasajeros'],
     additionalProperties: false,
@@ -250,10 +257,10 @@ const buscarVuelos = tool({
   execute: async (input) => {
     const {
       origen, destino, fechaIda, fechaVuelta = '', pasajeros,
-      aeropuertoDestino, destinoRegreso, regresoIndicadoPorUsuario, rutaId,
+      aeropuertoDestino, destinoRegreso, regresoIndicadoPorUsuario, vueltaDesdeLlegadaIndicada, rutaId,
     } = input as {
       origen: string; destino: string; fechaIda: string; fechaVuelta?: string;
-      pasajeros: number; aeropuertoDestino?: string; destinoRegreso?: string; regresoIndicadoPorUsuario?: boolean; rutaId?: string;
+      pasajeros: number; aeropuertoDestino?: string; destinoRegreso?: string; regresoIndicadoPorUsuario?: boolean; vueltaDesdeLlegadaIndicada?: boolean; rutaId?: string;
     };
 
     // La ciudad de regreso la decide la persona: una ciudad de regreso distinta de la de llegada solo se acepta si la indicó ella.
@@ -261,7 +268,7 @@ const buscarVuelos = tool({
     if (fechaVuelta) {
       const ruta = rutaId ? await routeStore.get<RutaGuardada>(`travel:route:${rutaId}`).catch(() => null) : null;
       const ev = evaluarRegreso({
-        destino, destinoRegreso, indicadoPorUsuario: regresoIndicadoPorUsuario,
+        destino, destinoRegreso, indicadoPorUsuario: regresoIndicadoPorUsuario, vueltaDesdeLlegadaIndicada,
         primeraCiudad: ruta?.ruta?.[0]?.ciudad ?? null, ultimaCiudad: ruta?.ruta?.[ruta.ruta.length - 1]?.ciudad ?? null,
       });
       if (!ev.ok) {
@@ -355,7 +362,8 @@ const flightAgent = new Agent({
 
     Ida y vuelta: destino es la ciudad a la que llega el vuelo de ida y la vuelta sale de ESA misma ciudad hacia el origen. Pasa
     destinoRegreso SOLO si el Travel Manager te indica expresamente que la persona quiere volver desde otra ciudad (y entonces envía
-    también regresoIndicadoPorUsuario = true). Si no te lo indica, no inventes ciudad de regreso ni uses la última ciudad de una ruta.
+    también regresoIndicadoPorUsuario = true). Si te indica que vuelve desde la ciudad de llegada, envía vueltaDesdeLlegadaIndicada = true.
+    Si te da un rutaId, pásalo siempre a buscar_vuelos. Si no te indica nada, no inventes ciudad de regreso ni uses la última ciudad de una ruta.
     Si buscar_vuelos devuelve error_parametros pidiendo la ciudad de regreso, copia ese mensaje en error y no vuelvas a llamarla.
 
     Apify admite nombres de ciudades y códigos IATA; si un código IATA está disponible, úsalo.
@@ -796,8 +804,8 @@ const buscarRecursosMultidestino = tool({
 
     // La ruta guardada es la fuente de verdad: ciudades, días y orden salen de ella, no de lo que repita el modelo.
     // Fechas, tramos, hoteles y actividades: recursos-multidestino.ts (probado con proveedores simulados).
-    return buscarRecursosDeRuta(
-      { rutaId, ruta: rutaGuardada, fechaIda, fechaVuelta, adultos, tipos, ...(soloCiudades?.length ? { soloCiudades } : {}), ...(soloOrdenes?.length ? { soloOrdenes } : {}), ...(incluir?.length ? { incluir } : {}) },
+    const resultado = await buscarRecursosDeRuta(
+      { rutaId, ruta: rutaGuardada, fechaIda, fechaVuelta, adultos, tipos, ...(soloCiudades?.length ? { soloCiudades } : {}), ...(soloOrdenes?.length ? { soloOrdenes } : {}), ...(incluir?.length ? { incluir } : {}), ...(rutaGuardada.pendientes ? { pendientes: rutaGuardada.pendientes } : {}) },
       {
         // Una ejecución del actor por ciudad: misma configuración que la búsqueda individual (consulta, espera y tope de coste).
         buscarActividadesCiudad: (ciudad) => buscarActividadesApifyDetallado({ destino: ciudad }),
@@ -811,6 +819,13 @@ const buscarRecursosMultidestino = tool({
         },
       },
     );
+    // Lo buscado de verdad deja de estar pendiente (lo no lanzado por tiempo sigue pendiente y se completa en la siguiente llamada).
+    if (rutaGuardada.pendientes) {
+      const resta = (lista: number[] | undefined, hechos: number[]) => (lista ?? []).filter((o) => !hechos.includes(o));
+      const pendientes = { hoteles: resta(rutaGuardada.pendientes.hoteles, resultado.buscados.hoteles), actividades: resta(rutaGuardada.pendientes.actividades, resultado.buscados.actividades) };
+      await routeStore.set(`travel:route:${rutaId}`, { ...rutaGuardada, pendientes }, { ex: RUTA_TTL_SEGUNDOS }).catch(() => undefined);
+    }
+    return resultado;
   },
 });
 
@@ -1166,10 +1181,14 @@ export const travelAgent = new Agent({
     que el usuario no haya elegido.
 
     VUELOS Y CIUDAD DE REGRESO (la decide la PERSONA, no tú ni la ruta):
-    - Si pidió «ida y vuelta Madrid–Bogotá» (o equivalente), llama a flight_agent con origen Madrid y destino Bogotá y SIN ciudad de
-      regreso: la vuelta sale de Bogotá, aunque la ruta multidestino termine en otra ciudad.
-    - Si pidió volver desde otra ciudad («volveré desde Cali»), indícalo a flight_agent así: «Ciudad de regreso indicada por la
-      persona: Cali».
+    - Si la persona escribió desde qué ciudad vuelve («Vuelta: Mumbai → Madrid», «volveré desde Cali»), esa es la ciudad de regreso:
+      indícalo a flight_agent así: «Ciudad de regreso indicada por la persona: Mumbai». Búscalo como DOS trayectos independientes
+      (ida Madrid → primera ciudad; vuelta Mumbai → Madrid), nunca como ida y vuelta Madrid–Delhi.
+    - Si pidió expresamente volver desde la ciudad a la que llega («ida y vuelta Madrid–Bogotá, vuelvo desde Bogotá»), llama a
+      flight_agent con origen Madrid y destino Bogotá y dile «vuelve desde la ciudad de llegada» (la vuelta sale de Bogotá, aunque la
+      ruta termine en otra ciudad).
+    - «Origen Madrid, destino India» en el formulario NO dice desde dónde vuelve: si la ruta termina en una ciudad distinta de la
+      primera, pregúntalo (siguiente punto) en lugar de suponer una ida y vuelta Madrid–primera ciudad.
     - Si NO ha dicho desde qué ciudad vuelve y la ruta termina en una ciudad distinta de la primera, NO busques todavía los vuelos:
       pregúntaselo («¿Quieres volver desde X, desde Y o desde otra ciudad?»). Nunca asumas la última ciudad de la ruta.
     - Si la ruta empieza y termina en la misma ciudad no hace falta preguntar.
@@ -1204,9 +1223,12 @@ export const travelAgent = new Agent({
     - confirma a la persona los «cambios» exactos que devuelve la herramienta, y avisa de
       «paradasConFechasCambiadas» y de «vueloAfectado» si los hay; si requiereConfirmacion es true
       pide confirmación antes de buscar;
-    - los hoteles, actividades y vuelos ya elegidos se conservan salvo en paradas quitadas; no los
-      vuelvas a buscar: busca SOLO las paradas nuevas o con fechas cambiadas con soloCiudades /
-      soloOrdenes en buscar_recursos_multidestino;
+    - los hoteles, actividades y vuelos ya elegidos se conservan salvo en paradas quitadas. Busca las
+      paradas NUEVAS **y también las de fechas cambiadas** (todas las de «paradasAActualizar») en UNA sola
+      llamada a buscar_recursos_multidestino con soloOrdenes; las paradas sin cambios no se vuelven a buscar.
+      Cambiar los días de una ciudad desplaza las fechas de todas las siguientes: si cambian las fechas de una parada, hay que
+      buscarla de nuevo aunque no sea nueva. El sistema añade por su cuenta las que olvides, pero avísalo tú;
+      separa en la respuesta lo nuevo, lo actualizado y lo conservado;
     - no vuelvas a proponer la ruta antigua ni digas que has buscado algo que no has buscado;
     - si hay que rehacer la ruta entera con planificar_ruta, pásale rutaAnteriorId para conservar
       lo elegido;
@@ -1230,7 +1252,8 @@ export const travelAgent = new Agent({
     VUELOS EN UNA RUTA MULTIDESTINO: en cuanto tengas el origen del usuario, las fechas y la ciudad de regreso (ver «VUELOS Y CIUDAD
     DE REGRESO»), llama también a flight_agent (origen, destino = primera ciudad, fechaIda, fechaVuelta, pasajeros y, solo si la persona
     la indicó, la ciudad de regreso). Si el origen coincide con la primera ciudad (mismo aeropuerto), NO llames a flight_agent: dilo y
-    pide el origen real. Si flight_agent devuelve un aviso sobre el aeropuerto usado (por ejemplo Eje Cafetero → Pereira), cítalo tal
+    pide el origen real. En el mensaje a flight_agent incluye SIEMPRE el rutaId de la ruta (el código lo usa para comprobar dónde
+    termina la ruta y devolver la pregunta del regreso si falta). Si flight_agent devuelve un aviso sobre el aeropuerto usado (por ejemplo Eje Cafetero → Pereira), cítalo tal
     cual. Si devuelve solo vuelos de un sentido (estado parcial) o ninguno de ida, dilo con claridad y no presentes el sentido
     encontrado como un viaje completo. No busques vuelos entre las ciudades de la ruta salvo que el usuario lo pida.
 

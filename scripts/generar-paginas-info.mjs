@@ -9,7 +9,7 @@ import { cabecera, pieCompleto } from './pie-comun.mjs';
 const raiz = path.resolve(import.meta.dirname, '..');
 export const CORREO = 'holamogavel@gmail.com';
 // Nombre público del responsable (decisión editorial aprobada). Único punto donde se define.
-export const NOMBRE = 'Christian Villarino Cuenca';
+export const NOMBRE = 'Cristian Villarino Cuenca';
 export const ACTUALIZADO = '16 de diciembre de 2026';
 const mail = `<a href="mailto:${CORREO}">${CORREO}</a>`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

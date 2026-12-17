@@ -38,7 +38,7 @@ test('otra ciudad de regreso NO indicada por la persona: se pregunta (no se asum
   const msg = (r as { pregunta: string }).pregunta;
   assert.match(msg, /desde qué ciudad quiere volver/);
   assert.match(msg, /«Bogotá»[\s\S]*«Eje Cafetero»/);
-  assert.match(msg, /no asumas la última ciudad/);
+  assert.match(msg, /no asumas ni la ciudad de llegada ni la última ciudad de la ruta/);
 });
 
 test('otra ciudad de regreso indicada por la persona: se acepta tal cual', () => {
@@ -117,7 +117,8 @@ const fuente = fs.readFileSync(new URL('../src/index.ts', import.meta.url), 'utf
 
 test('instrucciones: preguntar la ciudad de regreso si no se dijo, nunca asumir la última; la herramienta exige confirmación', () => {
   assert.match(fuente, /Si NO ha dicho desde qué ciudad vuelve[\s\S]{0,260}NO busques todavía los vuelos[\s\S]{0,200}Nunca asumas la última ciudad/);
-  assert.match(fuente, /ida y vuelta Madrid–Bogotá[\s\S]{0,200}SIN ciudad de\s+regreso/);
+  assert.match(fuente, /«ida y vuelta Madrid–Bogotá, vuelvo desde Bogotá»[\s\S]{0,300}vuelve desde la ciudad de llegada/);
+  assert.match(fuente, /NO dice desde dónde vuelve/);
   assert.match(fuente, /regresoIndicadoPorUsuario/);
   assert.match(fuente, /evaluarRegreso\(\{/);
 });

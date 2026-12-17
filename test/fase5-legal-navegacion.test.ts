@@ -92,7 +92,7 @@ const principal = (f: string) => { const h = leer(f); return h.slice(h.indexOf('
 test('la política de privacidad refleja el funcionamiento real y no afirma lo no comprobado', () => {
   const h = leer('privacidad.html');
   const t = texto('privacidad.html');
-  for (const k of ['OpenAI', 'Apify', 'Upstash', 'Vercel', 'sessionStorage', 'identificador de sesión', 'Unsplash', 'Pexels', 'Christian Villarino Cuenca', 'holamogavel@gmail.com', 'pendientes? de verificación|pendiente de verificación|No los he verificado']) assert.match(t, new RegExp(k), `falta «${k}»`);
+  for (const k of ['OpenAI', 'Apify', 'Upstash', 'Vercel', 'sessionStorage', 'identificador de sesión', 'Unsplash', 'Pexels', 'Cristian Villarino Cuenca', 'holamogavel@gmail.com', 'pendientes? de verificación|pendiente de verificación|No los he verificado']) assert.match(t, new RegExp(k), `falta «${k}»`);
   // Plazos de Mogavel = plazos del código
   assert.match(leer('api/index.ts'), /SESSION_TTL_SECONDS = 7 \* 24 \* 60 \* 60/);
   assert.match(leer('src/services/resultados-verificables.ts'), /const TTL = 7 \* 24 \* 60 \* 60/);
@@ -135,9 +135,9 @@ test('«Sobre el creador»: nombre completo, primera persona del singular, sin f
   assert.equal(enlacesLi.length, 1);
   assert.match(enlacesLi[0]!, /href="https:\/\/www\.linkedin\.com\/in\/christian-villarino-cuenca\/"/);
   assert.match(enlacesLi[0]!, /target="_blank"/); assert.match(enlacesLi[0]!, /rel="noopener noreferrer"/);
-  assert.match(enlacesLi[0]!, /aria-label="Perfil de LinkedIn de Christian Villarino Cuenca \(se abre en una pestaña nueva\)"/);
+  assert.match(enlacesLi[0]!, /aria-label="Perfil de LinkedIn de Cristian Villarino Cuenca \(se abre en una pestaña nueva\)"/);
   assert.doesNotMatch(h, /github\.com\/|twitter|x\.com\/|instagram|facebook/i, 'sin otros perfiles');
-  assert.match(cuerpo, /<h1>Christian Villarino Cuenca<\/h1>/);
+  assert.match(cuerpo, /<h1>Cristian Villarino Cuenca<\/h1>/);
   assert.match(texto('sobre-el-creador.html'), /Impulsé Mogavel como proyecto personal y he dirigido su diseño, desarrollo e integración de herramientas de IA/);
   assert.doesNotMatch(cuerpo, /\ba[ñn]os de experiencia|licenciad|graduad|m[aá]ster|certificad|premio|galardon|trabaj[eé] en |Pasaia|Gipuzkoa|\bDNI\b|\bNIF\b|Jas[oó]n|Yondbee|GI Group|Luckia|Mediaset|Holded/i);
   for (const k of ['De dónde vengo', 'Mi evolución', 'Mi experiencia', 'Mi siguiente etapa', 'Mogavel: qué es mío y qué es de las herramientas', 'No soy un experto en IA', 'Periodismo']) assert.match(cuerpo, new RegExp(k));

@@ -21,6 +21,8 @@ export interface RutaGuardada {
   revisionDe?: string;
   /** Avisos del planificador (diferencia de días, tope de paradas…). */
   avisos?: string[];
+  /** Paradas (por orden) pendientes de buscar o actualizar tras una modificación de ruta; se vacía al buscarlas. */
+  pendientes?: { hoteles?: number[]; actividades?: number[] };
 }
 
 /** Ciudades que se consultan a la vez como máximo (cada una es una ejecución del actor). */
@@ -64,6 +66,12 @@ export interface PedidoRecursos {
   soloOrdenes?: number[];
   /** Qué buscar; por defecto, hoteles y actividades. */
   incluir?: TipoRecurso[];
+  /**
+   * Paradas (por orden) cuyos recursos están por buscar o por actualizar tras modificar la ruta: nuevas o con fechas cambiadas.
+   * Si se piden solo algunas paradas, estas se añaden a la búsqueda (con aviso): una revisión de ruta no puede quedar a medias
+   * porque el modelo haya pedido solo las ciudades nuevas.
+   */
+  pendientes?: { hoteles?: number[]; actividades?: number[] };
 }
 
 export async function buscarRecursosMultidestino(pedido: PedidoRecursos, deps: DependenciasRecursos) {
@@ -87,6 +95,17 @@ export async function buscarRecursosMultidestino(pedido: PedidoRecursos, deps: D
       else ids.add(id);
     }
     seleccion = plan.tramos.filter((t) => ids.has(t.id));
+  }
+  // Paradas pendientes de la última modificación de ruta que la petición no incluye: se añaden y se avisa.
+  if (pedido.pendientes && (pedido.soloOrdenes?.length || pedido.soloCiudades?.length)) {
+    const hayHoteles = incluir.has('hoteles'), hayActs = incluir.has('actividades');
+    const debidas = new Set<number>([...(hayHoteles ? pedido.pendientes.hoteles ?? [] : []), ...(hayActs ? pedido.pendientes.actividades ?? [] : [])]);
+    const yaPedidas = new Set(seleccion.map((t) => t.orden));
+    const extra = plan.tramos.filter((t) => debidas.has(t.orden) && !yaPedidas.has(t.orden));
+    if (extra.length) {
+      seleccion = plan.tramos.filter((t) => yaPedidas.has(t.orden) || extra.some((e) => e.orden === t.orden));
+      avisos.push(`Al modificar la ruta cambiaron las fechas (o son paradas nuevas) de ${extra.map((t) => `${t.ciudad} (parada ${t.orden})`).join(', ')}: se han buscado también, para que ningún resultado antiguo se quede como válido con las fechas nuevas.`);
+    }
   }
   const ciudadesRuta = plan.tramos.map((t) => t.ciudad);
 
@@ -215,8 +234,14 @@ export async function buscarRecursosMultidestino(pedido: PedidoRecursos, deps: D
     });
   }
 
+  // Órdenes de parada cuya búsqueda se lanzó de verdad (no las pendientes por tiempo): quien llama las da por actualizadas.
+  const buscados = {
+    hoteles: incluir.has('hoteles') ? seleccion.filter((t) => !sinLanzar(t.ciudad, 'hoteles')).map((t) => t.orden) : [],
+    actividades: incluir.has('actividades') ? seleccion.filter((t) => !sinLanzar(t.ciudad, 'actividades')).map((t) => t.orden) : [],
+  };
   return {
     rutaId,
+    buscados,
     ciudades: resultados,
     ...(avisos.length ? { avisos } : {}),
     nota: 'Los resultados están agrupados por ciudad y proceden de búsquedas reales. En actividades, si precio es null y esGratis es false, el precio está por confirmar: no lo presentes como 0 ni como gratis. Los resultados de las ciudades que no se han buscado en esta llamada siguen disponibles en la web.',

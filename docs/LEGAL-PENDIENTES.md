@@ -3,7 +3,7 @@
 Estado: textos corregidos el 16/12/2026 sobre el commit `9617302`. Nada publicado. Este documento recoge lo que **no** está verificado y lo que necesita revisión profesional.
 
 ## A. Decisiones editoriales aplicadas (no hay que volver a preguntarlas)
-- Nombre público del responsable: **Christian Villarino Cuenca** (constante `NOMBRE` en `scripts/generar-paginas-info.mjs`; un solo punto de cambio). El encargo traía el campo sin rellenar («[INTRODUCIR AQUÍ EL NOMBRE COMPLETO]»; se usó el nombre del perfil y el autor de 234 commits). **Confírmalo o corrígelo.**
+- Nombre público del responsable: **Cristian Villarino Cuenca** (nombre legal confirmado por el titular el 17/12/2026; constante `NOMBRE` en `scripts/generar-paginas-info.mjs`; un solo punto de cambio). El encargo traía el campo sin rellenar («[INTRODUCIR AQUÍ EL NOMBRE COMPLETO]»; se usó el nombre del perfil y el autor de 234 commits). **Confírmalo o corrígelo.**
 - Voz en primera persona del singular en toda la web (hay una prueba que impide el plural).
 - Se menciona de forma transparente el uso de herramientas de IA (Claude consta en 144 commits).
 

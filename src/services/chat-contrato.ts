@@ -71,7 +71,7 @@ export function mensajeCompletar(faltan: CategoriaPedida[], seguimiento = false)
     ? 'alojamiento: llama a hotel_agent con el destino seleccionado, las fechas y los viajeros de este viaje (en una ruta multidestino, buscar_recursos_multidestino con incluir ["hoteles"] y el rutaId de la ruta aceptada)'
     : f === 'actividades'
       ? 'actividades: llama a activities_agent con el destino (solo el nombre de la ciudad) y los tipos indicados en el formulario (en una ruta multidestino, buscar_recursos_multidestino con incluir ["actividades"] y el rutaId de la ruta aceptada; la petición explícita del usuario prevalece sobre la nota del formulario)'
-      : 'vuelos: llama a flight_agent con el ORIGEN DEL VIAJE (el del formulario, nunca la primera ciudad de la ruta), destino = primera ciudad de la ruta, destinoRegreso = última ciudad, las fechas y los viajeros (sin fecha de vuelta solo en «solo ida»)'));
+      : 'vuelos: llama a flight_agent con el ORIGEN DEL VIAJE (el del formulario, nunca la primera ciudad de la ruta), destino = primera ciudad de la ruta, el rutaId, las fechas y los viajeros (sin fecha de vuelta solo en «solo ida»). La ciudad de regreso es la que indicó la persona; si no la indicó y la ruta termina en otra ciudad, pregúntasela en lugar de suponerla'));
   const cabecera = seguimiento
     ? '[Completar petición del usuario] El usuario pidió explícitamente esta búsqueda y no se ha ejecutado'
     : '[Completar búsqueda del modo «Viaje completo»] Los vuelos ya están buscados, pero faltan por ejecutar';

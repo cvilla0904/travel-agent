@@ -1,6 +1,6 @@
 import { conCupoApify } from './apify-concurrencia.js';
 import { ApifyClient } from 'apify-client';
-import { consultasActividadesParaDestino as consultasParaDestino } from './actividades-ciudad.js';
+import { consultasActividadesParaDestino as consultasParaDestino, urlsDirectasActividades } from './actividades-ciudad.js';
 
 export const ACTOR_ID = 'scrapesage/tours-activities-scraper';
 /** Resultados por consulta que se piden al actor (su valor por defecto es 60; Mogavel pide 10 para acotar coste y tiempo). */
@@ -40,20 +40,24 @@ export { PLATAFORMAS_DISPONIBLES, PLATAFORMAS_ACTIVAS, etiquetaPlataformas, vali
 import { PLATAFORMAS_ACTIVAS, validarPlataformas } from './plataformas-actividades.js';
 import { TOPE_COSTE_ACTIVIDADES_USD_POR_DEFECTO, opcionesLimite, topeCoste } from './apify-limites.js';
 /** Input exacto que recibe el actor (compartido con el script de diagnóstico para que no se desvíen). */
-export function inputActor(consultas: string[], plataformas: readonly string[] = PLATAFORMAS_ACTIVAS, porConsulta: number = maxPorConsulta()) {
+export function inputActor(consultas: string[], plataformas: readonly string[] = PLATAFORMAS_ACTIVAS, porConsulta: number = maxPorConsulta(), urlsDirectas: readonly string[] = []) {
   return {
     searchQueries: consultas,
+    // Páginas de ciudad de Civitatis verificadas (mismo actor, mismo idioma): solo cuando existen (actividades-ciudad.ts).
+    ...(urlsDirectas.length ? { startUrls: [...urlsDirectas] } : {}),
     platforms: validarPlataformas(plataformas),
     currency: 'EUR',
     language: 'es',
     includeActivityDetails: true,
-    maxResults: Math.max(10, consultas.length * porConsulta),
+    maxResults: Math.max(10, (consultas.length + urlsDirectas.length) * porConsulta),
     maxResultsPerQuery: porConsulta,
   };
 }
 
 export type EjecucionActor = {
   items: any[]; status: string; runId: string | null; datasetId: string | null; consultas: string[];
+  /** URLs de ciudad enviadas como entrada directa (startUrls), si las había. */
+  urlsDirectas?: string[];
   /** true solo si el actor terminó con éxito: con false, los resultados pueden ser parciales. */
   completa?: boolean;
   /** Segundos esperados en total (call + sondeos). */
@@ -70,11 +74,12 @@ export function establecerClienteApify(fabrica?: (token: string) => any): void {
   crearCliente = fabrica ?? ((token) => new ApifyClient({ token }));
 }
 
-async function ejecutarActorDetallado(searchQueries: string[]): Promise<EjecucionActor> {
-  return conCupoApify(() => ejecutarActorDetalladoConCupo(searchQueries));
+async function ejecutarActorDetallado(searchQueries: string[], urlsDirectas: string[] = []): Promise<EjecucionActor> {
+  const r = await conCupoApify(() => ejecutarActorDetalladoConCupo(searchQueries, urlsDirectas));
+  return urlsDirectas.length ? { ...r, urlsDirectas } : r;
 }
 
-async function ejecutarActorDetalladoConCupo(searchQueries: string[]): Promise<EjecucionActor> {
+async function ejecutarActorDetalladoConCupo(searchQueries: string[], urlsDirectas: string[] = []): Promise<EjecucionActor> {
   const token = process.env.APIFY_API_TOKEN;
   if (!token) throw new Error('APIFY_API_TOKEN no está configurada.');
 
@@ -83,7 +88,7 @@ async function ejecutarActorDetalladoConCupo(searchQueries: string[]): Promise<E
 
   const client = crearCliente(token);
   const actor = client.actor(ACTOR_ID);
-  const actorInput = inputActor(consultas);
+  const actorInput = inputActor(consultas, undefined, undefined, urlsDirectas);
 
   console.info('[APIFY_DIAG] Starting actor', JSON.stringify({ actor: ACTOR_ID, input: actorInput }));
   const inicio = Date.now();
@@ -164,7 +169,7 @@ async function ejecutarActor(searchQueries: string[]) {
 
 /** Como buscarActividadesApify, pero conserva el estado de la ejecución para poder informar de «incompleta». */
 export async function buscarActividadesApifyDetallado(params: { destino: string }) {
-  return ejecutarActorDetallado(consultasParaDestino(params.destino));
+  return ejecutarActorDetallado(consultasParaDestino(params.destino), urlsDirectasActividades(params.destino));
 }
 
 export async function buscarActividadesApify(params: {

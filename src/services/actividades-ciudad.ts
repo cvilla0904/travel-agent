@@ -323,6 +323,24 @@ export function consultasActividadesParaDestino(destino: string): string[] {
 }
 
 /**
+ * Páginas de ciudad de Civitatis COMPROBADAS (que existen y tienen actividades) para enviarlas al actor como entrada directa
+ * (`startUrls`) además de la consulta por nombre. Solo entran aquí las verificadas una a una; nunca se construye una URL a partir del
+ * nombre de la ciudad (no se inventan enlaces). Idioma español, como el resto de la integración.
+ *  - Udaipur: https://www.civitatis.com/es/udaipur/ (13 excursiones y actividades) — verificada el 17-dic-2026.
+ *  - Jodhpur: https://www.civitatis.com/es/jodhpur/ (17 excursiones y actividades) — verificada el 17-dic-2026.
+ */
+export const URLS_CIVITATIS_VERIFICADAS: Readonly<Record<string, string>> = {
+  udaipur: 'https://www.civitatis.com/es/udaipur/',
+  jodhpur: 'https://www.civitatis.com/es/jodhpur/',
+};
+
+export function urlsDirectasActividades(destino: string): string[] {
+  const clave = String(destino ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const url = URLS_CIVITATIS_VERIFICADAS[clave];
+  return url ? [url] : [];
+}
+
+/**
  * Análisis de un dataset del actor para UNA ciudad: de dónde sale cada descarte. Pura (sin red);
  * la usa el script de diagnóstico y las pruebas.
  */
