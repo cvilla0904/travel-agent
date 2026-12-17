@@ -26,6 +26,8 @@ jobs:
         run: npm ci
       - name: Install Chromium for browser tests
         run: npx playwright install --with-deps chromium
+      - name: Install poppler-utils (pdftotext, pdfinfo, pdffonts y pdfimages, usados por las pruebas de PDF)
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: TypeScript typecheck
         run: npm run typecheck
       - name: Test suite

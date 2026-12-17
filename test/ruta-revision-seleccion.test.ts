@@ -203,7 +203,13 @@ test('Chromium: «incorpora Barranquilla y Cali» no pierde hoteles, actividades
     assert.equal(antes.reduce((n: number, g: any) => n + g.items.length, 0), 5, 'vuelo + 3 hoteles + 1 actividad');
 
     await enviar(t.p, 'Incorpora Barranquilla y Cali');
-    await t.p.waitForFunction(() => document.querySelectorAll('#destinos-ruta .dest-chip').length === 4);
+    // Espera a que el turno del chat TERMINE: el botón de envío se deshabilita al hacer clic y solo vuelve a estar habilitado cuando ya se ha
+    // aplicado la respuesta y la revisión de la ruta. Contar destinos no vale: antes y después de la revisión siguen siendo cuatro, así que
+    // esa condición se cumplía al instante y la selección se leía antes de que llegara la respuesta (fallo intermitente en CI).
+    await t.p.waitForFunction(() => {
+      const boton = document.getElementById('enviarSeguimiento') as HTMLButtonElement | null;
+      return !!boton && !boton.disabled && document.body.innerText.includes('He incorporado Barranquilla y Cali.');
+    });
 
     const despues = await grupos(t.p);
     assert.equal(despues.reduce((n: number, g: any) => n + g.items.length, 0), 5, 'no se ha perdido ninguna selección');

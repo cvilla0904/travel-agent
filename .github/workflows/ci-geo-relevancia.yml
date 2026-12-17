@@ -20,6 +20,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Install poppler-utils (pdftotext, pdfinfo, pdffonts y pdfimages, usados por las pruebas de PDF)
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: npm run typecheck
       - run: npm test
       - name: Relevancia sobre el catálogo versionado
@@ -49,6 +51,8 @@ jobs:
           npx tsx scripts/medir-relevancia-geo.ts | tee relevancia-reconstruido.txt
           npx tsx scripts/medir-busqueda-geo.ts | tee busqueda-reconstruido.txt
       - run: npx playwright install --with-deps chromium
+      - name: Install poppler-utils (pdftotext, pdfinfo, pdffonts y pdfimages, usados por las pruebas de PDF)
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Suite sobre el catálogo reconstruido
         timeout-minutes: 12
         run: npm test

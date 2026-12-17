@@ -281,11 +281,16 @@ test('servidor de revisión local: sirve la web y el catálogo sin credenciales,
   const { spawn } = await import('node:child_process');
   const puerto = 3900 + Math.floor(Math.random() * 90);
   const env = { ...process.env, PORT: String(puerto), OPENAI_API_KEY: '', APIFY_TOKEN: '' };
-  const hijo = spawn(process.execPath, ['--import', 'tsx', 'scripts/revision-local.ts'].filter((a) => a !== '--import' && a !== 'tsx').length ? ['--experimental-transform-types', '--no-warnings', '--import', '/home/claude/tools/loader2.mjs', 'scripts/revision-local.ts'] : [], { cwd: root, env });
+  // Mismos argumentos de Node que el proceso de esta prueba (incluido el cargador de TypeScript con el que se ejecuta): así no hay
+  // rutas propias de ningún equipo y funciona igual con `npm test` (tsx) en local y en CI.
+  const hijo = spawn(process.execPath, [...process.execArgv, 'scripts/revision-local.ts'], { cwd: root, env });
+  let errores = '';
+  hijo.stderr.on('data', (d: Buffer) => { errores += String(d); });
   try {
     let listo = false; hijo.stdout.on('data', (d: Buffer) => { if (String(d).includes('revisión local')) listo = true; });
     for (let i = 0; i < 100 && !listo; i++) await new Promise((r) => setTimeout(r, 100));
-    assert.ok(listo, 'el servidor de revisión no arrancó');
+    // Si no arranca, el mensaje incluye el error original del proceso (antes solo decía «no arrancó»).
+    assert.ok(listo, `el servidor de revisión no arrancó. Error del proceso: ${errores.trim().slice(0, 800) || '(sin salida de error)'}`);
     const base = `http://127.0.0.1:${puerto}`;
     for (const u of ['/', '/sobre-mogavel.html', '/sobre-el-creador.html', '/privacidad.html', '/paginas.css']) assert.equal((await fetch(base + u)).status, 200, u);
     const geo: any = await (await fetch(`${base}/api/geo?q=barce`)).json();
