@@ -38,7 +38,7 @@ function construirSalida(args: {
   estado: EstadoActividades;
   motivo: MotivoSinResultados | null;
   mensaje: string | null;
-  proveedor: { runId: string | null; datasetId?: string | null; status: string | null; completa?: boolean; consultas?: string[]; esperaSegundos?: number; motivoIncompleta?: string };
+  proveedor: { runId: string | null; datasetId?: string | null; status: string | null; completa?: boolean; consultas?: string[]; esperaSegundos?: number; motivoIncompleta?: string; coberturaLog?: string };
   resultadosProveedor: number;
   diagnostico: DiagnosticoActividades | null;
   validas: any[];
@@ -139,17 +139,23 @@ async function buscarActividadesDestinoInterno(
   console.info('[ACTIVITIES_DIAG] City filter', JSON.stringify({ destino, ...diagnostico }));
   const incompleta = status !== 'SUCCEEDED' || ejecucion.completa === false;
   const consultasEnviadas = Array.isArray(ejecucion.consultas) ? ejecucion.consultas : [];
-  const proveedor = { runId, datasetId: ejecucion.datasetId ?? null, status, completa: !incompleta, consultas: consultasEnviadas, ...(ejecucion.esperaSegundos !== undefined ? { esperaSegundos: ejecucion.esperaSegundos } : {}), ...(ejecucion.motivoIncompleta ? { motivoIncompleta: ejecucion.motivoIncompleta } : {}) };
+  const proveedor = { runId, datasetId: ejecucion.datasetId ?? null, status, completa: !incompleta, consultas: consultasEnviadas, ...(ejecucion.esperaSegundos !== undefined ? { esperaSegundos: ejecucion.esperaSegundos } : {}), ...(ejecucion.motivoIncompleta ? { motivoIncompleta: ejecucion.motivoIncompleta } : {}), ...(ejecucion.coberturaLog ? { coberturaLog: ejecucion.coberturaLog } : {}) };
+  // El proveedor avisó (en su log) de que cortó la recogida antes de tiempo, aunque la ejecución figure como SUCCEEDED.
+  const paradaAnticipada = ejecucion.coberturaLog === 'aviso_parada_anticipada' || ejecucion.motivoIncompleta === 'parada_anticipada_proveedor';
+  if (ejecucion.coberturaLog === 'no_verificable') console.warn('[ACTIVITIES_DIAG] Cobertura no verificable: no se pudo leer el log del proveedor; los resultados se conservan y no se afirma que estén completos', JSON.stringify({ destino, runId }));
 
   let estado: EstadoActividades;
   let motivo: MotivoSinResultados | null = null;
   let mensaje: string | null = null;
   if (validas.length > 0) {
     estado = incompleta ? 'parcial' : 'ok';
-    if (incompleta) mensaje = 'Resultados parciales: el proveedor no había terminado de buscar (se agotó el tiempo de espera), puede haber más actividades de las mostradas.';
+    if (paradaAnticipada) mensaje = 'Resultados parciales: el proveedor detuvo anticipadamente la recogida de actividades (límite de tiempo de su ejecución), así que pueden existir más actividades de las mostradas.';
+    else if (incompleta) mensaje = 'Resultados parciales: el proveedor no había terminado de buscar (se agotó el tiempo de espera), puede haber más actividades de las mostradas.';
   } else if (incompleta) {
     estado = 'parcial';
-    mensaje = 'El proveedor no había terminado de buscar cuando se leyó el resultado; no se han podido verificar actividades todavía.';
+    mensaje = paradaAnticipada
+      ? 'El proveedor detuvo anticipadamente la recogida de actividades y no se ha podido verificar ninguna del destino; pueden existir actividades que no se han recogido.'
+      : 'El proveedor no había terminado de buscar cuando se leyó el resultado; no se han podido verificar actividades todavía.';
   } else {
     estado = 'sin_resultados';
     // Si TODO lo que devolvió el actor era de otra plataforma, no es «sin resultados»: el proveedor respondió y Mogavel lo descartó.

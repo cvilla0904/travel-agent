@@ -29,6 +29,8 @@ export interface EjecucionMultidestino {
   consultas?: string[];
   completa?: boolean;
   motivoIncompleta?: string;
+  /** Lo que se vio en el log de la ejecución (solo se consulta si terminó con SUCCEEDED); ver EjecucionActor.coberturaLog. */
+  coberturaLog?: 'aviso_parada_anticipada' | 'sin_aviso' | 'no_verificable';
   esperaSegundos?: number;
 }
 
@@ -41,6 +43,10 @@ export interface ObservabilidadActividadesTramo {
   datasetId: string | null;
   status: string | null;
   completa: boolean;
+  /** Por qué la ejecución no está completa (tiempo_agotado, estado_final_no_exitoso, parada_anticipada_proveedor), si consta. */
+  motivoIncompleta?: string;
+  /** Cobertura según el log del proveedor; no_verificable = no se pudo leer y no se afirma nada. */
+  coberturaLog?: 'aviso_parada_anticipada' | 'sin_aviso' | 'no_verificable';
   /** Consultas enviadas al actor en la ejecución compartida (la de `consultas` es la que corresponde a ESTA ciudad). */
   consultasEjecucion: string[];
   /** Campos que traía el primer resultado del actor (para ver qué datos de ubicación existen realmente). */
@@ -95,6 +101,7 @@ export function actividadesDeTramo(args: {
   const completa = ejecucion ? ejecucion.completa !== false && status === 'SUCCEEDED' : false;
   const base = {
     ciudad, consultas, runId: ejecucion?.runId ?? null, datasetId: ejecucion?.datasetId ?? null, status, completa, resultadosEjecucion: items.length,
+    ...(ejecucion?.motivoIncompleta ? { motivoIncompleta: ejecucion.motivoIncompleta } : {}), ...(ejecucion?.coberturaLog ? { coberturaLog: ejecucion.coberturaLog } : {}),
     consultasEjecucion: ejecucion?.consultas ?? [], camposDelProveedor: items[0] && typeof items[0] === 'object' ? Object.keys(items[0]) : [],
   };
   const vacio = {
@@ -162,13 +169,19 @@ function fin(obs: ObservabilidadActividadesTramo, validas: any[]): ActividadesDe
   switch (obs.caso) {
     case 'ok':
       return { validas, observabilidad: obs, estado: 'ok', mensaje: null, motivo: null };
-    case 'incompleta':
+    case 'incompleta': {
+      const parada = obs.coberturaLog === 'aviso_parada_anticipada' || obs.motivoIncompleta === 'parada_anticipada_proveedor';
       return {
         validas, observabilidad: obs, estado: 'parcial', motivo: null,
-        mensaje: validas.length
-          ? 'Resultados parciales: el proveedor no había terminado de buscar cuando se leyó el resultado; puede haber más actividades.'
-          : 'El proveedor no había terminado de buscar cuando se leyó el resultado: todavía no se han podido verificar actividades de esta ciudad.',
+        mensaje: parada
+          ? (validas.length
+            ? 'Resultados parciales: el proveedor detuvo anticipadamente la recogida de actividades (límite de tiempo de su ejecución); pueden existir más actividades de las mostradas.'
+            : 'El proveedor detuvo anticipadamente la recogida de actividades y no se ha podido verificar ninguna de esta ciudad; pueden existir actividades que no se han recogido.')
+          : validas.length
+            ? 'Resultados parciales: el proveedor no había terminado de buscar cuando se leyó el resultado; puede haber más actividades.'
+            : 'El proveedor no había terminado de buscar cuando se leyó el resultado: todavía no se han podido verificar actividades de esta ciudad.',
       };
+    }
     case 'error':
       return { validas, observabilidad: obs, estado: 'error', motivo: null, mensaje: `No se pudo consultar el proveedor de actividades: ${obs.error}. Esto no significa que no existan actividades.` };
     case 'no_ejecutada':

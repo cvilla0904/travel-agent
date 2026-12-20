@@ -62,10 +62,55 @@ export type EjecucionActor = {
   completa?: boolean;
   /** Segundos esperados en total (call + sondeos). */
   esperaSegundos?: number;
-  /** Por qué no está completa: 'tiempo_agotado' (presupuesto de espera) o 'estado_final_no_exitoso' (FAILED/ABORTED/TIMED-OUT con resultados). */
-  motivoIncompleta?: 'tiempo_agotado' | 'estado_final_no_exitoso';
+  /**
+   * Por qué no está completa: 'tiempo_agotado' (presupuesto de espera), 'estado_final_no_exitoso' (FAILED/ABORTED/TIMED-OUT con resultados)
+   * o 'parada_anticipada_proveedor' (SUCCEEDED, pero el log del actor dice que dejó de recoger resultados antes de tiempo).
+   */
+  motivoIncompleta?: MotivoIncompleta;
+  /**
+   * Lo que se pudo comprobar en el log de una ejecución SUCCEEDED (solo se consulta en ese caso; undefined en el resto):
+   *  - 'aviso_parada_anticipada': el log trae el aviso del actor → la ejecución NO se considera completa.
+   *  - 'sin_aviso': el log se leyó y no trae esa señal. No prueba que el catálogo esté agotado: solo que no se vio esa señal.
+   *  - 'no_verificable': no se pudo leer el log (método ausente, error, sin respuesta o vacío). No se interpreta como parada ni se descarta nada.
+   */
+  coberturaLog?: CoberturaLog;
 };
 
+export type MotivoIncompleta = 'tiempo_agotado' | 'estado_final_no_exitoso' | 'parada_anticipada_proveedor';
+export type CoberturaLog = 'aviso_parada_anticipada' | 'sin_aviso' | 'no_verificable';
+
+/** Aviso literal del actor cuando corta la recogida para no pasarse del tiempo de ejecución. */
+export const PATRON_PARADA_ANTICIPADA = /stopped early to stay within the run time limit/i;
+/** Máximo que se espera a la lectura del log: no debe alargar la búsqueda ni bloquearla. */
+export const ESPERA_MAX_LOG_MS = 5000;
+
+/** Clasifica el texto de un log. Solo un texto legible y no vacío permite afirmar «sin_aviso»; lo demás es «no_verificable». */
+export function clasificarLog(log: unknown): CoberturaLog {
+  if (typeof log !== 'string' || log.trim() === '') return 'no_verificable';
+  return PATRON_PARADA_ANTICIPADA.test(log) ? 'aviso_parada_anticipada' : 'sin_aviso';
+}
+
+/** Lee el log de UNA ejecución (client.run(id).log().get()). Nunca lanza: cualquier fallo es «no_verificable». */
+async function leerCoberturaLog(client: any, runId: string | null | undefined): Promise<CoberturaLog> {
+  if (!runId || typeof client?.run !== 'function') return 'no_verificable';
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const registro = client.run(runId)?.log?.();
+    if (typeof registro?.get !== 'function') return 'no_verificable';
+    const texto = await Promise.race([
+      Promise.resolve(registro.get()),
+      new Promise<undefined>((resolve) => { temporizador = setTimeout(() => resolve(undefined), ESPERA_MAX_LOG_MS); }),
+    ]);
+    return clasificarLog(texto);
+  } catch (error) {
+    console.warn('[APIFY_DIAG] No se pudo consultar el log de la ejecución', JSON.stringify({ runId, error: error instanceof Error ? error.message : String(error) }));
+    return 'no_verificable';
+  } finally {
+    if (temporizador) clearTimeout(temporizador);
+  }
+}
+
+const ERROR_PARADA_ANTICIPADA_SIN_RESULTADOS = 'El proveedor de actividades detuvo anticipadamente la recogida (límite de tiempo de la ejecución) y no guardó resultados. No significa que no existan actividades.';
 const ERROR_EN_CURSO_SIN_RESULTADOS = 'Apify sigue buscando actividades y todavía no ha guardado resultados. La ejecución no ha fallado, pero no hay resultados disponibles en este momento.';
 
 // Fábrica del cliente de Apify: solo se sustituye en pruebas (cliente falso, sin red ni créditos).
@@ -142,13 +187,19 @@ async function ejecutarActorDetalladoConCupo(searchQueries: string[], urlsDirect
   }
 
   const { items } = await client.dataset(run.defaultDatasetId).listItems();
-  return finalizar(items as any[], run, consultas, inicio, terminada ? undefined : 'tiempo_agotado');
+  if (!terminada) return finalizar(items as any[], run, consultas, inicio, 'tiempo_agotado');
+  // Solo una ejecución SUCCEEDED: SUCCEEDED no dice si el actor recogió todo o cortó antes de tiempo, y eso solo consta en su log.
+  // Una única lectura por ejecución, fuera de cualquier otro estado.
+  if (run.status !== 'SUCCEEDED') return finalizar(items as any[], run, consultas, inicio);
+  const coberturaLog = await leerCoberturaLog(client, run.id);
+  return finalizar(items as any[], run, consultas, inicio, coberturaLog === 'aviso_parada_anticipada' ? 'parada_anticipada_proveedor' : undefined, coberturaLog);
 }
 
-function finalizar(items: any[], run: any, consultas: string[], inicio: number, motivo?: 'tiempo_agotado' | 'estado_final_no_exitoso'): EjecucionActor {
+function finalizar(items: any[], run: any, consultas: string[], inicio: number, motivo?: MotivoIncompleta, coberturaLog?: CoberturaLog): EjecucionActor {
   const esperaSegundos = Math.round((Date.now() - inicio) / 100) / 10;
   console.info('[APIFY_DIAG] Dataset read', JSON.stringify({
     runId: run.id, status: run.status, datasetId: run.defaultDatasetId, itemCount: items.length, completa: !motivo, esperaSegundos,
+    ...(coberturaLog ? { coberturaLog } : {}), ...(motivo ? { motivoIncompleta: motivo } : {}),
     sampleFields: items[0] ? Object.keys(items[0] as Record<string, unknown>) : [],
     // Etiquetas de ciudad del dataset (máx. 10): permiten ver si el actor responde con otro nombre/idioma.
     ciudades: resumenCiudades(items),
@@ -158,12 +209,15 @@ function finalizar(items: any[], run: any, consultas: string[], inicio: number, 
   return {
     items, status, runId: run.id ?? null, datasetId: run.defaultDatasetId ?? null, consultas,
     completa: !motivo && status === 'SUCCEEDED', esperaSegundos, ...(motivo ? { motivoIncompleta: motivo } : {}),
+    ...(coberturaLog ? { coberturaLog } : {}),
   };
 }
 
 async function ejecutarActor(searchQueries: string[]) {
   const ejecucion = await ejecutarActorDetallado(searchQueries);
-  if (ejecucion.items.length === 0 && ejecucion.completa === false) throw new Error(ERROR_EN_CURSO_SIN_RESULTADOS);
+  if (ejecucion.items.length === 0 && ejecucion.completa === false) {
+    throw new Error(ejecucion.motivoIncompleta === 'parada_anticipada_proveedor' ? ERROR_PARADA_ANTICIPADA_SIN_RESULTADOS : ERROR_EN_CURSO_SIN_RESULTADOS);
+  }
   return ejecucion.items;
 }
 
