@@ -15,7 +15,8 @@
     '.mpdf-btn,.mpdf-descarga{display:inline-block;margin-top:12px;border:0;background:#142b48;color:#fff!important;border-radius:11px;padding:12px 18px;font:inherit;font-size:13.5px;font-weight:750;cursor:pointer;text-decoration:none}' +
     '.mpdf-btn:disabled{opacity:.6;cursor:wait}.mpdf-estado{margin-top:10px;font-size:12.5px;line-height:1.5;color:#44546a}' +
     '.mpdf-estado[data-tipo=error]{color:#9a3b1f;font-weight:650}.mpdf-estado[data-tipo=ok]{color:#2f6b4f;font-weight:650}' +
-    '.mpdf-lista{margin:6px 0 0;padding-left:18px;font-size:12px;color:#697789}.mpdf-lista strong{color:#9a5a1f}';
+    '.mpdf-lista{margin:6px 0 0;padding-left:18px;font-size:12px;color:#697789}.mpdf-lista strong{color:#9a5a1f}' +
+    '.mpdf-recordatorio{margin:12px 0 0;padding:0 0 0 10px;border-left:3px solid #e3dccf;font-size:12.5px;line-height:1.5;color:#697789}';
   function estilo() {
     if (document.getElementById('mpdf-estilo')) return;
     var s = document.createElement('style'); s.id = 'mpdf-estilo'; s.textContent = ESTILO; document.head.appendChild(s);
@@ -109,6 +110,7 @@
     destino.setAttribute('aria-busy', 'true');
     try {
       var res = await generar();
+      if (res.ok) marcarFirmaActual();   // ya tiene el PDF de ESTA selección: no se le recuerda hasta que cambie
       var t = tarjeta(res);
       destino.replaceChildren(t);
       if (res.ok && opciones.descargar) { var a = t.querySelector('a.mpdf-descarga'); if (a) a.click(); }
@@ -156,5 +158,55 @@
     return caja;
   }
 
-  global.MogavelPdf = { preparar: preparar, generar: generar, generarEn: generarEn, tarjeta: tarjeta, bloqueFinal: bloqueFinal, entradaChat: entradaChat, CADUCIDAD_MS: CADUCIDAD_MS };
+
+  /* ---------- Recordatorio discreto ---------- */
+  // Una línea de texto bajo la respuesta del asistente, sin ventanas ni botones y SIN llamadas al servidor: solo lee la selección y las
+  // fechas que ya hay en el navegador (preparar). El PDF se genera únicamente si la persona lo pide (botón de la propuesta o chat).
+  var RECORDATORIO_TEXTO = 'Recuerda: cuando quieras, puedes descargar tu itinerario completo en PDF. Solo tienes que pedírmelo aquí.';
+  var RECORDATORIO_CADA_RESPUESTAS = 5;   // mínimo de respuestas entre dos recordatorios (aunque cambie la selección)
+  var memoria = { firma: '', respuestas: 0, ultimaMostrada: -1 };
+
+  function firmaDe(cuerpo) {
+    var v = cuerpo.viaje || {};
+    var ids = (cuerpo.seleccion || []).map(function (x) { return [x.kind, x.id, x.offerId, x.tramo].join(':'); }).sort();
+    return [v.fechaIda, v.fechaVuelta, v.rutaId, ids.join('|')].join('#');
+  }
+  function claveAlmacen(est) { return 'mogavel-pdf-recordatorio:' + (est && est.sessionId || ''); }
+  function cargarMemoria() {
+    try {
+      var est = leerEstado(); var raw = est && global.sessionStorage && global.sessionStorage.getItem(claveAlmacen(est));
+      var m = raw ? JSON.parse(raw) : null;
+      if (m && typeof m.firma === 'string') memoria = { firma: m.firma, respuestas: +m.respuestas || 0, ultimaMostrada: typeof m.ultimaMostrada === 'number' ? m.ultimaMostrada : -1 };
+    } catch (_) { /* sin almacenamiento: la memoria vive solo en esta página */ }
+  }
+  function guardarMemoria() {
+    try { var est = leerEstado(); if (est && global.sessionStorage) global.sessionStorage.setItem(claveAlmacen(est), JSON.stringify(memoria)); } catch (_) { /* opcional */ }
+  }
+  function marcarFirmaActual() {
+    try { var p = preparar(); if (p.ok) { memoria.firma = firmaDe(p.cuerpo); memoria.ultimaMostrada = memoria.respuestas; guardarMemoria(); } } catch (_) { /* opcional */ }
+  }
+  /** Llamar UNA vez por cada respuesta nueva del asistente (no al restaurar la conversación). Devuelve un nodo o null. */
+  function recordatorio() {
+    cargarMemoria();
+    memoria.respuestas += 1;
+    var nodo = null;
+    try {
+      var p = preparar();   // sin red: solo exige sesión, fechas de ida y vuelta y algo elegido
+      if (p.ok) {
+        var firma = firmaDe(p.cuerpo);
+        var distinta = firma !== memoria.firma;
+        var espera = memoria.ultimaMostrada < 0 || memoria.respuestas - memoria.ultimaMostrada >= RECORDATORIO_CADA_RESPUESTAS;
+        if (distinta && espera) {
+          estilo();
+          nodo = el('p', 'mpdf-recordatorio', RECORDATORIO_TEXTO); nodo.setAttribute('role', 'note');
+          memoria.firma = firma; memoria.ultimaMostrada = memoria.respuestas;
+        }
+      }
+    } catch (_) { nodo = null; }
+    guardarMemoria();
+    return nodo;
+  }
+  function reiniciarRecordatorio() { memoria = { firma: '', respuestas: 0, ultimaMostrada: -1 }; }
+
+  global.MogavelPdf = { recordatorio: recordatorio, reiniciarRecordatorio: reiniciarRecordatorio, RECORDATORIO_TEXTO: RECORDATORIO_TEXTO, preparar: preparar, generar: generar, generarEn: generarEn, tarjeta: tarjeta, bloqueFinal: bloqueFinal, entradaChat: entradaChat, CADUCIDAD_MS: CADUCIDAD_MS };
 })(typeof window !== 'undefined' ? window : globalThis);

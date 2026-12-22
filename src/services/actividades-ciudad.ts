@@ -292,6 +292,11 @@ const NOMBRE_ES_ACTIVIDADES: Array<{ es: string; nombres: string[] }> = [
   { es: 'Dublín', nombres: ['dublin', 'dublín'] },
   { es: 'Kiev', nombres: ['kyiv', 'kiev'] },
   { es: 'Reikiavik', nombres: ['reykjavik', 'reikiavik'] },
+  // India: nombres que Civitatis usa en español (/es/india/ lista bombay, calcuta, cochin y bangalore; verificado el 21-dic-2026).
+  { es: 'Bombay', nombres: ['mumbai', 'bombay', 'bombai'] },
+  { es: 'Calcuta', nombres: ['kolkata', 'calcutta', 'calcuta'] },
+  { es: 'Cochin', nombres: ['kochi', 'cochin'] },
+  { es: 'Bangalore', nombres: ['bengaluru', 'bangalore'] },
 ];
 
 /** Nombre español adicional (si la tabla lo conoce) para el destino escrito, o null. */
@@ -319,7 +324,11 @@ export function consultasActividadesParaDestino(destino: string): string[] {
     });
   }
   const ingles = consultaProveedorParaCiudad(limpio);
-  return ingles && ingles !== limpio ? [limpio, ingles] : [limpio];
+  const esTabla = nombreEspanolActividades(limpio);
+  const base = ingles && ingles !== limpio ? [limpio, ingles] : [limpio];
+  // Nombre español de la tabla (p. ej. «Cochin» para «Kochi», que el catálogo no resuelve): se añade sin duplicar.
+  const k = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return esTabla && !base.some((n) => k(n) === k(esTabla)) ? [...base, esTabla] : base;
 }
 
 /**

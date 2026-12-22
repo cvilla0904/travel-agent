@@ -290,7 +290,21 @@
     if (conv && conv.enlazarTexto) conv.enlazarTexto(document, padre, linea); else padre.appendChild(document.createTextNode(linea));
   }
 
+  var restaurandoConversacion = false;
+  /** Pinta la respuesta del asistente y, solo en respuestas nuevas (no al recargar), el recordatorio discreto del PDF. */
   function pintarAgente(texto, info) {
+    var d = pintarAgenteBase(texto, info);
+    if (restaurandoConversacion || !d || !global.MogavelPdf || !global.MogavelPdf.recordatorio) return d;
+    try {
+      var pideYa = info && info.documentos && info.documentos.some(function (x) { return x && x.tipo === 'pdf'; });
+      var r = global.MogavelPdf.recordatorio();
+      var cuerpo = d.querySelector && d.querySelector('.conv-cuerpo');
+      if (r && cuerpo && !pideYa) cuerpo.appendChild(r);
+    } catch (_) { /* sin recordatorio: no afecta a la respuesta */ }
+    return d;
+  }
+
+  function pintarAgenteBase(texto, info) {
     // Las menciones de actividades/alojamientos sin enlace se enlazan con la URL real del proveedor (nunca inventada).
     try {
       var est = global.MogavelEstado && global.MogavelEstado.leer();
@@ -620,6 +634,7 @@
     // Las pestañas se reconstruyen con los ÚLTIMOS datos guardados de cada tipo (estado.ultimos) y, para los mensajes de
     // versiones anteriores sin datos, con el markdown como antes. La conversación, en el orden en que ocurrió.
     if (estado.ultimos && global.MogavelDatos) aplicarRespuesta('', Object.assign({ version: 1, vuelos: [], hoteles: [], actividades: [] }, estado.ultimos));
+    restaurandoConversacion = true;
     estado.mensajes.forEach(function (m) {
       if (m.tipo === 'usuario') pintarUsuario(m.texto);
       else if (m.tipo === 'propuesta') pintarPropuesta(m.items);
@@ -628,6 +643,7 @@
         pintarAgente(m.texto, info);
       }
     });
+    restaurandoConversacion = false;
     var props = $('conversacion').querySelectorAll('.conv-propuesta');
     if (props.length) props[props.length - 1].id = 'mogavel-trip-review';
     ajustarPestanaVacia();

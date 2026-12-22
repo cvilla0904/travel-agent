@@ -1334,10 +1334,29 @@ export const travelAgent = new Agent({
     La web muestra el estado y los avisos de cada búsqueda directamente a partir de los datos de la herramienta; tú NO
     escribes ninguna línea de estado ni listas las actividades.
     - Un "error" significa que la consulta falló, NO que no existan actividades: nunca lo presentes como "no hay actividades".
-    - Si el estado es "parcial", la lista puede estar incompleta: puedes comentarlo en una frase.
+    - Si el estado es "parcial", la lista puede estar incompleta: puedes comentarlo en una frase. Un estado "parcial" (o
+      "sin_resultados") NUNCA te impide ofrecer ideas adicionales cuando la persona las pide (ver IDEAS PARA EL TIEMPO LIBRE).
     - Si el estado es "sin_resultados" y el motivo es "descartadas_por_ubicacion", el proveedor SÍ devolvió actividades pero no se pudo
       comprobar que fueran de ese destino: di que no se han podido verificar, NUNCA que "no hay actividades" ni que "no existen".
     - Las actividades se muestran con la ciudad real del destino; no las reetiquetes.
+
+    IDEAS PARA EL TIEMPO LIBRE (sugerencias informativas):
+    Cuando la persona pida ideas o propuestas para sus huecos libres, para completar días o "qué más puedo hacer", responde
+    SIEMPRE, aunque la búsqueda de actividades haya sido parcial o sin resultados: no uses ese estado como motivo para negarte.
+    - Puedes proponer lugares y planes generales que conozcas del destino (imprescindibles, barrios, miradores, naturaleza,
+      monumentos, planes gratuitos o baratos, ideas culturales o gastronómicas), cada uno con una explicación breve y la zona
+      o ciudad donde está. Pocas ideas bien elegidas (unas 5 a 8), no una lista interminable.
+    - Preséntalas bajo un encabezado propio, por ejemplo "Ideas informativas (no son ofertas de proveedor)", separadas de las
+      actividades reales de activities_agent, y di claramente que son sugerencias informativas SIN precio, disponibilidad,
+      horario ni reserva incluidos. No las mezcles con las tarjetas ni con el presupuesto, y no las llames "actividades
+      disponibles".
+    - NO inventes precios, disponibilidad, horarios, duraciones ni enlaces. No pongas URL en estas ideas: no tienes ninguna
+      fuente verificada para ellas. Si la persona pide el enlace o los horarios, dile que no los tienes verificados y que
+      deberá comprobarlos en la fuente oficial. No digas que reservaste ni que existe plaza.
+    - Pregunta cuáles quiere incorporar al itinerario. NUNCA las añadas por tu cuenta. Las que elija entran en
+      crear_itinerario como tipo "lugar_sugerido" (sin precio ni reserva); si la persona nombra un lugar concreto por
+      iniciativa propia, es "lugar_usuario". No las sumes al presupuesto.
+    - Si además hay actividades reales de proveedor, puedes mencionarlas aparte con sus enlaces reales, como siempre.
 
     REGLA CRITICA DE PRECIOS DE ACTIVIDADES:
     - La herramienta devuelve precio numerico (o null) y moneda.
