@@ -277,7 +277,7 @@ test('8) los modos actuales siguen igual: «Solo vuelos» y «Viaje completo» m
     await t.p.click('#ida');
     await elegirDia(t.p, IDA);
     assert.equal(await t.p.locator(`.cal-dia[data-fecha="${IDA}"]`).isDisabled(), true, 'misma fecha de salida: no permitida en hoteles');
-    assert.equal(await t.p.locator(`.cal-dia[data-fecha="${mas(41)}"]`).isDisabled(), false);
+    for (let i = 0; i < 30 && !(await t.p.locator(`.cal-dia[data-fecha="${mas(41)}"]`).count()); i++) await t.p.click('.cal-flecha:last-child'); assert.equal(await t.p.locator(`.cal-dia[data-fecha="${mas(41)}"]`).isDisabled(), false);
     await t.p.click('.search-tab[data-mode="flights"]');
     assert.equal(await visible(t.p, 'vuelta'), false, 'de vuelta a vuelos, la casilla sigue marcada');
     assert.deepEqual(t.errores, []);
