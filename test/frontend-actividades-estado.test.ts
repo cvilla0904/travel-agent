@@ -56,7 +56,7 @@ test('CASO REAL Bruselas (10× «Atracciones Paris»): el usuario ve «sin activ
   const salida = await buscarActividadesDestino({ destino: 'Brussels', tipos: [] }, async () => ejec(diez));
   const dom = await pintar(markdownDelAgente(salida));
   assert.equal(dom.estado, 'sin_resultados');
-  assert.match(dom.nota!, /Sin actividades verificadas para este destino\..*10 resultados.*Atracciones Paris/);
+  assert.match(dom.nota!, /Sin actividades verificadas para este destino\..*10 resultados.*ninguno se pudo verificar/);
   assert.equal(dom.tarjetas, 0);
   assert.doesNotMatch(dom.texto, /Paris \d/);
 });

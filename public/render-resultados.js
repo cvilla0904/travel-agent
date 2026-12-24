@@ -12,6 +12,19 @@ function escapeHtml(value) {
   }[char]));
 }
 
+/* Un enlace nunca muestra su URL como texto: si el modelo escribió [https://…](https://…) o una URL suelta, se muestra el proveedor. */
+function etiquetaDeEnlace(url) {
+  var host = '';
+  try { host = new URL(String(url)).hostname.replace(/^www\./, '').toLowerCase(); } catch (e) { return 'Ver oferta'; }
+  if (/booking\.com$/.test(host)) return 'Ver en Booking';
+  if (/expedia\./.test(host)) return 'Ver en Expedia';
+  if (/hotels\.com$/.test(host)) return 'Ver en Hotels.com';
+  if (/civitatis\.com$/.test(host)) return 'Ver en Civitatis';
+  if (/google\.[a-z.]+$/.test(host)) return 'Ver en Google';
+  return 'Ver oferta';
+}
+function esTextoDeUrl(t) { return /^\s*(https?:\/\/|www\.)\S+\s*$/i.test(String(t)) || String(t).length > 90 && !/\s/.test(String(t).trim()); }
+
 function linkifyText(value) {
   // Primero preservamos los enlaces Markdown que ya devuelve el agente.
   // Así evitamos convertir de nuevo la URL que está dentro de [texto](URL).
@@ -22,7 +35,7 @@ function linkifyText(value) {
       const index = placeholders.length;
       placeholders.push(
         '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer" class="result-link">' +
-        escapeHtml(label) +
+        escapeHtml(esTextoDeUrl(label) ? etiquetaDeEnlace(url) : label) +
         ' ↗</a>'
       );
       return '__MARKDOWN_LINK_' + index + '__';
@@ -35,7 +48,7 @@ function linkifyText(value) {
     /https?:\/\/[^\s<]+/g,
     function(url) {
       const cleanUrl = url.replace(/[),.;]+$/, '');
-      return '<a href="' + cleanUrl + '" target="_blank" rel="noopener noreferrer" class="result-link">Ver oferta ↗</a>';
+      return '<a href="' + cleanUrl + '" target="_blank" rel="noopener noreferrer" class="result-link">' + etiquetaDeEnlace(cleanUrl.replace(/&amp;/g, '&')) + ' ↗</a>';
     }
   );
 

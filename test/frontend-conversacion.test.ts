@@ -217,10 +217,13 @@ test('conversación: el mensaje del usuario aparece al enviarlo (antes de que re
     await t.p.waitForSelector('#conversacion .conv-agente');
     assert.deepEqual(await orden(t.p), ['conv-propuesta', 'conv-usuario', 'conv-agente']);
     // Pulsar «continuar» otra vez con la misma selección no añade otra propuesta.
+    if (await t.p.locator('#mogavel-trip-builder.mtb-collapsed').count()) await t.p.click('#mogavel-trip-builder .mtb-close');
     await t.p.click('#mogavel-trip-builder .mtb-continue');
     assert.equal(await t.p.locator('#conversacion .conv-propuesta').count(), 1);
     // Si cambia la selección, se añade una propuesta nueva AL FINAL (cronología) y la anterior se conserva.
     await t.p.click('#tab-actividades'); await t.p.click('#panel-actividades .activity-card:nth-of-type(2) .mtb-select');
+    // Tras la primera propuesta el panel queda plegado (Fase 4): se despliega para volver a continuar.
+    if (await t.p.locator('#mogavel-trip-builder.mtb-collapsed').count()) await t.p.click('#mogavel-trip-builder .mtb-close');
     await t.p.click('#mogavel-trip-builder .mtb-continue');
     assert.deepEqual(await orden(t.p), ['conv-propuesta', 'conv-usuario', 'conv-agente', 'conv-propuesta']);
     assert.equal(await t.p.locator('#mogavel-trip-review').count(), 1, 'un solo id');
@@ -249,7 +252,7 @@ test('render: presupuesto destacado y desglosado (cerrado / desde / gratis / pen
     assert.equal(await t.p.locator('.cv-itinerario .cv-item.cv-elegida').count(), 1);
     assert.match(await t.p.innerText('.cv-itinerario .cv-elegida'), /Coliseo, Foro y Palatino[\s\S]*Elegida por ti/);
     assert.equal(await t.p.locator('.cv-itinerario .cv-item.cv-adicional').count(), 2);
-    assert.match(await t.p.innerText('.cv-itinerario .cv-adicional'), /Propuesta adicional/);
+    assert.match(await t.p.innerText('.cv-itinerario .cv-adicional'), /Sugerida · pendiente de elegir/);
     // Complementarias y gastronomía
     assert.match(await t.p.innerText('.cv-complementarias'), /flamenco[\s\S]*45 €/);
     assert.match(await t.p.innerText('.cv-gastronomia'), /Trattoria da Enzo[\s\S]*cocina romana/);
@@ -327,7 +330,7 @@ for (const [nombre, viewport] of [['móvil', { width: 390, height: 844 }], ['esc
   });
 }
 
-test('móvil estrecho (320–414 px): la portada con el indicador no desborda y el botón «Crear cuenta» sigue visible', { skip: omitir }, async () => {
+test('móvil estrecho (320–414 px): la portada con el indicador no desborda y el botón «Planificar viaje» y el menú siguen visibles', { skip: omitir }, async () => {
   for (const w of [320, 360, 375, 414]) {
     const t = await preparar({ viewport: { width: w, height: 700 } });
     try {
@@ -337,7 +340,9 @@ test('móvil estrecho (320–414 px): la portada con el indicador no desborda y 
       const [sw, cw] = await t.p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
       assert.ok(sw <= cw, `a ${w}px desborda: ${sw} > ${cw}`);
       const login = await t.p.locator('header .login').boundingBox();
-      assert.ok(login && login.x + login.width <= w, `a ${w}px «Crear cuenta» queda fuera`);
+      assert.ok(login && login.x >= 0 && login.x + login.width <= w, `a ${w}px «Planificar viaje» queda fuera`);
+      const menu = await t.p.locator('header .nav-menu summary').boundingBox();
+      assert.ok(menu && menu.x >= 0 && menu.x + menu.width <= login.x, `a ${w}px el menú queda fuera o se solapa con el botón`);
     } finally { await t.cerrar(); }
   }
 });
