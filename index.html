@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f7f8fa">
-  <title>Travel Agent — Tu agente de viajes personal</title>
+  <meta name="theme-color" content="#f7f8fa"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png"><link rel="apple-touch-icon" href="/brand/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><meta property="og:site_name" content="Mogavel"><meta property="og:type" content="website">
+  <meta name="description" content="Cuéntame qué te apetece vivir. Mogavel te ayuda a crear un viaje a tu medida con opciones reales y experiencias que encajan contigo.">
+  <title>Mogavel — Viajes que se viven a tu manera</title>
   <style>
     :root{--navy:#142b48;--navy2:#203d60;--ink:#1e2c3d;--muted:#697789;--line:#e6eaf0;--blue:#eaf2f8;--sand:#f5efe5;--white:#fff;--shadow:0 16px 48px rgba(22,42,67,.09)}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f7f8fa;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}a{color:inherit;text-decoration:none}.wrap{width:min(1160px,calc(100% - 48px));margin:auto}
     header{height:78px;display:flex;align-items:center;border-bottom:1px solid rgba(20,43,72,.07);background:rgba(247,248,250,.92)}.nav{display:flex;align-items:center;justify-content:space-between;gap:28px}.brand{display:flex;align-items:center;gap:11px;font-weight:750;font-size:18px;color:var(--navy);letter-spacing:-.4px}.brand-mark{width:36px;height:36px;border-radius:12px;background:var(--navy);display:grid;place-items:center;color:white;font-size:18px}.nav-links{display:flex;gap:32px;color:#596779;font-size:14px}.nav-links a:hover{color:var(--navy)}.login{border:1px solid #d8dee6;background:white;color:var(--navy);padding:11px 18px;border-radius:999px;font-size:14px;font-weight:650}
-    .hero{padding:68px 0 46px;text-align:left}.hero-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(390px,.9fr);gap:48px;align-items:start}.hero-copy{padding-top:18px}.eyebrow{display:inline-flex;align-items:center;gap:8px;color:#52708c;background:#edf3f7;padding:8px 13px;border-radius:99px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.eyebrow i{width:7px;height:7px;background:#86a991;border-radius:50%}.hero h1{max-width:680px;margin:22px 0 14px;color:var(--navy);font-family:Georgia,"Times New Roman",serif;font-weight:500;font-size:clamp(42px,6vw,66px);line-height:1.06;letter-spacing:-1.7px}.hero>p{max-width:650px;margin:0;color:var(--muted);font-size:17px;line-height:1.7}
+    .hero{padding:54px 0 42px;text-align:left}.hero-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(270px,.72fr);gap:34px;align-items:center}.hero-copy{padding-top:10px;min-width:0}.eyebrow{display:inline-flex;align-items:center;gap:8px;color:#52708c;background:#edf3f7;padding:8px 13px;border-radius:99px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.eyebrow i{width:7px;height:7px;background:#86a991;border-radius:50%}.hero h1{max-width:680px;margin:22px 0 14px;color:var(--navy);font-family:Georgia,"Times New Roman",serif;font-weight:500;font-size:clamp(42px,6vw,66px);line-height:1.06;letter-spacing:-1.7px}.hero>p{max-width:650px;margin:0;color:var(--muted);font-size:17px;line-height:1.7}
     .planner{max-width:none;margin:34px 0 0;text-align:left;background:white;border:1px solid #e9edf1;border-radius:23px;padding:24px;box-shadow:var(--shadow)}.planner-top{display:flex;gap:13px;align-items:flex-start}.planner-icon{flex:0 0 40px;width:40px;height:40px;display:grid;place-items:center;background:#edf3f7;border-radius:13px;color:var(--navy);font-size:19px}.planner textarea{width:100%;min-height:98px;resize:vertical;border:0;outline:0;font:inherit;font-size:16px;color:var(--ink);line-height:1.6}.planner textarea::placeholder{color:#9aa5b2}.planner-bottom{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-top:16px;border-top:1px solid #edf0f3}.planner-hint{color:#8a96a5;font-size:12px}.primary{width:auto;margin:0;border:0;background:var(--navy);color:white;border-radius:12px;padding:14px 20px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:background .2s,transform .2s}.primary:hover{background:var(--navy2);transform:translateY(-1px)}.quick-label{margin:23px 0 12px;color:#7b8794;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}.examples{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:9px}.example{cursor:pointer;border:1px solid #e1e6eb;border-radius:99px;padding:10px 14px;background:white;color:#586779;font:inherit;font-size:12px;transition:.2s}.example:hover{border-color:#9eb1c5;color:var(--navy);background:#f3f7fa}
     .trip-details{margin-top:15px;border-top:1px solid #edf0f3;padding-top:13px;color:#627185;font-size:13px}.trip-details summary{cursor:pointer;font-weight:650;color:#52667b}.detail-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:15px}.detail-grid label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:650}.detail-grid input{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:13px;color:var(--ink)}.preferences{margin-top:15px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}.preferences>span{font-weight:650}.preferences label{display:flex;align-items:center;gap:5px;font-weight:400}
     #results{display:none;max-width:none;margin:24px 0 0;padding:24px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 24px rgba(22,42,67,.05);white-space:pre-wrap;line-height:1.7}.loading{color:#718093}
@@ -18,19 +19,19 @@
     .flight-card:before{counter-increment:flight;content:counter(flight);position:absolute;left:0;top:0;bottom:0;width:4px;background:#8aabbc;display:grid;place-items:center}
     .flight-card:hover{border-color:#b9ccd8;box-shadow:0 10px 26px rgba(22,42,67,.09);transform:translateY(-2px)}
     .flight-main{min-width:0}.flight-airline{display:flex;align-items:center;gap:9px;color:var(--navy);font-weight:800;font-size:14px;letter-spacing:-.1px}.flight-airline:before{content:"✈";display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:#edf4f7;color:#416a80;font-size:13px}
-    .flight-detail{margin-top:8px;color:#68798b;font-size:12px;line-height:1.55}.flight-price{white-space:nowrap;text-align:right;color:var(--navy);font-weight:850;font-size:20px;letter-spacing:-.3px}.flight-price small{display:block;margin-top:3px;color:#8a96a5;font-size:10px;font-weight:600;letter-spacing:.02em}.result-text{white-space:pre-wrap;line-height:1.65;color:#53677d}.result-link{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:#315f75;text-decoration:none;font-weight:750}.result-link:hover{text-decoration:underline}.flight-no-link{font-size:11px;color:#8a96a4}
+    .flight-detail{margin-top:8px;color:#68798b;font-size:12px;line-height:1.55}.flight-itinerary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:13px}.flight-leg{padding:11px 12px;border:1px solid #e8edf1;border-radius:12px;background:#fff}.flight-leg-label{display:block;margin-bottom:7px;color:#8491a0;font-size:9px;font-weight:800;letter-spacing:.12em}.flight-leg-route{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--navy);font-size:12px;font-weight:750}.flight-route-arrow{color:#9ba8b5}.flight-leg-meta,.flight-extra{margin-top:7px;color:#718093;font-size:11px;line-height:1.5}.flight-carrier{display:inline-flex;margin-right:5px;padding:4px 7px;border-radius:7px;background:#edf4f7;font-size:12px}.flight-price{white-space:nowrap;text-align:right;color:var(--navy);font-weight:850;font-size:20px;letter-spacing:-.3px}.flight-price small{display:block;margin-top:3px;color:#8a96a5;font-size:10px;font-weight:600;letter-spacing:.02em}.result-text{white-space:pre-wrap;line-height:1.65;color:#53677d}.result-link{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:#315f75;text-decoration:none;font-weight:750}.result-link:hover{text-decoration:underline}.flight-no-link{font-size:11px;color:#8a96a4}
     .flight-select{border:0;background:var(--navy);color:white;border-radius:11px;padding:11px 15px;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap;box-shadow:0 4px 10px rgba(20,43,72,.12)}.flight-select:hover{background:var(--navy2)}
-    @media(max-width:850px){.flight-card{grid-template-columns:minmax(0,1fr) auto}.flight-card .flight-select{grid-column:2;grid-row:1 / span 2}}
-    @media(max-width:600px){.flight-card{display:flex;align-items:flex-start;flex-direction:column}.flight-price{text-align:left}.flight-select{width:100%}.hotel-card{align-items:flex-start}.hotel-card:before{margin-top:1px}.hotel-link{align-self:center}}
+    @media(max-width:850px){.hotel-category-grid{grid-template-columns:1fr}.flight-card{grid-template-columns:minmax(0,1fr) auto}.flight-card .flight-select{grid-column:2;grid-row:1 / span 2}.flight-itinerary{grid-template-columns:1fr}}
+    @media(max-width:600px){.flight-card{display:flex;align-items:stretch;flex-direction:column}.flight-price{text-align:left}.flight-select{width:100%}.flight-itinerary{grid-template-columns:1fr}.hotel-card{align-items:flex-start}.hotel-card:before{margin-top:1px}.hotel-link{align-self:center}}
     .benefits{padding:29px 0;border-top:1px solid #e9edf1;border-bottom:1px solid #e9edf1;background:white}.benefit-row{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}.benefit{display:flex;align-items:center;justify-content:center;gap:11px;color:#405267;font-size:13px;font-weight:650}.benefit-icon{width:35px;height:35px;display:grid;place-items:center;border-radius:11px;background:#f0f4f6;font-size:16px}
     section.content{padding:82px 0}.section-head{display:flex;justify-content:space-between;align-items:end;margin-bottom:26px;gap:20px}.section-head h2{margin:0;color:var(--navy);font-family:Georgia,"Times New Roman",serif;font-size:38px;font-weight:500;letter-spacing:-.7px}.section-head p{margin:0;color:var(--muted);font-size:14px}.destinations{display:grid;grid-template-columns:repeat(4,1fr);gap:17px}.destination{height:290px;position:relative;overflow:hidden;border-radius:19px;background:#d9e2e8;box-shadow:0 8px 22px rgba(23,43,65,.1)}.destination img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .45s}.destination:hover img{transform:scale(1.05)}.destination:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,rgba(9,25,43,.72))}.destination-copy{position:absolute;z-index:1;bottom:20px;left:19px;color:white}.destination-copy small{display:block;margin-bottom:5px;opacity:.82;font-size:11px;letter-spacing:.08em;text-transform:uppercase}.destination-copy strong{font-family:Georgia,"Times New Roman",serif;font-size:25px;font-weight:500}
     .how{background:#eef3f6}.how-inner{display:grid;grid-template-columns:.8fr 1.2fr;gap:55px;align-items:start}.how-title h2{margin:0 0 14px;color:var(--navy);font-family:Georgia,"Times New Roman",serif;font-size:40px;font-weight:500}.how-title p{color:var(--muted);line-height:1.7;margin:0}.steps{display:grid;grid-template-columns:repeat(2,1fr);gap:24px 28px}.step{display:flex;gap:14px}.step-num{width:36px;height:36px;flex:0 0 36px;border-radius:12px;background:white;color:var(--navy);display:grid;place-items:center;font-size:13px;font-weight:750;box-shadow:0 3px 10px rgba(20,43,72,.06)}.step h3{margin:2px 0 6px;color:var(--navy);font-size:15px}.step p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
 
-    .how-panel{position:relative;overflow:hidden;min-height:0;padding:30px 28px;border-radius:28px;background:linear-gradient(180deg,#eef7fb 0%,#f2f7f4 100%);border:1px solid #e0ebef;box-shadow:var(--shadow)}
+    .how-panel{position:relative;overflow:hidden;min-height:0;padding:24px 22px 18px;border-radius:26px;background:linear-gradient(180deg,#eef7fb 0%,#f2f7f4 100%);border:1px solid #e0ebef;box-shadow:var(--shadow)}
     .how-panel:before{content:"";position:absolute;width:300px;height:300px;right:-125px;top:-95px;border-radius:50%;background:rgba(255,255,255,.72)}
     .how-badge{position:relative;z-index:4;display:inline-flex;padding:8px 13px;border-radius:99px;background:#f8dca9;color:#754616;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
-    .how-panel h2{position:relative;z-index:4;max-width:500px;margin:16px 0 7px;color:var(--navy);font-family:Georgia,"Times New Roman",serif;font-size:33px;line-height:1.08;font-weight:500;letter-spacing:-.8px}.how-panel>p{position:relative;z-index:4;margin:0;color:#60758c;font-size:14px;line-height:1.55}
-    .illustration-wrap{position:relative;z-index:3;height:478px;margin-top:14px;border-radius:24px;background:linear-gradient(180deg,#f8fcfd 0%,#edf6f4 100%);border:1px solid rgba(255,255,255,.95);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(220,234,239,.35)}.illustration-wrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;display:block}
+    .how-panel h2{position:relative;z-index:4;max-width:500px;margin:13px 0 7px;color:var(--navy);font-family:Georgia,"Times New Roman",serif;font-size:clamp(22px,2.2vw,29px);line-height:1.1;font-weight:500;letter-spacing:-.6px}.how-panel>p{position:relative;z-index:4;margin:0;color:#60758c;font-size:14px;line-height:1.55}
+    .illustration-wrap{position:relative;z-index:3;height:350px;margin-top:12px;border-radius:20px;background:linear-gradient(180deg,#f8fcfd 0%,#edf6f4 100%);border:1px solid rgba(255,255,255,.95);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(220,234,239,.35)}.illustration-wrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;display:block}
     .flow-card{position:absolute;z-index:5;width:143px;padding:10px 12px;border-radius:15px;background:rgba(255,255,255,.93);border:1px solid rgba(224,234,239,.95);box-shadow:0 9px 22px rgba(20,43,72,.09);backdrop-filter:blur(4px)}.flow-card strong{display:block;color:var(--navy);font-size:11px}.flow-card span{display:block;margin-top:3px;color:#738397;font-size:9px;line-height:1.35}.flow-card:after{content:"";position:absolute;top:22px;width:24px;height:1px;background:#bcd1dc}.flow-card.c1{left:10px;top:38px}.flow-card.c1:after,.flow-card.c3:after{right:-24px}.flow-card.c2{right:10px;top:174px}.flow-card.c2:after,.flow-card.c4:after{left:-24px}.flow-card.c3{left:10px;top:308px}.flow-card.c4{right:10px;top:410px}
     .flow-number{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:6px;border-radius:50%;color:#fff;font-size:8px;font-weight:800;vertical-align:middle}.c1 .flow-number{background:#4e9bc8}.c2 .flow-number{background:#54a982}.c3 .flow-number{background:#f1aa49}.c4 .flow-number{background:#8663b5}
     
@@ -38,88 +39,645 @@
     .trip-summary{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(150px,.7fr));gap:10px;margin-bottom:24px;padding:18px;background:linear-gradient(135deg,#f7fafc 0%,#eef5f8 100%);border:1px solid #dfe8ee;border-radius:20px;box-shadow:0 9px 24px rgba(22,42,67,.06)}
     .trip-route{padding:4px 6px}.trip-kicker{display:block;margin-bottom:7px;color:#8090a0;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.trip-route strong{display:block;color:var(--navy);font-size:22px;letter-spacing:-.4px}.trip-route strong:before{content:"📍";margin-right:8px;font-size:18px}.trip-meta{display:flex;align-items:center;gap:10px;padding:11px 13px;background:rgba(255,255,255,.78);border:1px solid rgba(214,225,232,.9);border-radius:13px}.trip-meta-icon{width:30px;height:30px;display:grid;place-items:center;flex:0 0 30px;border-radius:10px;background:#e7f0f4;color:#315873;font-size:13px}.trip-meta span{display:block;color:#8491a0;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}.trip-meta strong{display:block;margin-top:3px;color:#52677c;font-size:12px;font-weight:700}
     .result-section-title{display:flex;align-items:center;gap:10px;margin:0 0 14px;color:var(--navy);font-size:18px;letter-spacing:-.2px}.result-section-title:before{content:"";display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:11px;background:#edf4f7;font-size:16px}.result-section-title:after{content:"";flex:1;height:1px;background:#edf0f3}.result-section-title.flights:before{content:"✈️"}.result-section-title.hotels:before{content:"🏨"}.result-section-title.activities:before{content:"🎟️"}.result-section-title.adventure:before{content:"🧭"}
-    .hotel-results{margin-top:16px;display:grid;grid-template-columns:1fr;gap:13px}.hotel-card{position:relative;display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:16px;padding:18px 20px 18px 16px;border:1px solid #dfe7ec;border-radius:19px;background:linear-gradient(135deg,#fff 0%,#f8fbfc 100%);box-shadow:0 7px 20px rgba(22,42,67,.055);transition:transform .2s,box-shadow .2s,border-color .2s;overflow:hidden}.hotel-card:before{content:"🏨";display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#e8f2f5,#f1f5ec);border:1px solid #dbe8e9;color:#496879;font-size:19px;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}.hotel-card:hover{border-color:#afc5d1;box-shadow:0 12px 28px rgba(22,42,67,.09);transform:translateY(-2px)}.hotel-main{min-width:0;flex:1}.hotel-link,.activity-link{flex-shrink:0}.hotel-name{color:var(--navy);font-weight:800;font-size:14px;letter-spacing:-.1px}.hotel-detail{margin-top:6px;color:#718093;font-size:12px;line-height:1.55}.hotel-link{white-space:nowrap;padding:9px 12px;border:1px solid #d5e1e7;border-radius:11px;background:#fff;color:#315f75}.hotel-link:hover{text-decoration:none;background:#eef5f7}.hotel-no-link{font-size:11px;color:#8a96a4}
-    .search-note{margin-top:16px;color:#8995a3;font-size:11px;line-height:1.5}.empty-flight{display:flex;align-items:center;gap:13px;margin:0 0 6px;padding:14px 16px;border:1px solid #e5eaee;border-radius:15px;background:#fafcfd;color:#718093}.empty-flight-icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:#edf4f7;font-size:18px}.empty-flight strong{display:block;color:var(--navy);font-size:13px}.empty-flight span:last-child{display:block;margin-top:3px;font-size:11px}.activity-results{margin-top:16px;display:grid;grid-template-columns:1fr;gap:13px}.activity-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:16px;padding:18px 20px 18px 16px;border:1px solid #e1e7ec;border-radius:19px;background:linear-gradient(135deg,#fff 0%,#fbfaf7 100%);box-shadow:0 7px 20px rgba(22,42,67,.05);transition:.2s}.activity-card:before{content:"🎟️";display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#fff0d9,#f5edf9);border:1px solid #eee1d2;color:#9b6a35;font-size:18px}.activity-card.adventure:before{content:"🧭"}.activity-card:hover{border-color:#c9b9a4;box-shadow:0 12px 28px rgba(22,42,67,.08);transform:translateY(-2px)}.activity-main{min-width:0;flex:1}.activity-name{color:var(--navy);font-weight:800;font-size:14px}.activity-detail{margin-top:5px;color:#718093;font-size:12px;line-height:1.5}.activity-link{white-space:nowrap;padding:9px 12px;border:1px solid #ddd7ce;border-radius:11px;background:#fff;color:#765735}.activity-link:hover{text-decoration:none;background:#f8f3eb}
+    .hotel-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}.hotel-category{min-width:0}.hotel-category-title{margin:0 0 12px;color:var(--navy);font-size:15px;font-weight:750}.hotel-offers{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.hotel-offer-link{font-size:11px;color:#315f75;background:#f2f6f8;border:1px solid #dce7ec;border-radius:8px;padding:5px 8px}.hotel-results{margin-top:16px;display:grid;grid-template-columns:1fr;gap:13px}.hotel-card{position:relative;display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:16px;padding:18px 20px 18px 16px;border:1px solid #dfe7ec;border-radius:19px;background:linear-gradient(135deg,#fff 0%,#f8fbfc 100%);box-shadow:0 7px 20px rgba(22,42,67,.055);transition:transform .2s,box-shadow .2s,border-color .2s;overflow:hidden}.hotel-card:before{content:"🏨";display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#e8f2f5,#f1f5ec);border:1px solid #dbe8e9;color:#496879;font-size:19px;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}.hotel-card:hover{border-color:#afc5d1;box-shadow:0 12px 28px rgba(22,42,67,.09);transform:translateY(-2px)}.hotel-main{min-width:0;flex:1}.hotel-link,.activity-link{flex-shrink:0}.hotel-name{color:var(--navy);font-weight:800;font-size:14px;letter-spacing:-.1px}.hotel-detail{margin-top:6px;color:#718093;font-size:12px;line-height:1.55}.hotel-link{white-space:nowrap;padding:9px 12px;border:1px solid #d5e1e7;border-radius:11px;background:#fff;color:#315f75}.hotel-link:hover{text-decoration:none;background:#eef5f7}.hotel-no-link{font-size:11px;color:#8a96a4}
+    .search-note{margin-top:16px;color:#8995a3;font-size:11px;line-height:1.5}.empty-flight{display:flex;align-items:center;gap:13px;margin:0 0 6px;padding:14px 16px;border:1px solid #e5eaee;border-radius:15px;background:#fafcfd;color:#718093}.empty-flight-icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:#edf4f7;font-size:18px}.empty-flight strong{display:block;color:var(--navy);font-size:13px}.empty-flight span:last-child{display:block;margin-top:3px;font-size:11px}.activity-results{margin-top:16px;display:grid;grid-template-columns:1fr;gap:13px}.activity-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:16px;padding:18px 20px 18px 16px;border:1px solid #e1e7ec;border-radius:19px;background:linear-gradient(135deg,#fff 0%,#fbfaf7 100%);box-shadow:0 7px 20px rgba(22,42,67,.05);transition:.2s}.activity-card:before{content:"🎟️";display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#fff0d9,#f5edf9);border:1px solid #eee1d2;color:#9b6a35;font-size:18px}.activity-card.adventure:before{content:"🧭"}.activity-card:hover{border-color:#c9b9a4;box-shadow:0 12px 28px rgba(22,42,67,.08);transform:translateY(-2px)}.activity-main{min-width:0;flex:1}.activity-price-badge{justify-self:end;align-self:center;padding:12px 15px;border-radius:13px;background:#fff5e8;border:1px solid #f0d5ae;color:#8a5317;font-weight:900;font-size:15px;letter-spacing:.35px;white-space:nowrap}.activity-price-badge.free{background:#e5f6e9;border:1px solid #a8dcb6;color:#176534;font-size:19px;box-shadow:0 3px 12px #17653412}.activity-price-badge.from{background:#eaf2f8;border-color:#c6d8e8;color:#20486c}.activity-price-badge.unknown{background:#f4f5f7;border-color:#e1e5e9;color:#65758a;font-size:11px;letter-spacing:0}.activity-card.is-free{border:1.5px solid #a8dcb6;background:linear-gradient(135deg,#fff 0%,#f2fbf4 100%);box-shadow:0 8px 24px #1765340d}.activity-name{color:var(--navy);font-weight:800;font-size:14px}.activity-detail{margin-top:5px;color:#718093;font-size:12px;line-height:1.5}.activity-link{grid-column:1/-1;justify-self:end;align-self:center;white-space:nowrap;padding:10px 15px;border:1px solid #ddd7ce;border-radius:11px;background:#fff;color:#765735;font-weight:800;min-height:42px;display:inline-flex;align-items:center;justify-content:center}.activity-link:hover{text-decoration:none;background:#f8f3eb}.activity-card.is-paid{border-color:#c6d8e8;background:linear-gradient(135deg,#fff 0%,#f5f9fc 100%)}.activity-card .activity-price-badge{min-width:120px;text-align:center}.activity-card .activity-main{grid-column:2;grid-row:1}.activity-card:before{grid-column:1;grid-row:1}.activity-card .activity-price-badge{grid-column:3;grid-row:1}.activity-card .activity-link{grid-row:2}
     .chat-box{display:none;max-width:none;margin:22px 0 0;padding:25px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}.chat-box h2{margin:0;color:var(--navy);font:500 24px Georgia,"Times New Roman",serif}.chat-box>p{margin:9px 0 17px;color:var(--muted);font-size:14px;line-height:1.55}.chat-input{display:flex;gap:12px;align-items:stretch}.chat-input textarea{flex:1;min-height:62px;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:13px;font:inherit;font-size:14px}.send-button{margin:0;width:130px;flex-shrink:0}
     footer{padding:28px 0;color:#8290a0;font-size:12px;border-top:1px solid #e7ebef}.footer-inner{display:flex;justify-content:space-between;align-items:center}.footer-brand{font-weight:700;color:var(--navy)}
     @media(max-width:850px){.nav-links{gap:17px}.hero-layout{grid-template-columns:1fr}.how-panel{min-height:0}.hero-copy{padding-top:0}.destinations{grid-template-columns:repeat(2,1fr)}.destination{height:270px}.how-inner{grid-template-columns:1fr;gap:30px}}
     @media(max-width:600px){.wrap{width:min(100% - 32px,1160px)}header{height:68px}.nav{gap:12px}.brand{font-size:16px}.brand-mark{width:33px;height:33px}.nav-links{display:none}.login{padding:9px 12px;font-size:12px}.hero{padding:54px 0 35px}.hero h1{font-size:43px;letter-spacing:-1px}.hero>p{font-size:15px}.planner{padding:17px;margin-top:26px;border-radius:18px}.planner-icon{display:none}.planner textarea{min-height:112px;font-size:15px}.planner-bottom{align-items:stretch;flex-direction:column}.planner-hint{text-align:center}.primary{width:100%}.example{font-size:11px;padding:9px 12px}.benefit-row{grid-template-columns:repeat(2,1fr);gap:19px 7px}.benefit{justify-content:flex-start;font-size:11px}.benefit-icon{width:31px;height:31px;flex:0 0 31px}.content{padding:58px 0!important}.how-panel{padding:24px 18px}.how-panel h2{font-size:30px}.illustration-wrap{height:440px}.flow-card{width:108px;padding:8px 9px}.flow-card span{font-size:8px}.trip-brief{grid-template-columns:repeat(2,1fr)}.how-step{grid-template-columns:42px 1fr;padding:14px}.hero-layout{gap:30px}.section-head{display:block}.section-head h2,.how-title h2{font-size:32px}.section-head p{margin-top:9px}.destinations{gap:11px}.destination{height:205px;border-radius:15px}.destination-copy{left:13px;bottom:14px}.destination-copy strong{font-size:20px}.steps{grid-template-columns:1fr;gap:20px}.detail-grid{grid-template-columns:1fr}.chat-box{padding:19px}.chat-input{flex-direction:column}.send-button{width:100%}.footer-inner{gap:12px;flex-direction:column;align-items:flex-start}}
+  
+    /* Mogavel: autocomplete de ciudades */
+    .city-autocomplete{position:relative;width:100%;min-width:0}
+    .city-autocomplete input{width:100%}
+    .city-suggestions{display:none;position:absolute;z-index:30;top:calc(100% + 5px);left:0;right:0;max-height:260px;overflow:auto;background:#fff;border:1px solid #dfe6ec;border-radius:13px;box-shadow:0 14px 32px rgba(20,43,72,.16);padding:5px}
+    .city-suggestions.is-open{display:block}
+    .city-suggestion{display:flex;width:100%;gap:11px;align-items:center;padding:10px;border:0;border-radius:9px;background:transparent;text-align:left;cursor:pointer;color:var(--ink);font:inherit}
+    .city-suggestion:hover,.city-suggestion[aria-selected="true"]{background:#edf3f0}
+    .city-suggestion-icon{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:9px;background:#f0f3f5;color:var(--navy)}
+    .city-suggestion-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}
+    .city-suggestion-copy strong{font-size:13px;font-weight:700}
+    .city-suggestion-copy small{font-size:11px;color:var(--muted)}
+    .city-suggestion-code{font-size:10px;color:var(--muted)}
+    .city-suggestion-empty{padding:12px;color:var(--muted);font-size:12px;line-height:1.5}
+    .footer-inner{flex-wrap:wrap;gap:18px}
+    .footer-links{display:flex;flex-wrap:wrap;gap:16px;margin-left:auto}
+    .footer-links a{font-size:12px;color:var(--muted)}
+    .footer-links a:hover{color:var(--navy);text-decoration:underline}
+    .footer-atribucion{margin-top:14px;font-size:11px;line-height:1.5;color:#8290a0}.footer-atribucion a{color:inherit;text-decoration:underline}.footer-atribucion a:hover{color:var(--navy)}
+    @media(max-width:700px){.footer-links{width:100%;margin-left:0;gap:12px 16px}.city-suggestions{max-height:220px}}
+
+  
+    @media(max-width:900px){
+      .hero-layout{grid-template-columns:minmax(0,1.1fr) minmax(240px,.8fr);gap:22px}
+      .how-panel{padding:20px 16px 16px}
+      .illustration-wrap{height:300px}
+      .how-panel h2{font-size:24px}
+    }
+    @media(max-width:700px){
+      .hero{padding:36px 0 30px}
+      .hero-layout{grid-template-columns:1fr;gap:24px}
+      .hero-copy{padding-top:0}
+      .how-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,.65fr);column-gap:14px;align-items:center;padding:18px}
+      .how-badge{grid-column:1 / -1;justify-self:start}
+      .how-panel h2{font-size:22px;margin:12px 0 6px}
+      .how-panel>p{font-size:12px}
+      .illustration-wrap{grid-column:2;grid-row:2 / span 2;height:190px;margin:0}
+      .how-decoration{display:none}
+    }
+    @media(max-width:440px){
+      .how-panel{grid-template-columns:1fr}
+      .illustration-wrap{grid-column:1;grid-row:auto;height:230px;margin-top:10px}
+      .how-panel h2{font-size:23px}
+    }
+\n  
+    /* Mogavel: ajuste del último boceto editorial (compacto y centrado en experiencias) */
+    :root { --cream: #f7f4ee; --coral: #e98270; }
+    body { background: #f8f7f5; }
+    .hero-layout { grid-template-columns: minmax(0, 1.12fr) minmax(285px, .78fr); gap: 28px; align-items: start; }
+    .hero-copy { padding-top: 2px; }
+    .eyebrow { background: #f6e9df; color: #8d5948; }
+    .eyebrow i { background: var(--coral); }
+    .hero h1 { max-width: 610px; margin: 14px 0 10px; font-size: clamp(38px, 4.4vw, 52px); line-height: 1.08; letter-spacing: -1.2px; }
+    .hero>p { max-width: 620px; font-size: 15px; line-height: 1.55; }
+    .planner { margin-top: 22px; padding: 20px; border-radius: 20px; }
+    .planner textarea { min-height: 76px; font-size: 15px; }
+    .planner-bottom { padding-top: 12px; }
+    .primary { padding: 12px 17px; }
+    .trip-details { margin-top: 12px; padding-top: 11px; }
+    .detail-grid { gap: 10px; margin-top: 12px; }
+    .detail-grid input { padding: 10px; }
+    .preferences { margin-top: 12px; }
+    .how-panel { background: linear-gradient(150deg, #fffaf3 0%, #eef5f4 100%); border-color: #e8e0d5; }
+    .how-badge { background: #f8d9a0; color: #79502b; }
+    .how-panel h2 { font-size: clamp(24px, 2.2vw, 30px); line-height: 1.12; }
+    .illustration-wrap { max-width: 100%; }
+    @media (min-width: 1100px) {
+      .hero-layout { grid-template-columns: minmax(0, 1.15fr) minmax(300px, .72fr); }
+      .planner { padding: 20px 22px; }
+    }
+    @media (max-width: 760px) {
+      .hero-layout { grid-template-columns: 1fr; gap: 22px; }
+      .hero h1 { font-size: clamp(36px, 9vw, 46px); }
+      .planner { padding: 16px; margin-top: 18px; }
+      .how-panel { margin-top: 0; }
+    }
+
+  
+    /* Mogavel: ajuste del último boceto editorial (compacto y centrado en experiencias) */
+    :root { --cream: #f7f4ee; --coral: #e98270; }
+    body { background: #f8f7f5; }
+    .hero-layout { grid-template-columns: minmax(0, 1.12fr) minmax(285px, .78fr); gap: 28px; align-items: start; }
+    .hero-copy { padding-top: 2px; }
+    .eyebrow { background: #f6e9df; color: #8d5948; }
+    .eyebrow i { background: var(--coral); }
+    .hero h1 { max-width: 610px; margin: 14px 0 10px; font-size: clamp(38px, 4.4vw, 52px); line-height: 1.08; letter-spacing: -1.2px; }
+    .hero>p { max-width: 620px; font-size: 15px; line-height: 1.55; }
+    .planner { margin-top: 22px; padding: 20px; border-radius: 20px; }
+    .planner textarea { min-height: 76px; font-size: 15px; }
+    .planner-bottom { padding-top: 12px; }
+    .primary { padding: 12px 17px; }
+    .trip-details { margin-top: 12px; padding-top: 11px; }
+    .detail-grid { gap: 10px; margin-top: 12px; }
+    .detail-grid input { padding: 10px; }
+    .preferences { margin-top: 12px; }
+    .how-panel { background: linear-gradient(150deg, #fffaf3 0%, #eef5f4 100%); border-color: #e8e0d5; }
+    .how-badge { background: #f8d9a0; color: #79502b; }
+    .how-panel h2 { font-size: clamp(24px, 2.2vw, 30px); line-height: 1.12; }
+    .illustration-wrap { max-width: 100%; }
+    @media (min-width: 1100px) {
+      .hero-layout { grid-template-columns: minmax(0, 1.15fr) minmax(300px, .72fr); }
+      .planner { padding: 20px 22px; }
+    }
+    @media (max-width: 760px) {
+      .hero-layout { grid-template-columns: 1fr; gap: 22px; }
+      .hero h1 { font-size: clamp(36px, 9vw, 46px); }
+      .planner { padding: 16px; margin-top: 18px; }
+      .how-panel { margin-top: 0; }
+    }
+
+  
+    /* NUEVO HERO MOGAVEL — composición editorial basada en el boceto aprobado */
+    :root{--navy:#102b4d;--navy2:#193b60;--coral:#e7775f;--ink:#243247;--muted:#617187;--sand:#f8f0e5}
+    body{background:#fffaf4}
+    header{position:absolute;z-index:20;top:0;left:0;right:0;height:72px;background:linear-gradient(180deg,rgba(255,251,245,.96),rgba(255,251,245,.78));border-bottom:1px solid rgba(255,255,255,.45);backdrop-filter:blur(10px)}
+    .wrap{width:min(1240px,calc(100% - 48px))}
+    .brand{font-family:Georgia,"Times New Roman",serif;font-size:24px;font-weight:500;letter-spacing:-.8px}
+    .brand-mark{width:auto;height:auto;background:none;color:var(--coral);font-size:25px;border-radius:0}
+    .nav-links{gap:30px;color:#25364c;font-size:13px}
+    .login{background:var(--navy);color:white;border-color:var(--navy);border-radius:9px;padding:12px 20px}
+    .hero{position:relative;isolation:isolate;width:100%;max-width:none;padding:108px max(24px,calc((100vw - 1240px)/2)) 30px;overflow:visible}
+    .hero:before{content:"";position:absolute;z-index:-2;top:0;bottom:0;left:0;width:100%;background-image:url("https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=2200&q=90");background-size:cover;background-position:center 43%;opacity:.98}
+    .hero:after{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,rgba(255,250,243,.04) 0%,rgba(255,250,243,.12) 38%,rgba(255,250,243,.58) 63%,rgba(255,250,243,.9) 100%),linear-gradient(0deg,rgba(255,250,243,.97) 0%,rgba(255,250,243,0) 24%,rgba(255,250,243,.1) 100%)}
+    .hero-layout{grid-template-columns:minmax(0,1.16fr) minmax(300px,.84fr);gap:28px;align-items:center;max-width:1240px;margin:0 auto}
+    .hero-copy{padding:0;min-width:0}
+    .eyebrow{padding:7px 0;background:transparent;color:#253a53;font-size:10px;letter-spacing:.2em;border-radius:0}
+    .eyebrow i{width:28px;height:2px;border-radius:0;background:var(--coral)}
+    .hero h1{max-width:560px;margin:8px 0 12px;font-size:clamp(38px,4.2vw,58px);line-height:.99;letter-spacing:-1.5px;color:#102b4d;text-shadow:0 1px 12px rgba(255,250,243,.22)}
+    .hero h1 em{color:var(--coral);font-weight:500}
+    .hero-copy>p{max-width:460px;margin:0;color:#20344d;font-size:14px;line-height:1.55;font-weight:500}
+    .planner{margin:22px 0 0;padding:0 18px 16px;border:1px solid rgba(223,225,222,.95);border-radius:15px;background:rgba(255,255,255,.96);box-shadow:0 16px 42px rgba(24,42,62,.16);backdrop-filter:blur(14px)}
+    .search-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 -18px 15px;padding:0 8px;border-bottom:1px solid #ece7df}
+    .search-tab{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;padding:15px 4px 13px;border:0;background:transparent;color:#627085;font:600 11px/1.2 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;cursor:pointer}
+    .search-tab span{font-size:14px;color:#48627e}
+    .search-tab.is-active{color:var(--navy)}
+    .search-tab.is-active:after{content:"";position:absolute;bottom:-1px;left:14%;right:14%;height:3px;background:var(--coral);border-radius:4px}
+    .planner textarea.idea-field{min-height:84px;margin:0 0 14px;padding:13px 15px;border:1px solid #e1e6eb;border-radius:14px;background:#fbfcfd;font-size:15px}.planner textarea.idea-field:focus{border-color:#9eb1c5;background:#fff}
+    .idea-hidden{position:absolute!important;width:1px!important;height:1px!important;min-height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+    .detail-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:0}
+    .detail-grid label{gap:6px;color:#607086;font-size:10px;font-weight:600}
+    .detail-grid label:nth-child(1),.detail-grid label:nth-child(2){grid-column:span 2}
+    .detail-grid input,.detail-grid select{height:40px;min-width:0;padding:9px 10px;border:1px solid #e1e5e8;border-radius:8px;background:#fff;font:500 12px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#24364b}
+    .detail-grid input:focus,.detail-grid select:focus{outline:2px solid rgba(231,119,95,.22);border-color:#e7775f}
+    .city-suggestions{z-index:80}
+    .preferences{gap:7px;margin-top:13px;color:#596b7d;font-size:10px}
+    .preferences>span{margin-right:2px}
+    .preferences label{gap:4px;padding:6px 8px;border:1px solid #e9e5dd;border-radius:7px;background:#fff;font-size:10px}
+    .preferences input{accent-color:var(--coral);margin:0}
+    .actividades-form{margin:16px 0 0;padding:14px 16px 15px;border:1px solid #f3d9cf;border-left:4px solid var(--coral);border-radius:12px;background:#fff8f4;min-width:0}
+    .actividades-form legend{float:left;width:100%;padding:0;margin:0 0 4px;color:var(--navy);font:700 15px/1.3 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+    .actividades-form .act-ayuda{clear:both;margin:0 0 11px;color:#627185;font-size:12px;line-height:1.5}
+    .actividades-form .preferences{margin-top:0;font-size:12px;gap:8px}
+    .actividades-form .preferences label{padding:8px 12px;font-size:12px;cursor:pointer;border-radius:999px}
+    .actividades-form .preferences label:has(input:checked){border-color:var(--coral);background:#fff;box-shadow:0 0 0 1px var(--coral);color:var(--navy);font-weight:650}
+    .actividades-form .preferences input{width:15px;height:15px}
+    .actividades-form .act-cualquiera{border-style:dashed}
+    @media(max-width:600px){.actividades-form{padding:10px 12px 11px;margin-top:12px;border-color:#e6ebf0;border-left-width:3px;background:#fafbfc}.actividades-form legend{font-size:13px;font-weight:650}.actividades-form .act-ayuda{margin-bottom:8px;font-size:11px}.actividades-form .preferences{gap:6px}.actividades-form .preferences label{padding:6px 10px}}
+    .planner-bottom{margin-top:13px;padding-top:12px;border:0;border-top:1px solid #eee9e2;display:flex;gap:10px}
+    .planner-hint{font-size:10px;line-height:1.4;color:#7c8794}
+    .primary{background:var(--navy);border-radius:8px;padding:12px 16px;font-size:12px;white-space:nowrap}
+    .primary:hover{background:#214d77}
+    .how-panel{align-self:center;min-height:0;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible}
+    .how-panel:before{display:none}
+    .how-badge{padding:7px 12px;background:#ffe6bc;color:#78502b;font-size:9px;letter-spacing:.08em}
+    .how-panel h2{max-width:350px;margin:12px 0 6px;font-size:clamp(23px,2.5vw,31px);line-height:1.05;letter-spacing:-.8px;color:#142e4e}
+    .how-panel>p{max-width:340px;font-size:12px;line-height:1.5;color:#536b83}
+    .illustration-wrap{height:350px;margin-top:10px;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+    .illustration-wrap img{object-fit:contain;object-position:center}
+    .how-decoration{display:none}
+    .benefits{padding:22px 0;background:#fffaf4;border:0}
+    .benefit-row{grid-template-columns:repeat(4,1fr);gap:15px}
+    .benefit{justify-content:flex-start;gap:9px;color:#213750;font-size:11px}
+    .benefit-icon{width:35px;height:35px;flex:0 0 35px;border-radius:50%;background:#fff0dc;color:var(--coral)}
+    section.content{padding:28px 0 60px}
+    .section-head{margin-bottom:18px}
+    .section-head h2{font-size:32px}
+    .destinations{grid-template-columns:repeat(4,1fr);gap:13px}
+    .destination{height:180px;border-radius:12px}
+    .destination-copy{left:14px;bottom:14px}
+    .destination-copy strong{font-size:20px}
+    .destination-copy small{font-size:9px}
+    footer{background:#fffaf4}
+    @media(max-width:980px){
+      .hero{padding-top:100px}
+      .hero-layout{grid-template-columns:minmax(0,1fr) minmax(260px,.78fr);gap:18px}
+      .hero h1{font-size:clamp(36px,4.6vw,48px)}
+      .illustration-wrap{height:290px}
+      .search-tab{font-size:10px}
+      .planner{padding-left:14px;padding-right:14px}
+      .search-tabs{margin-left:-14px;margin-right:-14px}
+      .detail-grid{gap:8px}
+    }
+    @media(max-width:720px){
+      header{height:64px}
+      .wrap{width:calc(100% - 30px)}
+      .nav-links{display:none}
+      .hero{padding:92px 15px 24px}
+      .hero:before{background-position:34% center}
+      .hero:after{background:linear-gradient(180deg,rgba(255,250,243,.78),rgba(255,250,243,.72) 40%,rgba(255,250,243,.96) 100%)}
+      .hero-layout{grid-template-columns:1fr;gap:15px}
+      .hero h1{font-size:43px;max-width:500px}
+      .hero-copy>p{font-size:13px;max-width:430px}
+      .planner{margin-top:17px;padding-bottom:13px}
+      .search-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .search-tab{padding:11px 4px}
+      .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .detail-grid label:nth-child(n){grid-column:span 1}
+      .detail-grid label:nth-child(1),.detail-grid label:nth-child(2){grid-column:span 1}
+      .preferences{gap:6px}
+      .planner-bottom{align-items:stretch;flex-direction:column}
+      .planner-hint{text-align:center}
+      .primary{width:100%;justify-content:center}
+      .how-panel{display:grid;grid-template-columns:1fr minmax(120px,.7fr);column-gap:12px;align-items:center;padding:4px 5px}
+      .how-badge{grid-column:1/-1;justify-self:start}
+      .how-panel h2{font-size:24px;margin:8px 0 5px}
+      .how-panel>p{font-size:11px}
+      .illustration-wrap{grid-column:2;grid-row:2/span 2;height:180px;margin:0}
+      .benefit-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+      .destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .destination{height:170px}
+      section.content{padding:24px 0 42px}
+    }
+    @media(max-width:420px){
+      .hero h1{font-size:38px}
+      .how-panel{grid-template-columns:1fr}
+      .illustration-wrap{grid-column:1;grid-row:auto;height:210px}
+      .preferences label{padding:5px 6px}
+      .search-tab{font-size:9px}
+      .planner{padding-left:11px;padding-right:11px}
+      .search-tabs{margin-left:-11px;margin-right:-11px}
+    }
+
+  
+    /* Rediseño editorial de Mogavel: portada y páginas de contenido */
+    header{position:absolute;z-index:20;top:0;left:0;right:0;height:78px;background:rgba(255,252,247,.88);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.35)}
+    .brand-mark{background:transparent;color:#f07854;border-radius:0;font-size:30px;width:30px;height:30px}
+    .login{background:var(--navy);border-color:var(--navy);color:#fff;border-radius:11px;padding:13px 20px}
+    .hero-redesign{position:relative;isolation:isolate;width:100%;max-width:none;margin:0;padding:122px 0 48px;min-height:650px;overflow:hidden;background:#e9e3d8}
+    .hero-photo{position:absolute;z-index:-2;inset:0;background-image:linear-gradient(90deg,rgba(255,250,243,.97) 0%,rgba(255,250,243,.87) 35%,rgba(255,250,243,.28) 62%,rgba(255,250,243,.02) 100%),url('https://raw.githubusercontent.com/cvilla0904/travel-agent/feat/mogavel-frontend-integration/Amanecer%20entre%20globos%20en%20Capadocia%281%29.png');background-size:cover;background-position:center 53%;}
+    .hero-redesign:after{content:"";position:absolute;z-index:-1;inset:auto 0 0;height:115px;background:linear-gradient(transparent,rgba(255,250,243,.75));pointer-events:none}
+    .hero-inner{position:relative;z-index:1}.hero-copy{max-width:740px;padding-top:4px}.hero-redesign .eyebrow{background:transparent;color:var(--navy);padding:0;border-radius:0;letter-spacing:.15em;font-size:11px}.hero-redesign .eyebrow i{width:28px;height:2px;border-radius:0;background:#f07854}.hero-redesign h1{max-width:650px;font-size:clamp(46px,5vw,66px);margin:19px 0 13px;line-height:.99;letter-spacing:-1.8px}.hero-redesign h1 em{color:#f07854;font-weight:500}.hero-redesign .hero-copy>p{max-width:530px;color:#203b59;font-size:16px;line-height:1.55}
+    .hero-redesign .planner{max-width:720px;margin-top:24px;padding:0;border:1px solid rgba(255,255,255,.9);border-radius:17px;background:rgba(255,255,255,.96);box-shadow:0 22px 55px rgba(28,45,61,.17);overflow:visible}
+    .hero-redesign .search-tabs{border-radius:17px 17px 0 0;overflow:hidden}.hero-redesign .detail-grid{padding:0 18px}.hero-redesign .preferences{padding:0 18px}.hero-redesign .planner-bottom{margin:14px 18px 0;padding:13px 0 17px}.hero-redesign .search-tab{font-size:12px}.hero-redesign .detail-grid label{font-size:11px}.hero-redesign .preferences{font-size:12px}.hero-redesign .primary{border-radius:10px}
+    .section-kicker{display:block;color:#e87854;font-size:11px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;margin-bottom:12px}
+    .content{padding:84px 0!important}.section-head{align-items:end}.section-head h2,.how-page-copy h2,.about-copy h2,.section-head p{max-width:360px;line-height:1.65}
+    .journey-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.journey-card{position:relative;isolation:isolate;display:flex;align-items:end;min-height:470px;border-radius:22px;overflow:hidden;background:#c6d3d6;box-shadow:0 14px 36px rgba(20,43,72,.12)}.journey-card>img{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s}.journey-card:hover>img{transform:scale(1.045)}.journey-overlay{position:absolute;z-index:-1;inset:0;background:linear-gradient(180deg,rgba(8,22,38,.02) 15%,rgba(8,22,38,.28) 42%,rgba(8,22,38,.88) 100%)}.journey-content{padding:25px;color:#fff}.journey-meta{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.14em;margin-bottom:13px;color:#ffe0b5}.journey-content h3{font:500 28px/1.1 Georgia,'Times New Roman',serif;margin:0 0 12px;letter-spacing:-.3px}.journey-content p{font-size:13px;line-height:1.65;color:rgba(255,255,255,.88);margin:0 0 19px}.journey-cta{display:inline-flex;align-items:center;gap:14px;padding:11px 14px;border:1px solid rgba(255,255,255,.6);border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font:600 12px inherit;cursor:pointer;backdrop-filter:blur(8px)}.journey-cta:hover{background:rgba(255,255,255,.23)}
+    .journey-carousel{position:relative}.journey-carousel .journey-grid{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:4px 2px 14px}.journey-carousel .journey-grid::-webkit-scrollbar{display:none}.journey-carousel .journey-card{flex:0 0 calc((100% - 54px)/4);scroll-snap-align:start;min-height:500px}.journey-carousel .journey-content{padding:20px}.journey-carousel .journey-content h3{font-size:22px}.journey-carousel .journey-content p{font-size:12.5px;line-height:1.55}
+    .jc-flecha{position:absolute;top:50%;z-index:3;width:44px;height:44px;margin-top:-30px;border:1px solid #e3d9ca;border-radius:50%;background:#fff;color:var(--navy);font-size:20px;cursor:pointer;box-shadow:0 8px 22px rgba(20,43,72,.18)}.jc-flecha:hover:not(:disabled){background:var(--navy);color:#fff}.jc-flecha:disabled{opacity:.35;cursor:default}.jc-prev{left:-18px}.jc-next{right:-18px}.jc-flecha:focus-visible,.journey-grid:focus-visible{outline:3px solid rgba(32,61,96,.35);outline-offset:2px}
+    @media(max-width:1100px){.journey-carousel .journey-card{flex-basis:calc((100% - 18px)/2)}.jc-prev{left:-6px}.jc-next{right:-6px}}
+    @media(max-width:640px){.journey-carousel .journey-card{flex-basis:84%;min-height:440px}.jc-flecha{display:none}}
+    .how-section{padding:92px 0;background:#f0f5f5;border-top:1px solid #e3ebeb;border-bottom:1px solid #e3ebeb}.how-page-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:64px;align-items:center}.how-page-copy h2{margin-bottom:18px}.how-page-copy .lead{font-size:16px;line-height:1.75;color:#617286;margin:0 0 30px}.how-steps{display:grid;gap:23px}.how-step{display:grid;grid-template-columns:42px 1fr;gap:15px}.how-step>span{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#fff;color:#e87854;font-size:12px;font-weight:800;box-shadow:0 5px 15px rgba(20,43,72,.07)}.how-step h3{margin:1px 0 6px;color:var(--navy);font-size:16px}.how-step p{margin:0;color:#68798b;font-size:13px;line-height:1.7}.inline-primary{display:inline-flex;margin-top:28px}.how-illustration{margin:0;padding:16px;border:1px solid #e2ecec;border-radius:25px;background:#fff;box-shadow:var(--shadow)}.how-illustration img{display:block;width:100%;height:auto;max-height:680px;object-fit:contain;border-radius:15px}.how-illustration figcaption{padding:12px 7px 3px;color:#718093;font-size:12px;text-align:center}
+    .about-section{padding:95px 0;background:#fff}.about-grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:70px;align-items:center}.about-image{position:relative;min-height:560px;border-radius:24px;overflow:hidden;background:#dce6e5}.about-image img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.about-image span{position:absolute;left:24px;right:24px;bottom:24px;padding:18px 20px;border-radius:15px;background:rgba(255,255,255,.9);color:var(--navy);font:500 24px/1.15 Georgia,'Times New Roman',serif;backdrop-filter:blur(8px)}.about-copy h2{margin-bottom:22px}.about-copy p{color:#617286;font-size:14px;line-height:1.85;margin:0 0 15px}.about-signature{font:italic 19px Georgia,'Times New Roman',serif!important;color:#e87854!important;margin-top:25px!important}
+    footer{background:#fff}.footer-links{display:flex;gap:18px;flex-wrap:wrap}.footer-links a:hover{color:var(--navy)}
+    @media(max-width:900px){.journey-card{min-height:380px}.how-page-grid,.about-grid{grid-template-columns:1fr;gap:38px}.how-illustration{max-width:650px;margin:auto}.about-image{min-height:390px}.hero-redesign{padding-top:112px}.hero-photo{background-position:60% center}}
+    @media(max-width:600px){header{height:66px}.hero-redesign{padding:98px 0 28px;min-height:0}.hero-photo{background-image:linear-gradient(90deg,rgba(255,250,243,.94),rgba(255,250,243,.72)),url('https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=85');background-position:62% center}.hero-redesign h1{font-size:43px}.hero-redesign .hero-copy>p{font-size:14px}.hero-redesign .planner{margin-top:20px}.hero-redesign .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 12px}.hero-redesign .preferences{padding:0 12px}.hero-redesign .planner-bottom{margin:12px 12px 0;align-items:stretch;flex-direction:column}.hero-redesign .planner-hint{text-align:left}.hero-redesign .search-tab{padding:12px 5px;font-size:10px;gap:4px}.hero-redesign .search-tab span{display:none}.content{padding:58px 0!important}.section-head h2,.how-page-copy h2,.about-copy h2{font-size:34px}.journey-card{min-height:430px}.how-section,.about-section{padding:65px 0}.about-image{min-height:340px}.footer-inner{align-items:flex-start}.footer-links{gap:12px}.hero-redesign .planner .detail-grid label{min-width:0}.hero-redesign .detail-grid input,.hero-redesign .detail-grid select{min-width:0;width:100%}}
+
   </style>
+  <link rel="preload" as="image" href="https://raw.githubusercontent.com/cvilla0904/travel-agent/feat/mogavel-frontend-integration/Amanecer%20entre%20globos%20en%20Capadocia%281%29.png" fetchpriority="high">
+
+  <!-- Evita que aparezca la antigua imagen mientras carga la foto definitiva del hero. -->
+  <style>
+    .hero-redesign:before { background-image: none !important; }
+    .hero-redesign .hero-photo {
+      background-image: linear-gradient(90deg,rgba(255,250,243,.97) 0%,rgba(255,250,243,.87) 35%,rgba(255,250,243,.28) 62%,rgba(255,250,243,.02) 100%),url("https://raw.githubusercontent.com/cvilla0904/travel-agent/feat/mogavel-frontend-integration/Amanecer%20entre%20globos%20en%20Capadocia%281%29.png") !important;
+      background-size: cover;
+      background-position: center 53%;
+    }
+  </style>
+<style id="movil-ajustes">
+/* Ajustes SOLO móvil (≤600 px). Por encima de 600 px nada de este bloque se aplica: el escritorio no cambia. */
+@media(max-width:600px){
+  /* 1. Actividades: se mantienen al FINAL del formulario (después de viajeros y presupuesto, antes del botón); aquí solo se compacta su presentación en móvil. El control es el mismo, no se duplica. */
+  .hero-redesign .actividades-form{margin:10px 12px 4px;padding:9px 12px 10px;border-radius:12px;border-color:#e6ebf0;border-left-width:3px;background:#fafbfc}
+  .hero-redesign .actividades-form legend{font-size:13px;font-weight:650}
+  .hero-redesign .actividades-form .act-ayuda{margin-bottom:7px;font-size:11px;line-height:1.4}
+  .hero-redesign .actividades-form .preferences{padding:0;gap:7px}
+  /* 2. Foto del hero: una franja superior con las personas y Motxi, velada para no competir con el texto, que se funde con el fondo. */
+  .hero-redesign .hero-photo{inset:0 0 auto 0;height:400px;background-image:linear-gradient(180deg,rgba(255,250,243,.62) 0%,rgba(255,250,243,.5) 45%,rgba(255,250,243,.78) 100%),url("https://raw.githubusercontent.com/cvilla0904/travel-agent/feat/mogavel-frontend-integration/Amanecer%20entre%20globos%20en%20Capadocia%281%29.png")!important;background-size:auto 560px;background-position:88% 78%;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
+}
+</style>
+<style id="hero-altura">
+/* Escritorio (≥901 px): el buscador completo —con el bloque de actividades y «Crear mi viaje»— debe caber en pantalla al 100 % sin quitar campos
+   ni encoger los controles: se recortan solo los espacios verticales (relleno superior, márgenes, altura mínima del texto libre) y el titular
+   se adapta a la altura de la ventana. La composición, la foto, el logo y los colores no cambian. */
+@media(min-width:901px){
+  .hero-redesign{padding-top:104px;padding-bottom:36px;min-height:0}
+  .hero-redesign .hero-copy{padding-top:0}
+  .hero-redesign h1{font-size:clamp(44px,min(5vw,8.6vh),66px);margin:14px 0 9px;line-height:1}
+  .hero-redesign .hero-copy>p{font-size:15px;line-height:1.45}
+  .hero-redesign .planner{margin-top:16px}
+  .hero-redesign .search-tab{padding-top:12px;padding-bottom:10px}
+  .hero-redesign .planner textarea.idea-field{min-height:60px;margin-bottom:10px}
+  .hero-redesign .detail-grid{gap:8px 12px}
+  .hero-redesign .actividades-form{padding:10px 16px 11px}
+  .hero-redesign .actividades-form .act-ayuda{margin-bottom:8px;line-height:1.4}
+  .hero-redesign .planner-bottom{margin-top:10px;padding:10px 0 13px}
+}
+/* Ventanas bajas (portátiles): un punto más de compactación vertical; los campos conservan su tamaño. */
+@media(min-width:901px) and (max-height:800px){
+  .hero-redesign{padding-top:98px}
+  .hero-redesign h1{margin:10px 0 6px;font-size:clamp(42px,min(5vw,8vh),60px)}
+  .hero-redesign .hero-copy>p{font-size:14px}
+  .hero-redesign .planner{margin-top:12px}
+  .hero-redesign .planner textarea.idea-field{min-height:52px;margin-bottom:8px}
+  .hero-redesign .actividades-form{margin-top:8px;padding:8px 14px 9px}
+  .hero-redesign .actividades-form .act-ayuda{margin-bottom:6px}
+  .hero-redesign .planner-bottom{margin-top:8px;padding:8px 0 11px}
+}
+</style>
+<style id="hoteles-ofertas">
+/* --- Tarjetas de hotel (ancho completo) con ofertas de proveedores agrupadas --- */
+.hotel-category-grid{display:grid;grid-template-columns:1fr;gap:24px;align-items:start}
+.hotel-results{margin-top:14px;display:grid;grid-template-columns:1fr;gap:16px}
+.hotel-card{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:20px 22px}
+.hotel-card:before{content:none}
+.hotel-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:start}
+.hotel-name{font:600 18px/1.3 Georgia,'Times New Roman',serif;letter-spacing:0;overflow-wrap:anywhere}
+.hotel-meta{margin-top:5px;color:#4f6377;font-size:13px;font-weight:600}
+.hotel-loc,.hotel-cond{margin-top:4px;color:#718093;font-size:12.5px;line-height:1.5}
+.hotel-price{display:grid;gap:3px;text-align:right;min-width:0}
+.hotel-price strong{font-size:21px;line-height:1.15;color:var(--navy)}
+.hotel-price small{font-size:12px;color:#718093}
+.hotel-compare{border-top:1px solid #e8eef2;padding-top:13px}
+.hotel-compare-title{margin:0 0 9px;font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:#7b8b9c;font-weight:800}
+.hotel-offers{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.hotel-offer{display:grid;grid-template-columns:minmax(96px,.9fr) minmax(0,1.7fr) auto auto;align-items:center;gap:6px 14px;padding:10px 12px;border:1px solid #e3eaef;border-radius:12px;background:#fff}
+.hotel-offer[data-elegida="true"]{border-color:#e7775f;box-shadow:0 0 0 1px #e7775f;background:#fff8f4}
+.hotel-offer-provider{font-weight:750;color:var(--navy);font-size:14px;overflow-wrap:anywhere}
+.hotel-offer-price{display:grid;gap:1px;min-width:0}
+.hotel-offer-price strong{font-size:14px;color:#1e2c3d}
+.hotel-offer-price small{font-size:12px;color:#718093}
+.hotel-offer .hotel-offer-link{white-space:nowrap}
+.hotel-offer .mtb-select{margin:0;padding:8px 13px;font-size:12.5px;white-space:nowrap}
+@media(max-width:700px){.hotel-top{grid-template-columns:1fr;gap:10px}.hotel-price{text-align:left}.hotel-offer{grid-template-columns:minmax(0,1fr) auto}.hotel-offer-price{grid-column:1/2}.hotel-offer .hotel-offer-link,.hotel-offer .hotel-no-link{grid-column:2;grid-row:1;justify-self:end}.hotel-offer .mtb-select{grid-column:1/-1;width:100%;justify-content:center}}
+
+/* Identidad: logotipo definitivo de Mogavel (public/brand). No se redibuja: se usa el PNG aprobado, con fondo transparente. */
+.brand{gap:0;line-height:0;font-size:0;letter-spacing:0}
+.brand .brand-logo{display:block;height:64px;width:auto;max-width:none}
+header{height:92px}
+.footer-brand{display:inline-flex;align-items:center;gap:0;line-height:0}
+.footer-brand .footer-logo{display:block;height:52px;width:auto}
+@media(max-width:720px){header{height:70px}.brand .brand-logo{height:50px}.footer-brand .footer-logo{height:46px}}
+
+/* Fechas del buscador: «Solo ida» y calendario de rango (public/calendario-rango.js). Mismo lenguaje visual que el formulario. */
+/* El calendario se despliega sobre el formulario y sobresale del bloque de la portada: se recorta solo en horizontal (sin scroll lateral). */
+.hero-redesign{overflow-x:clip;overflow-y:visible}
+.detail-grid{position:relative}
+.detail-grid .fechas-cabecera{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 -2px}
+.detail-grid .fechas-cabecera .solo-ida{display:inline-flex;flex-direction:row;align-items:center;gap:8px;width:auto;margin:0;font-size:12px;font-weight:650;color:#34495f;cursor:pointer}
+.detail-grid .fechas-cabecera .solo-ida input{width:16px;height:16px;min-width:0;padding:0;margin:0;border:0;accent-color:#e7775f;cursor:pointer}
+.detail-grid .fechas-cabecera .fechas-aviso{font-size:11px;font-weight:500;color:#7c8794}
+.detail-grid .fechas-cabecera .fechas-error{font-size:11px;font-weight:650;color:#b3392a}
+.detail-grid input[aria-invalid="true"]{border-color:#c0392b}
+.detail-grid label.is-fecha-activa input{border-color:#e7775f;outline:2px solid rgba(231,119,95,.22)}
+.detail-grid input[type=date]#ida,.detail-grid input[type=date]#vuelta{cursor:pointer;padding-right:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23697789' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E") no-repeat right 11px center}
+.detail-grid input[type=date]#ida::-webkit-calendar-picker-indicator,.detail-grid input[type=date]#vuelta::-webkit-calendar-picker-indicator{display:none}
+.cal-rango{position:absolute;z-index:60;box-sizing:border-box;padding:14px 16px 12px;background:#fff;border:1px solid #e1e5e8;border-radius:14px;box-shadow:0 22px 55px rgba(28,45,61,.22);color:#24364b;font:500 12px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;text-align:left}
+.cal-rango[hidden]{display:none}
+.cal-rango{max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain}
+.cal-cabecera{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.cal-titulo{font-size:13px;font-weight:700;color:#142b48}
+.cal-cerrar{border:0;background:transparent;color:#697789;font-size:22px;line-height:1;cursor:pointer;padding:0 4px;border-radius:8px}
+.cal-cerrar:hover{background:#f3f6f9}
+.cal-nav{position:relative}
+.cal-flecha{position:absolute;top:-2px;z-index:1;width:30px;height:30px;border:1px solid #e1e5e8;border-radius:9px;background:#fff;color:#142b48;font-size:18px;line-height:1;cursor:pointer}
+.cal-flecha:first-child{left:0}
+.cal-flecha:last-child{right:0}
+.cal-flecha:hover:not(:disabled){background:#f3f6f9}
+.cal-flecha:disabled{opacity:.35;cursor:default}
+.cal-meses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+.cal-un-mes .cal-meses{grid-template-columns:minmax(0,1fr)}
+.cal-mes-titulo{height:30px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#142b48;text-transform:capitalize}
+.cal-semana{display:grid;grid-template-columns:repeat(7,1fr);margin:4px 0 2px;color:#8a96a5;font-size:10px;font-weight:650;text-align:center;text-transform:uppercase;letter-spacing:.04em}
+.cal-rejilla{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+.cal-dia{height:36px;padding:0;border:0;border-radius:0;background:transparent;color:#24364b;font:inherit;font-size:13px;cursor:pointer;position:relative}
+.cal-dia:hover:not(:disabled):not(.is-inicio):not(.is-fin){background:#eef3f7;border-radius:10px}
+.cal-dia:focus-visible{outline:2px solid #e7775f;outline-offset:-2px;border-radius:10px;z-index:1}
+.cal-dia.is-hoy{font-weight:800;text-decoration:underline;text-decoration-color:#e7775f;text-underline-offset:4px}
+.cal-dia.is-deshabilitado{color:#c3ccd6;cursor:not-allowed;text-decoration:line-through}
+.cal-dia.is-rango,.cal-dia.is-previa{background:#fdece7;color:#142b48}
+.cal-dia.is-inicio,.cal-dia.is-fin{background:#142b48;color:#fff;font-weight:700;border-radius:10px}
+.cal-dia.is-borde-izq{border-radius:10px 0 0 10px}
+.cal-dia.is-borde-der{border-radius:0 10px 10px 0}
+.cal-pie{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid #eee9e2}
+.cal-resumen{font-size:12px;color:#607086}
+.cal-listo{flex:0 0 auto;border:0;border-radius:9px;background:#142b48;color:#fff;padding:9px 16px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.cal-listo:hover{background:#193b60}
+@media(max-width:640px){.cal-rango{padding:12px 10px 10px}.cal-dia{height:42px;font-size:14px}.cal-pie{flex-direction:column;align-items:stretch}.cal-listo{width:100%;padding:12px}}
+
+/* Menú móvil: en pantallas estrechas los enlaces de la barra pasan a un desplegable (sin JavaScript). */
+.nav-menu{display:none;position:relative;margin-left:auto}
+.nav-menu summary{list-style:none;cursor:pointer;border:1px solid #d8dee6;background:#fff;color:#102b4d;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:650;line-height:1.2}
+.nav-menu summary::-webkit-details-marker{display:none}
+.nav-menu[open] summary{background:#102b4d;color:#fff;border-color:#102b4d}
+.nav-menu-panel{position:absolute;right:0;top:calc(100% + 10px);min-width:220px;display:grid;gap:2px;padding:8px;background:#fff;border:1px solid #eee5d9;border-radius:14px;box-shadow:0 18px 40px rgba(20,43,72,.16);z-index:60}
+.nav-menu-panel a{padding:11px 12px;border-radius:9px;font-size:14px;color:#25364c}
+.nav-menu-panel a:hover,.nav-menu-panel a:focus-visible{background:#f3f7fa;color:#102b4d}
+@media(max-width:600px){.nav-menu{display:block}.nav{gap:10px}.login{white-space:nowrap}}
+@media(max-width:400px){header .nav{gap:6px}header .brand .brand-logo{height:42px}header .nav-menu summary{padding:8px 9px}header .nav a.login{padding:8px 9px;font-size:11px}}
+</style>
 </head>
 <body>
   <header>
     <nav class="nav wrap" aria-label="Navegación principal">
-      <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">✦</span>Travel Agent</a>
-      <div class="nav-links"><a href="#inicio">Inicio</a><a href="#mis-viajes">Mis viajes</a><a href="#inspiracion">Inspiración</a><a href="#como-funciona">Cómo funciona</a></div>
-      <a class="login" href="#" onclick="return false">Iniciar sesión</a>
+      <a class="brand" href="#inicio" aria-label="Mogavel, inicio"><img class="brand-logo" src="/brand/mogavel-logo.png" alt="Mogavel" width="96" height="64" decoding="async"></a>
+      <div class="nav-links"><a href="/index.html#inicio">Inicio</a><a href="/index.html#como-funciona">Cómo funciona</a><a href="/index.html#planifica-tu-viaje">Planifica tu viaje</a><a href="/sobre-mogavel.html">Sobre Mogavel</a><a href="/sobre-el-creador.html">Sobre el creador</a></div>
+      <details class="nav-menu"><summary aria-label="Abrir el menú">Menú</summary><div class="nav-menu-panel"><a href="/index.html#inicio">Inicio</a><a href="/index.html#como-funciona">Cómo funciona</a><a href="/index.html#planifica-tu-viaje">Planifica tu viaje</a><a href="/sobre-mogavel.html">Sobre Mogavel</a><a href="/sobre-el-creador.html">Sobre el creador</a><a href="/contacto.html">Contacto</a></div></details>
+      <a class="login" href="/index.html#inicio">Planificar viaje</a>
     </nav>
   </header>
   <main>
-    <section class="hero wrap" id="inicio">
-      <div class="hero-layout">
-        <div class="hero-copy">
-          <span class="eyebrow"><i></i> Tu agente de viajes personal</span>
-          <h1>Cuéntame qué viaje tienes en mente.</h1>
-          <p>Encuentro vuelos, alojamiento y experiencias reales y creo un viaje adaptado a ti y a tu presupuesto.</p>
-          <div class="planner" id="mis-viajes">
-        <div class="planner-top"><div class="planner-icon" aria-hidden="true">✎</div><textarea id="ideaViaje" aria-label="Describe el viaje que tienes en mente" placeholder="Ej. Quiero ir a Italia en noviembre, somos 2, nos gusta la gastronomía y tenemos un presupuesto de 1.200 €..."></textarea></div>
-        <div class="planner-bottom"><span class="planner-hint">Cuéntamelo con tus palabras; puedes añadir más detalles después.</span><button class="primary" onclick="buscarViaje()">Empezar mi viaje <span aria-hidden="true">→</span></button></div>
-        <details class="trip-details">
-          <summary>Añadir detalles del viaje</summary>
-          <div class="detail-grid">
-            <label>Origen<input id="origen" placeholder="Ej. Bilbao"></label>
-            <label>Destino<input id="destino" placeholder="Ej. Florencia"></label>
-            <label>Fecha de ida<input id="ida" type="date"></label>
-            <label>Fecha de vuelta<input id="vuelta" type="date"></label>
-            <label>Viajeros<input id="viajeros" type="number" min="1" value="2"></label>
-            <label>Presupuesto (€)<input id="presupuesto" type="number" min="0" placeholder="Ej. 1500"></label>
-          </div>
-          <div class="preferences"><span>Me interesa:</span>
+    <section class="hero hero-redesign" id="inicio">
+  <div class="hero-photo" aria-hidden="true"></div>
+  <div class="hero-inner wrap">
+    <div class="hero-copy">
+      <span class="eyebrow"><i></i> Planificador de viajes con IA</span>
+      <h1>Experiencias que<br>empiezan <em>contigo</em></h1>
+      <p>Cuéntame qué te apetece: Mogavel compara opciones reales y diseña un viaje a tu medida, paso a paso.</p>
+      <div class="planner" id="mis-viajes">
+        <div class="search-tabs" role="tablist" aria-label="Tipo de viaje">
+          <button type="button" class="search-tab is-active" role="tab" aria-selected="true" data-mode="complete"><span>✈</span> Viaje completo</button>
+          <button type="button" class="search-tab" role="tab" aria-selected="false" data-mode="flights"><span>➤</span> Solo vuelos</button>
+          <button type="button" class="search-tab" role="tab" aria-selected="false" data-mode="hotels"><span>▦</span> Solo hoteles</button>
+          <button type="button" class="search-tab" role="tab" aria-selected="false" data-mode="activities"><span>◇</span> Solo actividades</button>
+        </div>
+        <textarea id="ideaViaje" class="idea-field" aria-label="Describe el viaje que tienes en mente" placeholder="Cuéntame qué experiencia quieres vivir: destino, ritmo, gastronomía, naturaleza, intereses…"></textarea>
+        <div class="detail-grid">
+          <label>Origen<div class="city-autocomplete"><input id="origen" class="city-input" placeholder="Ciudad o aeropuerto" autocomplete="off" aria-autocomplete="list" aria-expanded="false"><div class="city-suggestions" id="origen-suggestions" role="listbox"></div></div></label>
+          <label>Destino<div class="city-autocomplete"><input id="destino" class="city-input" placeholder="¿A dónde quieres ir?" autocomplete="off" aria-autocomplete="list" aria-expanded="false"><div class="city-suggestions" id="destino-suggestions" role="listbox"></div></div></label>
+          <div class="fechas-cabecera" id="fechasCabecera"><label class="solo-ida"><input type="checkbox" id="soloIda"> Solo ida</label><span class="fechas-aviso" id="fechasAviso" hidden>Viaje de solo ida: no hace falta fecha de vuelta.</span><span class="fechas-error" id="fechasError" role="alert" hidden></span></div>
+          <label>Fecha de ida<input id="ida" type="date"></label>
+          <label>Fecha de vuelta<input id="vuelta" type="date"></label>
+          <label>Viajeros<select id="viajeros" aria-label="Número de viajeros"><option value="1">1 viajero</option><option value="2" selected>2 viajeros</option><option value="3">3 viajeros</option><option value="4">4 viajeros</option><option value="5">5 viajeros</option><option value="6">6 viajeros</option></select></label>
+          <label>Presupuesto<input id="presupuesto" type="number" min="0" placeholder="€ 1.500"></label>
+        </div>
+        <fieldset class="actividades-form" id="actividadesForm">
+          <legend id="actividadesTitulo">¿Quieres añadir actividades a tu viaje?</legend>
+          <p class="act-ayuda" id="actividadesAyuda">Mogavel puede proponerte experiencias y actividades adaptadas al destino y a las fechas del viaje. Es opcional: si no marcas nada, no buscaremos actividades.</p>
+          <div class="preferences">
             <label><input type="checkbox" value="cultura"> Cultura</label>
             <label><input type="checkbox" value="gastronomía"> Gastronomía</label>
             <label><input type="checkbox" value="naturaleza"> Naturaleza</label>
             <label><input type="checkbox" value="aventura"> Aventura</label>
+            <label class="act-cualquiera"><input type="checkbox" value="cualquiera" id="actCualquiera"> Cualquier tipo</label>
           </div>
-        </details>
-          </div>
-          <div class="quick-label">¿Necesitas inspiración? Prueba con una idea</div>
-      <div class="examples">
-        <button class="example" type="button" onclick="usarEjemplo(this)">Una escapada de 4 días por Europa por menos de 500 €</button>
-        <button class="example" type="button" onclick="usarEjemplo(this)">Somos dos y tenemos 1.500 € para una semana</button>
-        <button class="example" type="button" onclick="usarEjemplo(this)">Quiero naturaleza y buena comida</button>
-        <button class="example" type="button" onclick="usarEjemplo(this)">Quiero conocer Japón en primavera</button>
+        </fieldset>
+        <div class="planner-bottom"><span class="planner-hint">Opciones reales, adaptadas a tus gustos y presupuesto.</span><button class="primary" onclick="buscarViaje()">Crear mi viaje <span aria-hidden="true">→</span></button></div>
       </div>
-        </div>
-        <aside class="how-panel" aria-labelledby="como-funciona-panel">
-          <span class="how-badge">Así funciona Travel Agent</span>
-          <h2 id="como-funciona-panel">De una idea a un viaje que tiene sentido para ti.</h2>
-          <p>Cuéntame lo que tienes en mente. Yo busco, comparo y te ayudo a decidir.</p>
-          <div class="illustration-wrap" aria-label="Ilustración del proceso de Travel Agent">
-            <img src="travel-agent-illustration.jpg" alt="Ilustración del proceso de Travel Agent">
-          </div>
-          <div class="how-decoration" aria-hidden="true">✈︎</div>
-        </aside>
-      </div>
-      <div id="results" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+<div id="results" aria-live="polite"></div>
       <div id="chatBox" class="chat-box">
         <h2>Sigamos preparando tu viaje</h2>
         <p>Pide cambios, compara opciones o cuéntame qué te gustaría añadir. Tu agente te ayudará a darle forma.</p>
         <div class="chat-input"><textarea id="chatMessage" placeholder="Ej. Quiero elegir un hotel céntrico y añadir una visita guiada"></textarea><button class="primary send-button" onclick="enviarMensaje()">Enviar <span aria-hidden="true">→</span></button></div>
       </div>
     </section>
-    <div class="benefits"><div class="benefit-row wrap"><div class="benefit"><span class="benefit-icon">⌕</span>Datos reales</div><div class="benefit"><span class="benefit-icon">✦</span>Viajes personalizados</div><div class="benefit"><span class="benefit-icon">♡</span>Presupuesto controlado</div><div class="benefit"><span class="benefit-icon">▣</span>Todo en un solo lugar</div></div></div>
-    <section class="content wrap" id="inspiracion">
-      <div class="section-head"><h2>Destinos para tu próximo viaje</h2><p>Un poco de inspiración para empezar a imaginar.</p></div>
-      <div class="destinations">
-        <a class="destination" href="#inicio" onclick="elegirDestino(event,'Roma')"><img src="https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=800&q=85" alt="Calles y monumentos de Roma" loading="lazy"><span class="destination-copy"><small>Historia, arte y sabor</small><strong>Roma</strong></span></a>
-        <a class="destination" href="#inicio" onclick="elegirDestino(event,'Japón')"><img src="https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=800&q=85" alt="Paisaje tradicional de Japón" loading="lazy"><span class="destination-copy"><small>Tradición y asombro</small><strong>Japón</strong></span></a>
-        <a class="destination" href="#inicio" onclick="elegirDestino(event,'Costa Amalfitana')"><img src="https://images.unsplash.com/photo-1533587851505-d119e13fa0d7?auto=format&fit=crop&w=800&q=85" alt="Pueblo junto al mar en la Costa Amalfitana" loading="lazy"><span class="destination-copy"><small>Mar y dolce vita</small><strong>Costa Amalfitana</strong></span></a>
-        <a class="destination" href="#inicio" onclick="elegirDestino(event,'los Alpes')"><img src="https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=85" alt="Montañas nevadas de los Alpes" loading="lazy"><span class="destination-copy"><small>Aire puro y montaña</small><strong>Alpes</strong></span></a>
+    <div class="benefits"><div class="benefit-row wrap"><div class="benefit"><span class="benefit-icon">⌖</span><span><strong>Opciones reales</strong><br><small>Alternativas actualizadas para tu viaje.</small></span></div><div class="benefit"><span class="benefit-icon">☷</span><span><strong>A tu medida</strong><br><small>Tú decides el itinerario y el presupuesto.</small></span></div><div class="benefit"><span class="benefit-icon">♢</span><span><strong>Transparente</strong><br><small>Muestra la información de forma clara.</small></span></div><div class="benefit"><span class="benefit-icon">♡</span><span><strong>Viajes que se viven</strong><br><small>Más que reservas, experiencias que recuerdas.</small></span></div></div></div>
+    <section class="content wrap" id="planifica-tu-viaje">
+  <div class="section-head"><div><span class="section-kicker">Encuentra tu próxima historia</span><h2>Viajes que empiezan con una idea</h2></div><p></p></div>
+  <div class="journey-carousel" id="carrusel-viajes" role="region" aria-roledescription="carrusel" aria-label="Recomendaciones de viaje">
+  <button type="button" class="jc-flecha jc-prev" aria-label="Recomendaciones anteriores" disabled>←</button>
+  <div class="journey-grid" id="journey-track" tabindex="0">
+    <article class="journey-card journey-tuscany">
+      <img src="https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=1400&q=85" alt="Paisaje de pueblos y colinas de la Toscana" loading="lazy">
+      <div class="journey-overlay"></div><div class="journey-content"><span class="journey-meta">10 DÍAS · ITALIA</span><h3>La Toscana, entre pueblos medievales y paisajes de postal</h3><p>De Pisa y Siena a San Gimignano, Volterra y Monteriggioni, para terminar entre el arte y la gastronomía de Florencia.</p><a class="journey-cta" href="/toscana.html">Descúbrelo al detalle <span>→</span></a></div>
+    </article>
+    <article class="journey-card journey-colombia">
+      <img src="https://images.unsplash.com/photo-1534943441045-1009d7cb0bb9?auto=format&amp;fit=crop&amp;w=1400&amp;q=80" alt="Calle colonial de Cartagena de Indias con balcones de madera, un farol encendido y una torre amarilla" loading="lazy" onerror="this.onerror=null;this.src='/destinos/colombia.svg'">
+      <div class="journey-overlay"></div><div class="journey-content"><span class="journey-meta">14 DÍAS · COLOMBIA</span><h3>Colombia, de los Andes cafeteros al Caribe colonial</h3><p>Bogotá, el Eje Cafetero, Medellín, Guatapé, el Parque Tayrona y Cartagena en una ruta que baja de la cordillera al mar.</p><a class="journey-cta" href="/colombia.html">Descúbrelo al detalle <span>→</span></a></div>
+    </article>
+    <article class="journey-card journey-jordan">
+      <img src="https://images.pexels.com/photos/18717630/pexels-photo-18717630.jpeg?auto=compress&cs=tinysrgb&w=1600" alt="Columnas romanas del Templo de Hércules con la ciudad de Amán al fondo" loading="eager" fetchpriority="high">
+      <div class="journey-overlay"></div><div class="journey-content"><span class="journey-meta">7 DÍAS · JORDANIA</span><h3>Jordania, entre maravillas antiguas y desiertos infinitos</h3><p>Descubre Petra, duerme bajo las estrellas en Wadi Rum y relájate junto al mar Muerto en una ruta de historia y paisajes inolvidables.</p><a class="journey-cta" href="/jordania.html">Descúbrelo al detalle <span>→</span></a></div>
+    </article>
+    <article class="journey-card journey-corsica">
+      <img src="https://images.unsplash.com/photo-1545129228-886291dac46f?auto=format&amp;fit=crop&amp;w=1400&amp;q=80" alt="Costa de Córcega vista desde el aire, con una torre de vigilancia genovesa sobre un cabo rocoso y aguas turquesas" loading="lazy" onerror="this.onerror=null;this.src='/destinos/corcega.svg'">
+      <div class="journey-overlay"></div><div class="journey-content"><span class="journey-meta">11 DÍAS · FRANCIA</span><h3>Córcega, la isla de la belleza entre mar y montaña</h3><p>Un circuito de 11 días: Cap Corse, Calvi, Scandola, las calanques de Piana, Bonifacio, Bavella y Corte, sin trayectos de más.</p><a class="journey-cta" href="/corcega.html">Descúbrelo al detalle <span>→</span></a></div>
+    </article>
+    <article class="journey-card journey-vienna">
+      <img src="https://images.unsplash.com/photo-1516550893923-42d28e5677af?auto=format&fit=crop&w=1400&q=85" alt="Arquitectura histórica de Viena" loading="lazy">
+      <div class="journey-overlay"></div><div class="journey-content"><span class="journey-meta">3 DÍAS · AUSTRIA</span><h3>Viena en tres días, historia imperial y planes a tu medida</h3><p>Palacios, museos, cafés históricos y paseos por la ciudad, con alternativas culturales o activas según tus gustos.</p><a class="journey-cta" href="/viena.html">Descúbrelo al detalle <span>→</span></a></div>
+    </article>
+    <article class="journey-card journey-rajasthan">
+      <img src="https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&amp;fit=crop&amp;w=1400&amp;q=80" alt="Palacio de los Vientos (Hawa Mahal) de Jaipur, en Rajastán, con dos caballos blancos decorados en primer plano" loading="lazy" onerror="this.onerror=null;this.src='/destinos/rajastan.svg'">
+      <div class="journey-overlay"></div><div class="journey-content"><span class="journey-meta">14 DÍAS · INDIA</span><h3>Rajastán, tierra de maharajás, fuertes y bazares</h3><p>Delhi, Agra, Jaipur, Pushkar, Jodhpur y Udaipur en un recorrido de fuertes, palacios, mercados y sabores locales.</p><a class="journey-cta" href="/rajastan.html">Descúbrelo al detalle <span>→</span></a></div>
+    </article>
+    <article class="journey-card journey-sarajevo">
+      <img src="https://images.unsplash.com/photo-1570831709673-03320e9d734f?auto=format&amp;fit=crop&amp;w=1400&amp;q=80" alt="Plaza de Baščaršija, el bazar otomano de Sarajevo, con un minarete y las colinas al fondo" loading="lazy" onerror="this.onerror=null;this.src='/destinos/sarajevo.svg'">
+      <div class="journey-overlay"></div><div class="journey-content"><span class="journey-meta">4 DÍAS · BOSNIA Y HERZEGOVINA</span><h3>Sarajevo, la ciudad donde se cruzan imperios</h3><p>Bazar otomano, arquitectura austrohúngara, historia viva, café bosnio y una excursión a Mostar en cuatro días.</p><a class="journey-cta" href="/sarajevo.html">Descúbrelo al detalle <span>→</span></a></div>
+    </article>
+  </div>
+  <button type="button" class="jc-flecha jc-next" aria-label="Más recomendaciones">→</button>
+</div>
+</section>
+<section class="how-section" id="como-funciona">
+  <div class="wrap how-page-grid">
+    <div class="how-page-copy"><span class="section-kicker">Tu idea, paso a paso</span><h2>¿Cómo funciona Mogavel?</h2><p class="lead">Planificar un viaje no debería convertirse en otro trabajo. Cuéntame qué te apetece y te ayudaré a convertirlo en un plan claro, flexible y pensado para ti.</p>
+      <div class="how-steps">
+        <article class="how-step"><span>01</span><div><h3>Cuéntame qué quieres vivir</h3><p>Indica el destino si ya lo tienes, las fechas, quién viaja, tu presupuesto y los intereses que más te motivan. Si aún no sabes adónde ir, también puedes empezar por una idea.</p></div></article>
+        <article class="how-step"><span>02</span><div><h3>Mogavel explora opciones</h3><p>Usa tus preferencias para orientar la búsqueda y ayudarte a comparar alternativas disponibles en los servicios conectados. La información depende de las fuentes y los datos que se puedan consultar.</p></div></article>
+        <article class="how-step"><span>03</span><div><h3>La IA organiza una propuesta</h3><p>Te ayuda a estructurar el itinerario, ordenar las etapas y valorar actividades y desplazamientos para que el viaje encaje mejor con el tiempo y el dinero que quieres dedicarle.</p></div></article>
+        <article class="how-step"><span>04</span><div><h3>Revísalo, ajústalo y descárgalo</h3><p>Utiliza la propuesta como punto de partida, pide cambios y descarga tu viaje en PDF. Si te interesa algo, puedes abrir el enlace del proveedor y reservar directamente con él: Mogavel no gestiona reservas ni cobros.</p></div></article>
       </div>
-    </section>
-  </main>
-  <footer><div class="footer-inner wrap"><span class="footer-brand">✦ Travel Agent</span><span>Viajes pensados para ti.</span></div></footer>
+      <a class="primary inline-primary" href="#inicio">Empezar a planificar <span>→</span></a>
+    </div>
+    <figure class="how-illustration"><img src="travel-agent-illustration.jpg" alt="Ilustración de los pasos para planificar y organizar un viaje con Mogavel" loading="lazy"><figcaption>De la primera idea a un viaje que encaja contigo.</figcaption></figure>
+  </div>
+</section>
+<section class="about-section" id="sobre-mogavel">
+  <div class="wrap about-grid">
+    <div class="about-image"><img src="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1200&q=85" alt="Lago alpino rodeado de montañas, un paisaje que invita a descubrir nuevos lugares" loading="lazy"><span>Tu próxima aventura empieza con una idea.</span></div>
+    <div class="about-copy"><span class="section-kicker">Viajar a tu manera</span><h2>Mucho más que elegir un destino.</h2>
+      <p>Creo que los mejores viajes comienzan con una idea: un lugar que llevas tiempo queriendo descubrir, una experiencia que te gustaría vivir o unos días libres que quieres aprovechar al máximo.</p>
+      <p>Convertir esa idea en un viaje real puede llevar tiempo. Hay que elegir destinos, organizar etapas, ajustar fechas, cuidar el presupuesto y encontrar experiencias que encajen contigo. <strong>Mogavel nace para hacer ese proceso más sencillo.</strong></p>
+      <p>Utilizo la inteligencia artificial como herramienta para ayudarte a explorar posibilidades, estructurar itinerarios y orientar las búsquedas según tus preferencias. Quiero que puedas pasar de una idea inicial a un plan claro y flexible, sin imponerte una única forma de viajar.</p>
+      <p>Algunas personas buscan cultura y gastronomía; otras prefieren naturaleza, aventura o descubrir lugares sin prisas. Mi objetivo es ayudarte a construir un viaje que tenga sentido para ti, con transparencia sobre la información disponible y las decisiones que aún quedan por tomar.</p>
+      <p class="about-signature">Mogavel · Tu próxima aventura empieza con una idea.</p>
+    </div>
+  </div>
+</section>
+</main>
+  <footer><div class="footer-inner wrap"><span class="footer-brand"><img class="footer-logo" src="/brand/mogavel-logo.png" alt="Mogavel" width="78" height="52" loading="lazy" decoding="async"></span><span>Viajes pensados para ti.</span><nav class="footer-links" aria-label="Información sobre Mogavel, legal y contacto"><a href="/sobre-mogavel.html">Sobre Mogavel</a><a href="/sobre-el-creador.html">Sobre el creador</a><a href="/contacto.html">Contacto</a><a href="/privacidad.html">Privacidad</a><a href="/cookies.html">Cookies</a><a href="/condiciones.html">Condiciones de uso</a><a href="/atribuciones.html">Atribuciones</a></nav></div><p class="footer-atribucion wrap">Datos geográficos de <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, con modificaciones: normalización, índice propio y asociación de aeropuertos) y <a href="https://ourairports.com/" target="_blank" rel="noopener">OurAirports</a> (dominio público). <a href="/atribuciones.html">Todas las atribuciones</a>.</p></footer>
+  <script src="/render-resultados.js"></script>
+  <script src="/render-datos.js"></script>
+  <script src="/calendario-rango.js"></script>
+  <script src="/estado-busqueda.js"></script>
   <script>
+    function prepararItinerario(destino, duracion, idea) {
+      const dest = document.getElementById('destino');
+      const ideaEl = document.getElementById('ideaViaje');
+      if (dest) dest.value = destino;
+      if (ideaEl) ideaEl.value = idea + ' Duración orientativa: ' + duracion + '.';
+      document.getElementById('inicio')?.scrollIntoView({behavior:'smooth', block:'start'});
+      window.setTimeout(() => { if (ideaEl) ideaEl.focus({preventScroll:true}); }, 450);
+    }
+
+    let modoBusqueda = 'complete';
+
+    /* Campos del formulario que corresponden a cada modo. Un campo oculto no se envía aunque conserve un valor escrito antes. */
+    const CAMPOS_VISIBLES = {
+      complete: { origen: true, ida: true, vuelta: true },
+      flights: { origen: true, ida: true, vuelta: true },
+      hotels: { origen: false, ida: true, vuelta: true },
+      activities: { origen: false, ida: false, vuelta: false }
+    };
+    const ETIQUETAS_FECHAS = {
+      hotels: { ida: 'Fecha de entrada', vuelta: 'Fecha de salida' },
+      otros: { ida: 'Fecha de ida', vuelta: 'Fecha de vuelta' }
+    };
+    function aplicarCamposDelModo(modo) {
+      const visibles = CAMPOS_VISIBLES[modo] || CAMPOS_VISIBLES.complete;
+      const etiquetas = ETIQUETAS_FECHAS[modo] || ETIQUETAS_FECHAS.otros;
+      ['origen', 'ida', 'vuelta'].forEach(id => {
+        const etiqueta = document.querySelector('label:has(#' + id + ')');
+        if (!etiqueta) return;
+        etiqueta.style.display = visibles[id] ? '' : 'none';
+        // Solo cambia el texto de la etiqueta (primer nodo de texto), no su estructura ni su estilo.
+        if (id !== 'origen' && etiqueta.firstChild && etiqueta.firstChild.nodeType === 3) etiqueta.firstChild.nodeValue = etiquetas[id];
+      });
+      document.querySelectorAll('#ida, #vuelta').forEach(el => el.removeAttribute('aria-invalid'));
+      // «Solo ida» solo tiene sentido donde se busca un vuelo (Viaje completo y Solo vuelos).
+      const cabeceraFechas = document.getElementById('fechasCabecera');
+      if (cabeceraFechas) cabeceraFechas.style.display = modo === 'complete' || modo === 'flights' ? '' : 'none';
+      // Las actividades solo se buscan en «Viaje completo» y «Solo actividades»; en vuelos y hoteles el bloque no se muestra.
+      const bloqueActividades = document.getElementById('actividadesForm');
+      if (bloqueActividades) bloqueActividades.style.display = modo === 'flights' || modo === 'hotels' ? 'none' : '';
+      const titulo = document.getElementById('actividadesTitulo'), ayuda = document.getElementById('actividadesAyuda');
+      if (titulo) titulo.textContent = modo === 'activities' ? '¿Qué tipo de actividades te interesan?' : '¿Quieres añadir actividades a tu viaje?';
+      if (ayuda) ayuda.textContent = modo === 'activities'
+        ? 'Elige una o varias categorías, o «Cualquier tipo» para ver propuestas variadas. Si no marcas nada, buscaremos de todo un poco.'
+        : 'Mogavel puede proponerte experiencias y actividades adaptadas al destino y a las fechas del viaje. Es opcional: si no marcas nada, no buscaremos actividades.';
+      aplicarSoloIda();
+    }
+
+    /* «Solo ida»: solo en Viaje completo y Solo vuelos. Oculta la fecha de vuelta (conserva su valor por si se desmarca) y no se envía. */
+    function soloIdaActivo() {
+      return (modoBusqueda === 'complete' || modoBusqueda === 'flights') && !!document.getElementById('soloIda')?.checked;
+    }
+    /** Tipo de viaje que viaja al backend; undefined en los modos sin vuelo (hoteles, actividades). */
+    function leerTipoViaje() {
+      if (modoBusqueda !== 'complete' && modoBusqueda !== 'flights') return undefined;
+      return soloIdaActivo() ? 'solo_ida' : 'ida_vuelta';
+    }
+    function aplicarSoloIda() {
+      const activo = soloIdaActivo();
+      const visibles = CAMPOS_VISIBLES[modoBusqueda] || CAMPOS_VISIBLES.complete;
+      const etiquetaVuelta = document.querySelector('label:has(#vuelta)');
+      if (etiquetaVuelta) etiquetaVuelta.style.display = visibles.vuelta && !activo ? '' : 'none';
+      const aviso = document.getElementById('fechasAviso');
+      if (aviso) aviso.hidden = !activo;
+      document.getElementById('vuelta')?.removeAttribute('aria-invalid');
+      if (calendarioFechas) calendarioFechas.establecerSoloIda(activo);
+    }
+    let calendarioFechas = null;
+    /* «Cualquier tipo» y las categorías concretas se excluyen entre sí. */
+    document.querySelectorAll('.actividades-form input[type=checkbox]').forEach(caja => caja.addEventListener('change', () => {
+      if (!caja.checked) return;
+      document.querySelectorAll('.actividades-form input[type=checkbox]').forEach(otra => {
+        if (otra !== caja && (caja.value === 'cualquiera' || otra.value === 'cualquiera')) otra.checked = false;
+      });
+    }));
+    /* Actividades que se envían al backend: null en los modos que no las buscan. En «Solo actividades» siempre se piden. */
+    function leerActividades() {
+      if (modoBusqueda === 'flights' || modoBusqueda === 'hotels') return null;
+      const marcadas = Array.from(document.querySelectorAll('.actividades-form input:checked')).map(i => i.value);
+      const cualquiera = marcadas.includes('cualquiera') || (modoBusqueda === 'activities' && !marcadas.length);
+      const tipos = cualquiera ? [] : marcadas;
+      return { solicitadas: modoBusqueda === 'activities' || cualquiera || tipos.length > 0, tipos, cualquiera };
+    }
+    /* Valor de un campo del formulario solo si el modo elegido lo muestra. */
+    function valorDeCampo(id) {
+      const visibles = CAMPOS_VISIBLES[modoBusqueda] || CAMPOS_VISIBLES.complete;
+      if (visibles[id] === false) return '';
+      if (id === 'vuelta' && soloIdaActivo()) return '';
+      return document.getElementById(id)?.value || '';
+    }
+    document.querySelectorAll('.search-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        modoBusqueda = tab.dataset.mode || 'complete';
+        document.querySelectorAll('.search-tab').forEach(item => {
+          const activo = item === tab;
+          item.classList.toggle('is-active', activo);
+          item.setAttribute('aria-selected', activo ? 'true' : 'false');
+        });
+        aplicarCamposDelModo(modoBusqueda);
+        // En «Solo hoteles» la salida debe ser posterior a la entrada (una noche como mínimo); con vuelos puede ser el mismo día.
+        if (calendarioFechas) calendarioFechas.establecerMinNoches(modoBusqueda === 'hotels' ? 1 : 0);
+        document.querySelector('.planner-bottom .primary').innerHTML = (modoBusqueda === 'complete' ? 'Crear mi viaje' : modoBusqueda === 'flights' ? 'Buscar vuelos' : modoBusqueda === 'hotels' ? 'Buscar hoteles' : 'Descubrir actividades') + ' <span aria-hidden="true">→</span>';
+      });
+    });
+
     /* Cada carga de la página empieza una sesión nueva.
        Las conversaciones posteriores dentro de esta página
        mantienen esta misma sesión. */
@@ -127,10 +685,26 @@
 
     function iniciarNuevaBusqueda() {
       sessionId = crypto.randomUUID();
+      window.MogavelTripBuilder?.reset();
     }
 
     /* Función común para comunicarnos con el agente. */
-    async function consultarAgente(message) {
+    /* Destino elegido en el autocompletado, si el texto visible sigue siendo el elegido (null para destinos escritos a mano). */
+    function leerDestinoSeleccionado() {
+      const el = document.getElementById('destino');
+      if (!el || !el.dataset.destinoGeo) return null;
+      try { return ptDestinoSeleccionadoVigente(JSON.parse(el.dataset.destinoGeo), String(el.value || '').trim()); } catch (_) { return null; }
+    }
+
+    /** Texto de la respuesta del agente (compatibilidad). La portada usa consultarAgenteDatos para recibir también los resultados estructurados. */
+    async function consultarAgente(message, destinoSeleccionado) {
+      const datos = await consultarAgenteDatos(message, destinoSeleccionado);
+      return typeof datos?.response === 'string' ? datos.response : '';
+    }
+
+    async function consultarAgenteDatos(message, destinoSeleccionado) {
+      const fIda = valorDeCampo('ida'), fVuelta = valorDeCampo('vuelta');
+      const tipoViaje = leerTipoViaje();
       const response =
         await fetch('/api/chat', {
           method: 'POST',
@@ -138,8 +712,18 @@
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            message,
-            sessionId
+            message: (() => {
+              const selected = window.MogavelTripBuilder?.snapshot?.() || [];
+              if (!selected.length) return message;
+              const selection = selected.map(item => '- ' + item.type + ': ' + item.name + (item.price ? (item.price.free ? ' (gratuita según el proveedor)' : item.price.basis === 'desde' ? ' (precio orientativo "desde" del proveedor: ' + item.price.value + ' ' + (item.price.currency || 'moneda no confirmada') + '; no es un precio final garantizado)' : ' (importe mostrado: ' + item.price.value + ' ' + (item.price.currency || 'moneda no confirmada') + (item.price.basis === 'noche' ? ' por noche' : '') + ')') : ' (importe no identificado)') + (item.proveedor ? ' [proveedor elegido: ' + item.proveedor + (item.precioTotal ? '; total de la estancia ' + item.precioTotal + ' ' + (item.moneda || 'moneda no confirmada') : '') + ']' : '')).join('\n');
+              return message + '\n\n[Selección actual del viaje en la web; úsala como contexto. Si pido cambiar o quitar un elemento, actualiza la propuesta y confirma claramente el cambio. No inventes precios ni des por reservados los elementos.]\n' + selection;
+            })(),
+            sessionId,
+            modo: modoBusqueda,
+            ...(destinoSeleccionado ? { destinoSeleccionado } : {}),
+            ...(modoBusqueda === 'hotels' && fIda && fVuelta ? { fechas: { entrada: fIda, salida: fVuelta } } : {}),
+            ...(tipoViaje ? { tipoViaje } : {}),
+            ...(leerActividades() ? { actividades: leerActividades() } : {})
           })
         });
 
@@ -153,8 +737,157 @@
         );
       }
 
-      return data.response;
+      return data;
     }
+
+
+    /* Respuesta de /api/chat ({ response, resultados, aviso }): con datos estructurados las tarjetas salen de los datos (no del texto). */
+    function mostrarRespuesta(datos) {
+      const results = document.getElementById('results');
+      const texto = typeof datos?.response === 'string' ? datos.response : '';
+      if (datos && datos.resultados && window.MogavelDatos) {
+        if (window.MogavelDatos.hayResultados(datos.resultados)) {
+          window.MogavelDatos.renderizar(datos.resultados, results);
+        } else if (!results.querySelector('.flight-card,.hotel-card,.activity-card')) {
+          results.replaceChildren();
+        }
+        Array.prototype.forEach.call(results.querySelectorAll('.res-explicacion'), (n) => n.remove());
+        if (!results.querySelector('.loading') || results.children.length > 1) Array.prototype.forEach.call(results.querySelectorAll('.loading'), (n) => n.remove());
+        if (texto || datos.aviso) {
+          const nota = document.createElement('div');
+          nota.className = 'result-text res-explicacion';
+          nota.textContent = [texto.replace(/[#*]{1,3}/g, ''), datos.aviso].filter(Boolean).join('\n\n');
+          nota.style.whiteSpace = 'pre-wrap';
+          nota.style.marginTop = '24px';
+          results.appendChild(nota);
+        }
+        return;
+      }
+      renderResultados(texto);
+    }
+
+    /* Autocompletado visual de ciudades: las sugerencias salen SOLO de /api/geo (catálogo de destinos). La lista siguiente
+       NO es un catálogo: solo ayuda a detectar contradicciones entre el formulario y el texto libre (componerPeticionViaje). */
+    const ciudadesMogavel = [
+      {ciudad:'Madrid',pais:'España',codigo:'MAD',aliases:['madrid','mad']},
+      {ciudad:'Barcelona',pais:'España',codigo:'BCN',aliases:['barcelona','bcn']},
+      {ciudad:'Bilbao',pais:'España',codigo:'BIO',aliases:['bilbao','bio']},
+      {ciudad:'San Sebastián',pais:'España',codigo:'EAS',aliases:['san sebastian','donostia','eas']},
+      {ciudad:'Málaga',pais:'España',codigo:'AGP',aliases:['malaga','agp']},
+      {ciudad:'Sevilla',pais:'España',codigo:'SVQ',aliases:['sevilla','seville','svq']},
+      {ciudad:'Valencia',pais:'España',codigo:'VLC',aliases:['valencia','vlc']},
+      {ciudad:'Roma',pais:'Italia',codigo:'ROM',aliases:['roma','rome','rom']},
+      {ciudad:'Florencia',pais:'Italia',codigo:'FLR',aliases:['florencia','florence','flr']},
+      {ciudad:'Venecia',pais:'Italia',codigo:'VCE',aliases:['venecia','venice','vce']},
+      {ciudad:'Milán',pais:'Italia',codigo:'MIL',aliases:['milan','mil']},
+      {ciudad:'París',pais:'Francia',codigo:'PAR',aliases:['paris','par']},
+      {ciudad:'Londres',pais:'Reino Unido',codigo:'LON',aliases:['londres','london','lon']},
+      {ciudad:'Lisboa',pais:'Portugal',codigo:'LIS',aliases:['lisboa','lisbon','lis']},
+      {ciudad:'Oporto',pais:'Portugal',codigo:'OPO',aliases:['oporto','porto','opo']},
+      {ciudad:'Ámsterdam',pais:'Países Bajos',codigo:'AMS',aliases:['amsterdam','ams']},
+      {ciudad:'Bruselas',pais:'Bélgica',codigo:'BRU',aliases:['bruselas','brussels','bru']},
+      {ciudad:'Berlín',pais:'Alemania',codigo:'BER',aliases:['berlin','ber']},
+      {ciudad:'Múnich',pais:'Alemania',codigo:'MUC',aliases:['munich','munich','muc']},
+      {ciudad:'Viena',pais:'Austria',codigo:'VIE',aliases:['viena','vienna','vie']},
+      {ciudad:'Praga',pais:'Chequia',codigo:'PRG',aliases:['praga','prague','prg']},
+      {ciudad:'Atenas',pais:'Grecia',codigo:'ATH',aliases:['atenas','athens','ath']},
+      {ciudad:'Estambul',pais:'Turquía',codigo:'IST',aliases:['estambul','istanbul','ist']},
+      {ciudad:'Nueva York',pais:'Estados Unidos',codigo:'NYC',aliases:['nueva york','new york','nyc']},
+      {ciudad:'Miami',pais:'Estados Unidos',codigo:'MIA',aliases:['miami','mia']},
+      {ciudad:'Tokio',pais:'Japón',codigo:'TYO',aliases:['tokio','tokyo','tyo']},
+      {ciudad:'Kioto',pais:'Japón',codigo:'UKY',aliases:['kioto','kyoto']},
+      {ciudad:'Bangkok',pais:'Tailandia',codigo:'BKK',aliases:['bangkok','bkk']},
+      {ciudad:'Madinah',pais:'Arabia Saudí',codigo:'MED',aliases:['madinah','medina','med']},
+      {ciudad:'Madison',pais:'Estados Unidos',codigo:'MSN',aliases:['madison','msn']}
+    ];
+    const normalizarCiudad = valor => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    function configurarAutocompletado(inputId) {
+      const input = document.getElementById(inputId);
+      const panel = document.getElementById(inputId + '-suggestions');
+      if (!input || !panel) return;
+      let opciones = [];
+      let activo = -1;
+      let secuencia = 0;
+      let temporizador = null;
+      function cerrar() { panel.classList.remove('is-open'); input.setAttribute('aria-expanded','false'); activo = -1; }
+      function elegir(opcion) {
+        // Con región («Salento, Apulia») se muestra también en el campo, para ver qué homónimo se ha elegido.
+        input.value = opcion.region ? opcion.ciudad + ', ' + opcion.region : opcion.ciudad;
+        input.dataset.codigoCiudad = opcion.codigo || '';
+        input.dataset.paisCiudad = opcion.pais || '';
+        if (opcion.id) input.dataset.geoId = opcion.id; else delete input.dataset.geoId;
+        if (opcion.tipo) input.dataset.geoTipo = opcion.tipo; else delete input.dataset.geoTipo;
+        // Identidad geográfica elegida (la única fuente fiable para el backend; el texto visible puede ser ambiguo).
+        input.dataset.destinoGeo = JSON.stringify({nombre: opcion.ciudad, pais: opcion.pais || '', codigoPais: opcion.codigoPais || '', region: opcion.region || '', id: opcion.id || '', tipo: opcion.tipo || ''});
+        cerrar();
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+      function mostrar() {
+        if (!opciones.length) {
+          panel.innerHTML = '<div class="city-suggestion-empty">No hay coincidencias. Puedes continuar escribiendo el destino completo.</div>';
+        } else {
+          panel.innerHTML = opciones.map((ciudad,index) => {
+            const etiqueta = ciudad.codigos || ciudad.codigo || (ciudad.tipo === 'pais' ? 'PAÍS' : ciudad.tipo === 'region' ? 'REGIÓN' : ciudad.tipo === 'aeropuerto' ? 'AEROPUERTO' : 'DESTINO');
+            return '<button type="button" class="city-suggestion" role="option" aria-selected="'+(index===activo)+'" data-index="'+index+'"><span class="city-suggestion-icon" aria-hidden="true">⌖</span><span class="city-suggestion-copy"><strong>'+escaparHtmlCiudad(ciudad.ciudad)+'</strong><small>'+escaparHtmlCiudad(ciudad.region ? ciudad.region + ', ' + ciudad.pais : ciudad.pais)+'</small></span><span class="city-suggestion-code">'+escaparHtmlCiudad(etiqueta)+'</span></button>';
+          }).join('');
+        }
+        panel.classList.add('is-open');
+        input.setAttribute('aria-expanded','true');
+      }
+      async function pintar() {
+        const consultaTexto = input.value.trim();
+        const consulta = normalizarCiudad(consultaTexto);
+        const token = ++secuencia;
+        if (consulta.length < (/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+$/u.test(consulta) ? 2 : 3)) { cerrar(); return; }
+        try {
+          const response = await fetch('/api/geo?q=' + encodeURIComponent(consultaTexto) + '&limite=7', { headers: { 'Accept': 'application/json' } });
+          const data = await response.json();
+          if (token !== secuencia) return;
+          if (response.ok && data && data.ok && Array.isArray(data.resultados)) {
+            opciones = data.resultados.map(item => ({
+              ciudad: item.nombre,
+              pais: item.nombrePais || item.codigoPais || '',
+              codigo: Array.isArray(item.aeropuertos) && item.aeropuertos.length ? item.aeropuertos[0] : '',
+              codigos: Array.isArray(item.aeropuertos) ? item.aeropuertos.slice(0, 3).join(' · ') : '',
+              id: item.id,
+              tipo: item.tipo,
+              codigoPais: item.codigoPais || '',
+              region: item.region || ''
+            }));
+          } else {
+            throw new Error('Catálogo todavía no disponible');
+          }
+        } catch (_) {
+          // Sin catálogo no se inventan sugerencias: la única fuente de destinos es /api/geo.
+          opciones = [];
+        }
+        // Una respuesta tardía no reabre el desplegable si el campo ya perdió el foco (antes tapaba los controles siguientes).
+        if (token === secuencia && document.activeElement === input) mostrar();
+      }
+      input.addEventListener('input',()=>{
+        delete input.dataset.codigoCiudad;
+        delete input.dataset.paisCiudad;
+        delete input.dataset.geoId;
+        delete input.dataset.geoTipo;
+        delete input.dataset.destinoGeo;
+        activo=-1;
+        clearTimeout(temporizador);
+        temporizador=setTimeout(pintar,180);
+      });
+      input.addEventListener('keydown',event=>{
+        if (!panel.classList.contains('is-open')) return;
+        if (event.key==='ArrowDown') {event.preventDefault();activo=Math.min(activo+1,opciones.length-1);mostrar();}
+        else if (event.key==='ArrowUp') {event.preventDefault();activo=Math.max(activo-1,0);mostrar();}
+        else if (event.key==='Enter' && activo>=0 && opciones[activo]) {event.preventDefault();elegir(opciones[activo]);}
+        else if (event.key==='Escape') cerrar();
+      });
+      panel.addEventListener('mousedown',event=>{const boton=event.target.closest('[data-index]');if(boton){event.preventDefault();elegir(opciones[Number(boton.dataset.index)]);}});
+      document.addEventListener('click',event=>{if(!input.parentElement.contains(event.target))cerrar();});
+      input.addEventListener('blur',()=>{setTimeout(()=>{if(!panel.contains(document.activeElement))cerrar();},120);});
+    }
+    function escaparHtmlCiudad(valor) { return String(valor).replace(/[&<>"']/g,caracter=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[caracter])); }
+    configurarAutocompletado('origen');
+    configurarAutocompletado('destino');
 
     function usarEjemplo(button) {
       document.getElementById('ideaViaje').value = button.textContent.trim();
@@ -169,63 +902,353 @@
       document.getElementById('inicio').scrollIntoView({ behavior: 'smooth' });
     }
 
-    /* Primera búsqueda. */
-    async function buscarViaje() {
-      // Una nueva búsqueda siempre empieza desde cero, incluso
-      // si usa exactamente los mismos datos que una búsqueda anterior.
-      iniciarNuevaBusqueda();
+    /* === COMPOSICION_PETICION:INICIO === */
+    /* Combina el formulario estructurado y el texto libre en UNA sola petición.
+       Funciones puras (sin DOM): se prueban en test/formulario.test.ts.
+       - Solo formulario  -> misma frase que antes.
+       - Solo texto libre -> el texto tal cual (el agente lo interpreta como hasta ahora).
+       - Ambos            -> datos del formulario + "Preferencias e instrucciones adicionales".
+       - Contradicción en datos esenciales (destino, origen, fechas, viajeros)
+         -> no se busca: se pide aclaración. */
+    const PT_MESES = {enero:1,febrero:2,marzo:3,abril:4,mayo:5,junio:6,julio:7,agosto:8,septiembre:9,setiembre:9,octubre:10,noviembre:11,diciembre:12};
+    const PT_MES_RE = '(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)';
+    const PT_NUMEROS = {un:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10};
 
-      const idea =
-        document.getElementById('ideaViaje').value.trim();
+    function ptNormalizar(valor) {
+      return String(valor == null ? '' : valor).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    }
+    function ptEscaparRegex(valor) { return String(valor).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
-      const origen =
-        document.getElementById('origen')?.value || '';
+    function ptNombresCiudad(ciudad) {
+      const codigo = ptNormalizar(ciudad.codigo);
+      return [ciudad.ciudad].concat(ciudad.aliases || []).map(ptNormalizar)
+        .filter((nombre, i, todos) => nombre.length >= 3 && nombre !== codigo && todos.indexOf(nombre) === i);
+    }
+    function ptClaveCiudad(nombre, ciudades) {
+      const base = ptNormalizar(String(nombre).split(',')[0].replace(/\(.*?\)/g, '')).replace(/^aeropuerto (?:internacional )?(?:de )?/, '');
+      for (const ciudad of ciudades) {
+        if (ptNombresCiudad(ciudad).indexOf(base) !== -1) return ptNormalizar(ciudad.ciudad);
+      }
+      return base;
+    }
+    /* Ciudades del catálogo citadas en el texto; marca las que van tras "desde/saliendo de" (origen). */
+    function ptCiudadesEnTexto(textoNormalizado, ciudades) {
+      const encontradas = [];
+      for (const ciudad of ciudades) {
+        for (const nombre of ptNombresCiudad(ciudad)) {
+          const re = new RegExp('(^|[^a-z0-9])' + ptEscaparRegex(nombre) + '(?![a-z0-9])', 'g');
+          let m;
+          while ((m = re.exec(textoNormalizado)) !== null) {
+            const inicio = m.index + m[1].length;
+            const antes = textoNormalizado.slice(Math.max(0, inicio - 24), inicio);
+            encontradas.push({
+              clave: ptNormalizar(ciudad.ciudad),
+              nombre: ciudad.ciudad,
+              esOrigen: /(?:desde|saliendo de|salgo de|salimos de|parto de|partimos de)\s*$/.test(antes)
+            });
+          }
+        }
+      }
+      return encontradas;
+    }
 
-      const destino =
-        document.getElementById('destino')?.value || '';
+    function ptFechasEnTexto(texto) {
+      let resto = texto;
+      const fechas = [];
+      const rangos = [];
+      const meses = [];
+      const anio = valor => valor ? (String(valor).length === 2 ? 2000 + Number(valor) : Number(valor)) : null;
+      const tomar = (re, fn) => { resto = resto.replace(re, function () { fn(Array.prototype.slice.call(arguments)); return ' '; }); };
+      tomar(/\b(\d{4})-(\d{2})-(\d{2})\b/g, m => fechas.push({dia: +m[3], mes: +m[2], anio: +m[1]}));
+      tomar(new RegExp('\\b(?:del\\s+)?(\\d{1,2})\\s+al\\s+(\\d{1,2})\\s+de\\s+' + PT_MES_RE + '(?:\\s+(?:de|del)\\s+(\\d{4}))?', 'g'), m => {
+        const mes = PT_MESES[m[3]];
+        const a = anio(m[4]);
+        rangos.push([{dia: +m[1], mes, anio: a}, {dia: +m[2], mes, anio: a}]);
+      });
+      tomar(new RegExp('\\b(\\d{1,2})\\s+de\\s+' + PT_MES_RE + '(?:\\s+(?:de|del)\\s+(\\d{4}))?', 'g'), m => fechas.push({dia: +m[1], mes: PT_MESES[m[2]], anio: anio(m[3])}));
+      tomar(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g, m => { if (+m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) fechas.push({dia: +m[1], mes: +m[2], anio: anio(m[3])}); });
+      tomar(/\b(\d{1,2})-(\d{1,2})-(\d{4})\b/g, m => { if (+m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) fechas.push({dia: +m[1], mes: +m[2], anio: +m[3]}); });
+      tomar(new RegExp('\\b(?:en|durante|para|a finales de|a principios de|a mediados de|finales de|principios de|mediados de)\\s+' + PT_MES_RE + '\\b', 'g'), m => meses.push(PT_MESES[m[1]]));
+      return {fechas, rangos, meses};
+    }
+    function ptIsoAPartes(iso) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+      return m ? {anio: +m[1], mes: +m[2], dia: +m[3]} : null;
+    }
+    function ptIgualFecha(texto, iso) {
+      const f = ptIsoAPartes(iso);
+      return !!f && texto.mes === f.mes && texto.dia === f.dia && (texto.anio === null || texto.anio === f.anio);
+    }
+    function ptValor(partes, anioPorDefecto) { return Date.UTC(partes.anio == null ? anioPorDefecto : partes.anio, partes.mes - 1, partes.dia); }
 
-      const ida =
-        document.getElementById('ida')?.value || '';
+    function ptViajerosEnTexto(texto) {
+      const palabras = Object.keys(PT_NUMEROS).join('|');
+      const re = new RegExp('\\b(?:somos\\s+(\\d{1,2}|' + palabras + ')\\b|(\\d{1,2}|' + palabras + ')\\s+(?:personas|viajeros|adultos|pasajeros|pax)\\b)');
+      const m = re.exec(texto);
+      if (!m) return null;
+      const bruto = m[1] || m[2];
+      return /^\d+$/.test(bruto) ? Number(bruto) : PT_NUMEROS[bruto];
+    }
 
-      const vuelta =
-        document.getElementById('vuelta')?.value || '';
+    function ptContradicciones(f, ciudades) {
+      const texto = ptNormalizar(f.idea);
+      const out = [];
+      const menciones = ptCiudadesEnTexto(texto, ciudades);
+      const claveOrigen = f.origen ? ptClaveCiudad(f.origen, ciudades) : '';
+      const claveDestino = f.destino ? ptClaveCiudad(f.destino, ciudades) : '';
 
-      const viajeros =
-        document.getElementById('viajeros')?.value || '';
+      if (f.destino) {
+        const otras = menciones.filter(c => !c.esOrigen && c.clave !== claveDestino && c.clave !== claveOrigen);
+        const cita = menciones.some(c => c.clave === claveDestino);
+        if (otras.length && !cita) out.push({campo: 'destino', formulario: f.destino, texto: otras[0].nombre});
+      }
+      if (f.origen) {
+        const deSalida = menciones.filter(c => c.esOrigen);
+        if (deSalida.length && !deSalida.some(c => c.clave === claveOrigen)) out.push({campo: 'origen', formulario: f.origen, texto: deSalida[0].nombre});
+      }
 
-      const presupuesto =
-        document.getElementById('presupuesto')?.value || '';
+      const ida = ptIsoAPartes(f.ida);
+      const vuelta = ptIsoAPartes(f.vuelta);
+      if (ida || vuelta) {
+        const anioBase = (ida || vuelta).anio;
+        const enTexto = ptFechasEnTexto(texto);
+        const etiqueta = t => String(t.dia).padStart(2, '0') + '/' + String(t.mes).padStart(2, '0') + (t.anio ? '/' + t.anio : '');
+        const formularioFechas = [f.ida, f.vuelta].filter(Boolean).join(' → ');
+        let conflicto = null;
+        enTexto.rangos.forEach(r => {
+          if (conflicto) return;
+          const encaja = (!f.ida || ptIgualFecha(r[0], f.ida)) && (!f.vuelta || ptIgualFecha(r[1], f.vuelta)) && (!!f.ida || !!f.vuelta);
+          if (!encaja) conflicto = etiqueta(r[0]) + ' → ' + etiqueta(r[1]);
+        });
+        enTexto.fechas.forEach(d => {
+          if (conflicto) return;
+          let dentro;
+          if (ida && vuelta) { const v = ptValor(d, anioBase); dentro = v >= ptValor(ida, anioBase) && v <= ptValor(vuelta, anioBase); }
+          else dentro = ptIgualFecha(d, f.ida || f.vuelta);
+          if (!dentro) conflicto = etiqueta(d);
+        });
+        enTexto.meses.forEach(mes => {
+          if (conflicto) return;
+          const mesesFormulario = [ida, vuelta].filter(Boolean).map(p => p.mes);
+          if (mesesFormulario.indexOf(mes) === -1) conflicto = 'mes ' + mes;
+        });
+        if (conflicto) out.push({campo: 'fechas', formulario: formularioFechas, texto: conflicto});
+      }
 
-      const preferencias =
-        Array.from(
-          document.querySelectorAll(
-            '.preferences input:checked'
-          )
-        ).map(input => input.value);
+      const viajerosTexto = ptViajerosEnTexto(texto);
+      if (f.viajerosTocado && viajerosTexto !== null && viajerosTexto !== Number(f.viajeros)) {
+        out.push({campo: 'viajeros', formulario: String(f.viajeros), texto: String(viajerosTexto)});
+      }
+      return out;
+    }
 
+    /* Destino elegido en el autocompletado: solo vale si el texto visible sigue siendo el elegido (si se editó a mano, se ignora). */
+    function ptDestinoSeleccionadoVigente(sel, destinoVisible) {
+      if (!sel || typeof sel !== 'object' || Array.isArray(sel)) return null;
+      const nombre = String(sel.nombre == null ? '' : sel.nombre).trim();
+      const t = valor => String(valor == null ? '' : valor).trim();
+      /* El campo muestra «Nombre» o, si el destino tiene región, «Nombre, Región» (así se distingue Salento de Apulia del de Quindío). */
+      const visibles = [nombre, t(sel.region) ? nombre + ', ' + t(sel.region) : ''].filter(Boolean);
+      if (!nombre || visibles.indexOf(destinoVisible) === -1) return null;
+      return {nombre: nombre, pais: t(sel.pais), codigoPais: t(sel.codigoPais), region: t(sel.region), id: t(sel.id), tipo: t(sel.tipo)};
+    }
+
+    /* «Salento, Quindío, Colombia»: nombre, región y país sin duplicar lo que el nombre ya contiene. */
+    function ptEtiquetaDestino(sel) {
+      const partes = [sel.nombre];
+      const yaEsta = p => !p || sel.nombre.toLowerCase().indexOf(p.toLowerCase()) !== -1;
+      if (!yaEsta(sel.region)) partes.push(sel.region);
+      if (!yaEsta(sel.pais)) partes.push(sel.pais);
+      return partes.join(', ');
+    }
+
+    /* Fecha «YYYY-MM-DD» real del calendario (rechaza 2027-02-30, 2027-13-01, texto, etc.). */
+    function ptFechaIsoValida(valor) {
+      if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+      const [a, m, d] = valor.split('-').map(Number);
+      const f = new Date(Date.UTC(a, m - 1, d));
+      return f.getUTCFullYear() === a && f.getUTCMonth() === m - 1 && f.getUTCDate() === d;
+    }
+
+    /* Fechas de «Solo hoteles». Sin ninguna fecha es válido (las puede dar el texto libre o pedirlas el agente); con alguna,
+       hacen falta las dos, reales, la entrada no puede ser anterior a hoy y la salida debe ser posterior a la entrada. `hoy` = «YYYY-MM-DD». */
+    function validarFechasHotel(entrada, salida, hoy) {
+      const e = String(entrada || '').trim(), s = String(salida || '').trim();
+      if (!e && !s) return {ok: true, vacio: true, entrada: '', salida: ''};
+      if (!e || !s) return {ok: false, campo: e ? 'vuelta' : 'ida', error: 'Indica la fecha de entrada y la de salida.'};
+      if (!ptFechaIsoValida(e)) return {ok: false, campo: 'ida', error: 'La fecha de entrada no es válida.'};
+      if (!ptFechaIsoValida(s)) return {ok: false, campo: 'vuelta', error: 'La fecha de salida no es válida.'};
+      if (hoy && e < hoy) return {ok: false, campo: 'ida', error: 'La fecha de entrada no puede ser anterior a hoy.'};
+      if (s <= e) return {ok: false, campo: 'vuelta', error: 'La fecha de salida debe ser posterior a la fecha de entrada.'};
+      return {ok: true, vacio: false, entrada: e, salida: s};
+    }
+
+    function ptFraseFormulario(f, incluirViajeros) {
       const partes = [];
-      if (idea) partes.push(idea);
-      if (origen || destino) partes.push(`Quiero viajar${origen ? ` de ${origen}` : ''}${destino ? ` a ${destino}` : ''}`);
-      if (ida || vuelta) partes.push(`del ${ida} al ${vuelta}`);
-      if (viajeros) partes.push(`para ${viajeros} personas`);
+      if (f.modo === 'hotels') {
+        if (f.destino) partes.push('Quiero alojarme en ' + (f.destinoEtiqueta || f.destino));
+        if (f.ida && f.vuelta) partes.push('con entrada el ' + f.ida + ' y salida el ' + f.vuelta);
+        else if (f.ida) partes.push('con entrada el ' + f.ida);
+        else if (f.vuelta) partes.push('con salida el ' + f.vuelta);
+        if (f.viajeros && incluirViajeros) partes.push('para ' + f.viajeros + ' personas');
+        if (f.presupuesto) partes.push('con un presupuesto total de ' + f.presupuesto + ' euros');
+        return partes.join(' ');
+      }
+      if (f.origen || f.destino) partes.push('Quiero viajar' + (f.origen ? ' de ' + f.origen : '') + (f.destino ? ' a ' + (f.destinoEtiqueta || f.destino) : ''));
+      if (f.soloIda) partes.push(f.ida ? 'en un viaje de solo ida, con fecha de salida ' + f.ida + ' y sin vuelta' : 'en un viaje de solo ida, sin vuelta');
+      else if (f.ida && f.vuelta) partes.push('del ' + f.ida + ' al ' + f.vuelta);
+      else if (f.ida) partes.push('con fecha de ida ' + f.ida);
+      else if (f.vuelta) partes.push('con fecha de vuelta ' + f.vuelta);
+      if (f.viajeros && incluirViajeros) partes.push('para ' + f.viajeros + ' personas');
+      if (f.presupuesto) partes.push('con un presupuesto total de ' + f.presupuesto + ' euros');
+      if (f.preferencias.includes('cualquiera')) partes.push('y quiero añadir actividades de cualquier tipo, con propuestas variadas');
+      else if (f.preferencias.length) partes.push('y me interesan actividades relacionadas con ' + f.preferencias.join(', '));
+      return partes.join(' ');
+    }
 
-      if (presupuesto) {
-        partes.push(
-          `con un presupuesto total de ${presupuesto} euros`
-        );
+    function componerPeticionViaje(entrada, ciudades) {
+      const catalogo = ciudades || [];
+      const limpio = valor => String(valor == null ? '' : valor).trim();
+      const f = {
+        idea: limpio(entrada.idea), origen: limpio(entrada.origen), destino: limpio(entrada.destino),
+        ida: limpio(entrada.ida), vuelta: limpio(entrada.vuelta), viajeros: limpio(entrada.viajeros),
+        presupuesto: limpio(entrada.presupuesto), modo: limpio(entrada.modo), soloIda: entrada.soloIda === true,
+        destinoSeleccionado: ptDestinoSeleccionadoVigente(entrada.destinoSeleccionado, limpio(entrada.destino)),
+        preferencias: Array.isArray(entrada.preferencias) ? entrada.preferencias.map(limpio).filter(Boolean) : [],
+        viajerosTocado: !!entrada.viajerosTocado
+      };
+      f.destinoEtiqueta = f.destinoSeleccionado ? ptEtiquetaDestino(f.destinoSeleccionado) : '';
+      /* "viajeros" trae un valor por defecto: solo cuenta como dato del usuario si lo ha cambiado. */
+      const hayFormulario = !!(f.origen || f.destino || f.ida || f.vuelta || f.presupuesto || f.preferencias.length || f.viajerosTocado);
+
+      if (!f.idea && !hayFormulario) return {estado: 'ok', fuente: 'vacio', mensaje: 'Ayúdame a planear un viaje', aclaraciones: []};
+      if (f.idea && !hayFormulario) return {estado: 'ok', fuente: 'texto', mensaje: f.idea, aclaraciones: []};
+      if (!f.idea) return {estado: 'ok', fuente: 'formulario', mensaje: ptFraseFormulario(f, true), aclaraciones: []};
+
+      const aclaraciones = ptContradicciones(f, catalogo);
+      if (aclaraciones.length) return {estado: 'aclaracion', fuente: 'mixto', mensaje: '', aclaraciones};
+
+      /* Si el usuario no ha tocado "viajeros" y el texto indica un número, manda el texto. */
+      const incluirViajeros = f.viajerosTocado || ptViajerosEnTexto(ptNormalizar(f.idea)) === null;
+      return {
+        estado: 'ok', fuente: 'mixto', aclaraciones: [],
+        mensaje: ptFraseFormulario(f, incluirViajeros) +
+          ' Preferencias e instrucciones adicionales del usuario (complementan los datos del formulario): ' + f.idea
+      };
+    }
+
+    function textoAclaracionViaje(aclaraciones) {
+      const nombres = {destino: 'Destino', origen: 'Origen', fechas: 'Fechas', viajeros: 'Viajeros'};
+      return 'He encontrado datos distintos entre el formulario y tu texto, y prefiero no elegir por ti:\n' +
+        aclaraciones.map(a => '• ' + (nombres[a.campo] || a.campo) + ': formulario «' + a.formulario + '» / texto «' + a.texto + '»').join('\n') +
+        '\nCorrige el formulario o el texto para que coincidan y vuelve a pulsar el botón de búsqueda.';
+    }
+    /* === COMPOSICION_PETICION:FIN === */
+
+    /* Primera búsqueda. */
+    let busquedaEnCurso = false;
+    let viajerosTocado = false;
+    document.getElementById('viajeros')?.addEventListener('change', () => { viajerosTocado = true; });
+
+    // Al volver con «Atrás» desde /resultados.html la página puede restaurarse desde caché con la búsqueda marcada como en curso.
+    window.addEventListener('pageshow', event => { if (event.persisted) busquedaEnCurso = false; });
+
+    async function buscarViaje() {
+      // Evita lanzar dos búsquedas a la vez (doble clic): cada una consume créditos.
+      if (busquedaEnCurso) return;
+
+      // «Solo hoteles»: fechas de entrada y salida válidas antes de buscar (cada búsqueda consume créditos).
+      if (modoBusqueda === 'hotels') {
+        const d = new Date();
+        const hoy = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        const v = validarFechasHotel(valorDeCampo('ida'), valorDeCampo('vuelta'), hoy);
+        document.querySelectorAll('#ida, #vuelta').forEach(el => el.removeAttribute('aria-invalid'));
+        if (!v.ok) {
+          const r = document.getElementById('results');
+          r.style.display = 'block'; r.style.whiteSpace = '';
+          r.textContent = v.error;
+          r.setAttribute('role', 'alert');
+          document.getElementById(v.campo)?.setAttribute('aria-invalid', 'true');
+          document.getElementById(v.campo)?.focus();
+          return;
+        }
+        document.getElementById('results').removeAttribute('role');
       }
 
-      if (preferencias.length) {
-        partes.push(
-          `y me interesan actividades relacionadas con ${preferencias.join(', ')}`
-        );
+      // «Viaje completo» y «Solo vuelos»: fechas coherentes antes de buscar (la vuelta nunca antes de la ida; con «Solo ida» no se exige vuelta).
+      if ((modoBusqueda === 'complete' || modoBusqueda === 'flights') && window.MogavelCalendario) {
+        const d = new Date();
+        const hoy = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        const v = window.MogavelCalendario.validarFechasViaje({ ida: valorDeCampo('ida'), vuelta: valorDeCampo('vuelta'), soloIda: soloIdaActivo(), hoy });
+        document.querySelectorAll('#ida, #vuelta').forEach(el => el.removeAttribute('aria-invalid'));
+        if (!v.ok) {
+          const r = document.getElementById('results');
+          r.style.display = 'block'; r.style.whiteSpace = '';
+          r.textContent = v.error;
+          r.setAttribute('role', 'alert');
+          document.getElementById(v.campo)?.setAttribute('aria-invalid', 'true');
+          document.getElementById(v.campo)?.focus();
+          return;
+        }
+        document.getElementById('results').removeAttribute('role');
       }
 
-      const message =
-        partes.join(' ') || 'Ayúdame a planear un viaje';
+      const peticion = componerPeticionViaje({
+        modo: modoBusqueda,
+        soloIda: soloIdaActivo(),
+        idea: document.getElementById('ideaViaje').value,
+        origen: valorDeCampo('origen'),
+        destino: document.getElementById('destino')?.value,
+        destinoSeleccionado: leerDestinoSeleccionado(),
+        ida: valorDeCampo('ida'),
+        vuelta: valorDeCampo('vuelta'),
+        viajeros: document.getElementById('viajeros')?.value,
+        presupuesto: document.getElementById('presupuesto')?.value,
+        preferencias: (a => a ? (a.cualquiera ? ['cualquiera'] : a.tipos) : [])(leerActividades()),
+        viajerosTocado
+      }, ciudadesMogavel);
 
       const results =
         document.getElementById('results');
+
+      // Contradicción en datos esenciales: se pide aclaración y NO se busca.
+      if (peticion.estado === 'aclaracion') {
+        results.style.display = 'block';
+        results.textContent = textoAclaracionViaje(peticion.aclaraciones);
+        results.style.whiteSpace = 'pre-line';
+        return;
+      }
+      results.style.whiteSpace = '';
+
+      // Una nueva búsqueda siempre empieza desde cero, incluso
+      // si usa exactamente los mismos datos que una búsqueda anterior.
+      iniciarNuevaBusqueda();
+      const message = peticion.mensaje;
+      const destinoSeleccionado = leerDestinoSeleccionado();
+      busquedaEnCurso = true;
+
+      // Los resultados se muestran en /resultados.html (pestañas Vuelos / Hoteles / Actividades).
+      // Si no se puede guardar el estado (almacenamiento bloqueado), se mantiene el flujo anterior en esta misma página.
+      if (window.MogavelEstado && window.MogavelEstado.iniciar({
+        sessionId,
+        mensaje: message,
+        modo: typeof modoBusqueda === 'string' ? modoBusqueda : 'complete',
+        formulario: {
+          idea: document.getElementById('ideaViaje').value,
+          origen: valorDeCampo('origen'),
+          destino: document.getElementById('destino')?.value || '',
+          destinoSeleccionado: destinoSeleccionado,
+          ida: valorDeCampo('ida'),
+          vuelta: valorDeCampo('vuelta'),
+          ...(leerTipoViaje() ? { tipoViaje: leerTipoViaje() } : {}),
+          viajeros: document.getElementById('viajeros')?.value || '',
+          presupuesto: document.getElementById('presupuesto')?.value || '',
+          actividades: leerActividades()
+        }
+      })) {
+        window.location.assign('/resultados.html');
+        return;
+      }
 
       results.style.display = 'block';
       results.innerHTML =
@@ -233,9 +1256,9 @@
 
       try {
         const respuesta =
-          await consultarAgente(message);
+          await consultarAgenteDatos(message, destinoSeleccionado);
 
-        renderResultados(respuesta);
+        mostrarRespuesta(respuesta);
 
         document.getElementById('chatBox')
           .style.display = 'block';
@@ -243,492 +1266,54 @@
         results.textContent =
           'Ha ocurrido un error: ' +
           error.message;
+      } finally {
+        busquedaEnCurso = false;
       }
-    }
-
-    function escapeHtml(value) {
-      return String(value).replace(/[&<>"']/g, char => ({
-        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'
-      }[char]));
-    }
-
-    function linkifyText(value) {
-      // Primero preservamos los enlaces Markdown que ya devuelve el agente.
-      // Así evitamos convertir de nuevo la URL que está dentro de [texto](URL).
-      const placeholders = [];
-      const withPlaceholders = String(value).replace(
-        /\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,
-        function(match, label, url) {
-          const index = placeholders.length;
-          placeholders.push(
-            '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer" class="result-link">' +
-            escapeHtml(label) +
-            ' ↗</a>'
-          );
-          return '__MARKDOWN_LINK_' + index + '__';
-        }
-      );
-
-      const escaped = escapeHtml(withPlaceholders);
-
-      const linked = escaped.replace(
-        /https?:\/\/[^\s<]+/g,
-        function(url) {
-          const cleanUrl = url.replace(/[),.;]+$/, '');
-          return '<a href="' + cleanUrl + '" target="_blank" rel="noopener noreferrer" class="result-link">Ver oferta ↗</a>';
-        }
-      );
-
-      return linked.replace(
-        /__MARKDOWN_LINK_(\d+)__/g,
-        function(match, index) {
-          return placeholders[Number(index)] || match;
-        }
-      );
-    }
-
-    function renderResultados(respuesta) {
-      const results = document.getElementById('results');
-      const chatBox = document.getElementById('chatBox');
-      if (chatBox) chatBox.style.display = 'block';
-      const lines = respuesta.replace(/\r/g, '').split('\n');
-      const headingIndex = lines.findIndex(line => /^###\s+Vuelos\s*$/i.test(line.trim()));
-
-      function markdownLink(text) {
-        const match = String(text).match(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/);
-        return match ? { label: match[1], url: match[2].replace(/[),.;]+$/, '') } : null;
-      }
-
-      function renderTripSummary(linesBefore) {
-        const raw = linesBefore.filter(Boolean);
-        const routeLine = raw.find(line => /^##\s+/.test(line.trim())) || '';
-        const datesLine = raw.find(line => /^\*\*Fechas:\*\*/i.test(line.trim())) || '';
-        const travelersLine = raw.find(line => /^\*\*Viajeros:\*\*/i.test(line.trim())) || '';
-
-        const route = routeLine.replace(/^##\s+/, '').replace(/\*\*/g, '').trim();
-        const dates = datesLine.replace(/^\*\*Fechas:\*\*\s*/i, '').replace(/\*\*/g, '').trim();
-        const travelers = travelersLine.replace(/^\*\*Viajeros:\*\*\s*/i, '').replace(/\*\*/g, '').trim();
-
-        if (!route && !dates && !travelers) return '';
-
-        return '<section class="trip-summary">' +
-          '<div class="trip-route"><span class="trip-kicker">Tu viaje</span><strong>' + escapeHtml(route || 'Viaje personalizado') + '</strong></div>' +
-          (dates ? '<div class="trip-meta"><span class="trip-meta-icon">◷</span><div><span>Fechas</span><strong>' + escapeHtml(dates) + '</strong></div></div>' : '') +
-          (travelers ? '<div class="trip-meta"><span class="trip-meta-icon">♙</span><div><span>Viajeros</span><strong>' + escapeHtml(travelers) + '</strong></div></div>' : '') +
-          '</section>';
-      }
-
-      function parseHotelBlocks(sectionLines) {
-        const normalizeLine = line => String(line)
-          .trim()
-          .replace(/^#{1,6}\s*/, '')
-          .replace(/^\*{1,2}\s*/, '')
-          .replace(/\*{1,2}\s*$/, '')
-          .trim();
-
-        const markerIndex = sectionLines.findIndex(line => {
-          const normalized = normalizeLine(line).replace(/\*{2}/g, '');
-          return /^(?:Alojamientos|Alojamientos encontrados|Alojamientos reales)\s*:??$/i.test(normalized);
-        });
-        if (markerIndex === -1) return { html: '' };
-
-        const hotelEndIndex = sectionLines.findIndex((line, index) =>
-          index > markerIndex && /^(?:#{1,6}\s*)?Actividades(?:\s|$)/i.test(line.trim())
-        );
-        const hotelLines = sectionLines.slice(
-          markerIndex + 1,
-          hotelEndIndex === -1 ? sectionLines.length : hotelEndIndex
-        );
-        const hotels = [];
-        let current = null;
-
-        hotelLines.forEach(line => {
-          const trimmed = line.trim();
-          if (!trimmed) return;
-
-          const itemMatch = trimmed.match(/^(?:[-•]\s*|\d+[.)]\s*)(.+)$/);
-          if (itemMatch) {
-            if (current) hotels.push(current);
-            current = { text: itemMatch[1].trim(), link: null };
-            const inlineLink = markdownLink(current.text);
-            if (inlineLink) current.link = inlineLink;
-            return;
-          }
-
-          if (current) {
-            const link = markdownLink(trimmed);
-            if (/^(?:\[)?Ver alojamiento/i.test(trimmed) && link) {
-              current.link = link;
-            } else if (!/^Indica qué alojamiento/i.test(trimmed) && !/^Selecciona/i.test(trimmed)) {
-              const linkInLine = markdownLink(trimmed);
-              if (linkInLine && !current.link) current.link = linkInLine;
-            }
-          }
-        });
-
-        if (current) hotels.push(current);
-
-        const parsedHotels = hotels.map(hotel => {
-          const withoutLink = hotel.text
-            .replace(/\[[^\]]+\]\(https?:\/\/[^)]+\)/g, '')
-            .replace(/Ver alojamiento\s*↗?/gi, '')
-            .replace(/\*\*/g, '')
-            .trim();
-
-          const separator = withoutLink.match(/^(.+?)\s*[—–-]\s*(.+)$/);
-          return {
-            name: separator ? separator[1].trim() : withoutLink,
-            detail: separator ? separator[2].trim() : '',
-            link: hotel.link
-          };
-        }).filter(hotel => hotel.name && !/^indica qué alojamiento/i.test(hotel.name));
-
-        const cards = parsedHotels.map(hotel =>
-          '<article class="hotel-card">' +
-            '<div class="hotel-main"><div class="hotel-name">' + escapeHtml(hotel.name) + '</div><div class="hotel-detail">' + escapeHtml(hotel.detail) + '</div></div>' +
-            (hotel.link
-              ? '<a class="hotel-link result-link" href="' + escapeHtml(hotel.link.url) + '" target="_blank" rel="noopener noreferrer">Ver alojamiento ↗</a>'
-              : '<span class="hotel-no-link">Enlace no disponible</span>') +
-          '</article>'
-        ).join('');
-
-        return {
-          html: cards
-            ? '<section style="margin-top:24px"><h3 class="result-section-title hotels">Alojamientos</h3><div class="hotel-results">' + cards + '</div></section>'
-            : ''
-        };
-      }
-
-      function parseActivityBlocks(sectionLines) {
-        const groups = [];
-        let currentGroup = null;
-        let currentActivity = null;
-
-        sectionLines.forEach(line => {
-          const trimmed = line.trim();
-          if (!trimmed) return;
-
-          if (/^#{0,6}\s*Actividades/i.test(trimmed)) {
-            if (currentActivity) currentGroup.activities.push(currentActivity);
-            if (currentGroup && currentGroup.activities.length) groups.push(currentGroup);
-
-            const adventure = /aventura/i.test(trimmed);
-            currentGroup = {
-              title: trimmed.replace(/^#{1,6}\s*/, '').trim(),
-              adventure,
-              activities: []
-            };
-            currentActivity = null;
-            return;
-          }
-
-          const item = trimmed.match(/^(?:-\s*|\d+\.\s*)(.+)$/);
-          if (item && currentGroup) {
-            if (currentActivity) currentGroup.activities.push(currentActivity);
-            currentActivity = { text: item[1].trim(), link: null };
-            const link = markdownLink(currentActivity.text);
-            if (link) currentActivity.link = link;
-            return;
-          }
-
-          if (currentActivity && /Ver actividad/i.test(trimmed)) {
-            const link = markdownLink(trimmed);
-            if (link) currentActivity.link = link;
-          }
-        });
-
-        if (currentActivity && currentGroup) currentGroup.activities.push(currentActivity);
-        if (currentGroup && currentGroup.activities.length) groups.push(currentGroup);
-
-        const sections = groups.map(group => {
-          const cards = group.activities.map(activity => {
-            const clean = activity.text
-              .replace(/\[[^\]]+\]\(https?:\/\/[^)]+\)/g, '')
-              .replace(/Ver actividad\s*↗?/gi, '')
-              .replace(/\*\*/g, '')
-              .trim();
-
-            const separator = clean.match(/^(.+?)\s*[—–]\s*(.+)$/);
-            const name = separator ? separator[1].trim() : clean;
-            const detail = separator ? separator[2].trim() : '';
-
-            return '<article class="activity-card' + (group.adventure ? ' adventure' : '') + '">' +
-              '<div class="activity-main"><div class="activity-name">' + escapeHtml(name) + '</div><div class="activity-detail">' + escapeHtml(detail) + '</div></div>' +
-              (activity.link ? '<a class="activity-link result-link" href="' + escapeHtml(activity.link.url) + '" target="_blank" rel="noopener noreferrer">Ver actividad ↗</a>' : '') +
-            '</article>';
-          }).join('');
-
-          const headingClass = group.adventure ? 'adventure' : 'activities';
-          return '<section style="margin-top:24px"><h3 class="result-section-title ' + headingClass + '">' + escapeHtml(group.title) + '</h3><div class="activity-results">' + cards + '</div></section>';
-        }).join('');
-
-        return { html: sections };
-      }
-
-      function renderHotels(sectionLines) {
-        const titleIndex = sectionLines.findIndex(line => /^###\s+Alojamientos(?: encontrados| reales)?\s*$/i.test(line.trim()));
-        if (titleIndex === -1) return { html: '' };
-
-        const hotelLines = sectionLines.slice(titleIndex + 1);
-        const hotels = [];
-        let current = [];
-
-        hotelLines.forEach(line => {
-          const trimmed = line.trim();
-          if (/^-\s+\*\*.+?\*\*/.test(trimmed)) {
-            if (current.length) hotels.push(current);
-            current = [trimmed];
-          } else if (current.length && trimmed) {
-            current.push(trimmed);
-          }
-        });
-        if (current.length) hotels.push(current);
-
-        const cards = hotels.map(block => {
-          const first = block[0];
-          const match = first.match(/^-\s+\*\*(.+?)\*\*\s*[—-]\s*(.*)$/);
-          if (!match) return '';
-
-          const name = match[1].trim();
-          const blockText = [match[2].trim(), ...block.slice(1)].filter(Boolean).join(' ');
-          const link = markdownLink(blockText);
-          const detail = blockText
-            .replace(link ? /\[[^\]]+\]\(https?:\/\/[^)]+\)/ : /$^/, '')
-            .trim()
-            .replace(/\*\*/g, '');
-
-          return '<article class="hotel-card">' +
-            '<div class="hotel-main"><div class="hotel-name">' + escapeHtml(name) + '</div><div class="hotel-detail">' + escapeHtml(detail) + '</div></div>' +
-            (link
-              ? '<a class="hotel-link result-link" href="' + escapeHtml(link.url) + '" target="_blank" rel="noopener noreferrer">Ver alojamiento ↗</a>'
-              : '<span class="hotel-no-link">Enlace no disponible</span>') +
-            '</article>';
-        }).filter(Boolean).join('');
-
-        if (!cards) return { html: '' };
-
-        const noteLines = hotelLines.filter(line => {
-          const trimmed = line.trim();
-          return trimmed && !/^-\s+\*\*/.test(trimmed) && !/^\[?\*\*?Ver alojamiento/i.test(trimmed);
-        });
-
-        const note = noteLines.join('\n').trim();
-
-        return {
-          html: '<section style="margin-top:24px">' +
-            '<h3 class="result-section-title hotels">Alojamientos</h3>' +
-            '<div class="hotel-results">' + cards + '</div>' +
-            (note ? '<div class="search-note">' + linkifyText(note) + '</div>' : '') +
-            '</section>'
-        };
-      }
-
-      function parseMultidestinationSections(sectionLines) {
-        const cityStarts = [];
-        sectionLines.forEach((line, index) => {
-          if (/^###\s+.+\s+[—–-]\s+\d+\s+días\s*$/i.test(line.trim())) {
-            cityStarts.push(index);
-          }
-        });
-
-        if (cityStarts.length < 2) return { html: '' };
-
-        const sections = cityStarts.map((start, index) => {
-          const end = cityStarts[index + 1] ?? sectionLines.length;
-          const block = sectionLines.slice(start, end);
-          const title = block[0].trim().replace(/^###\s+/, '');
-          const hotelSection = parseHotelBlocks(block);
-          const activitySection = parseActivityBlocks(block);
-
-          return '<section class="multicity-section" style="margin-top:28px">' +
-            '<h3 class="multicity-title">' + escapeHtml(title) + '</h3>' +
-            (hotelSection.html || '<div class="search-note">No se encontraron alojamientos para esta ciudad.</div>') +
-            (activitySection.html || '<div class="search-note">No se encontraron actividades para esta ciudad.</div>') +
-            '</section>';
-        }).join('');
-
-        return { html: sections };
-      }
-
-      if (headingIndex === -1) {
-        const hotelMarker = lines.findIndex(line => /^(?:###\s*)?Alojamientos encontrados\s*$/i.test(line.trim()));
-        const multicitySection = parseMultidestinationSections(lines);
-        const hasStructuredResults = hotelMarker !== -1 || multicitySection.html;
-
-        if (hotelMarker !== -1) {
-          const parsedHotels = parseHotelBlocks(lines.slice(hotelMarker));
-          const activityMarker = lines.findIndex((line, index) => index > hotelMarker && /^#{0,6}\s*Actividades/i.test(line.trim()));
-          const activityHtml = activityMarker !== -1 ? parseActivityBlocks(lines.slice(activityMarker)).html : '';
-
-          results.innerHTML =
-            renderTripSummary(lines.slice(0, hotelMarker)) +
-            (parsedHotels.html || '') +
-            activityHtml;
-          return;
-        }
-
-        // Las respuestas posteriores, como el presupuesto, no deben borrar
-        // las tarjetas de hoteles y actividades ya mostradas.
-        if (multicitySection.html) {
-          results.innerHTML =
-            renderTripSummary(lines) +
-            multicitySection.html;
-          return;
-        }
-
-        if (!hasStructuredResults && results.innerHTML && !/Preparando una respuesta/i.test(results.textContent || '')) {
-          results.innerHTML +=
-            '<section style="margin-top:24px">' +
-              '<h3 class="result-section-title">Presupuesto</h3>' +
-              '<div class="result-text">' + linkifyText(respuesta).replace(/[#*]{1,3}/g, '') + '</div>' +
-            '</section>';
-          return;
-        }
-
-        results.innerHTML = '<div class="result-text">' + linkifyText(respuesta).replace(/[#*]{1,3}/g, '') + '</div>';
-        return;
-      }
-      const beforeLines = lines.slice(0, headingIndex);
-      const afterStart = lines.findIndex((line, index) => index > headingIndex && /^###\s+/.test(line.trim()));
-      const flightEnd = afterStart === -1 ? lines.length : afterStart;
-      const flightLines = lines.slice(headingIndex + 1, flightEnd);
-
-      const flightBlocks = [];
-      let currentBlock = [];
-
-      flightLines.forEach(line => {
-        const trimmed = line.trim();
-        if (/^-\s+\*\*.+?\*\*:/i.test(trimmed)) {
-          if (currentBlock.length) flightBlocks.push(currentBlock);
-          currentBlock = [trimmed];
-          return;
-        }
-        if (currentBlock.length && trimmed) currentBlock.push(trimmed);
-      });
-      if (currentBlock.length) flightBlocks.push(currentBlock);
-
-      const flights = flightBlocks.map(block => {
-        const firstLine = block[0];
-        const match = firstLine.match(/^-\s+\*\*(.+?)\*\*:\s*(.*)$/);
-        if (!match) return null;
-
-        const airline = match[1].trim();
-        const blockText = [match[2].trim(), ...block.slice(1)].filter(Boolean).join(' ');
-        const markdownUrlMatch = blockText.match(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/);
-        const rawUrlMatch = blockText.match(/https?:\/\/[^\s)]+/);
-        const url = markdownUrlMatch
-          ? markdownUrlMatch[2].replace(/[),.;]+$/, '')
-          : rawUrlMatch
-            ? rawUrlMatch[0].replace(/[),.;]+$/, '')
-            : '';
-
-        const cleanDetails = blockText
-          .replace(markdownUrlMatch ? markdownUrlMatch[0] : '')
-          .replace(rawUrlMatch && !markdownUrlMatch ? rawUrlMatch[0] : '')
-          .trim()
-          .replace(/\*\*/g, '');
-
-        const priceMatch = cleanDetails.match(/([0-9]+(?:[.,][0-9]+)?)\s*€/);
-
-        return {
-          airline,
-          details: cleanDetails,
-          price: priceMatch ? priceMatch[1] + ' €' : 'Precio no disponible',
-          url
-        };
-      }).filter(Boolean);
-
-      if (flights.length === 0) {
-        const sectionsLines = lines.slice(headingIndex + 1);
-        const multicitySection = parseMultidestinationSections(sectionsLines);
-        const hotelSection = multicitySection.html
-          ? { html: '' }
-          : parseHotelBlocks(sectionsLines);
-        const activityMarker = sectionsLines.findIndex(line => /^#{0,6}\s*Actividades/i.test(line.trim()));
-        const activitySection = multicitySection.html
-          ? { html: '' }
-          : activityMarker !== -1
-            ? parseActivityBlocks(sectionsLines.slice(activityMarker))
-            : { html: '' };
-
-        const emptyFlightNote = '<div class="empty-flight"><span class="empty-flight-icon">✈️</span><div><strong>Sin vuelos disponibles</strong><span>No se han encontrado vuelos válidos para estas fechas.</span></div></div>';
-
-        results.innerHTML =
-          renderTripSummary(beforeLines) +
-          '<section>' +
-            '<h3 class="result-section-title flights">Vuelos</h3>' +
-            emptyFlightNote +
-          '</section>' +
-          (multicitySection.html || hotelSection.html + activitySection.html);
-        return;
-      }
-
-      const afterLines = lines.slice(flightEnd);
-      const multicitySection = parseMultidestinationSections(afterLines);
-      const hotelSection = multicitySection.html
-        ? { html: '' }
-        : renderHotels(afterLines).html
-          ? renderHotels(afterLines)
-          : parseHotelBlocks(lines.slice(headingIndex + 1));
-      const activityMarker = lines.findIndex((line, index) => index > headingIndex && /^#{0,6}\s*Actividades/i.test(line.trim()));
-      const activitySection = multicitySection.html
-        ? { html: '' }
-        : activityMarker !== -1
-          ? parseActivityBlocks(lines.slice(activityMarker))
-          : { html: '' };
-
-      const cards = flights.map(flight =>
-        '<article class="flight-card">' +
-          '<div class="flight-main">' +
-            '<div class="flight-airline">' + escapeHtml(flight.airline) + '</div>' +
-            '<div class="flight-detail">' + escapeHtml(flight.details) + '</div>' +
-          '</div>' +
-          '<div class="flight-price">' + escapeHtml(flight.price) + '<small>Total mostrado</small></div>' +
-          (flight.url
-            ? '<a class="flight-select result-link" href="' + escapeHtml(flight.url) + '" target="_blank" rel="noopener noreferrer">Ver vuelo ↗</a>'
-            : '<span class="flight-no-link">Enlace no disponible</span>') +
-        '</article>'
-      ).join('');
-
-      results.innerHTML =
-        renderTripSummary(beforeLines) +
-        '<section>' +
-          '<h3 class="result-section-title">Vuelos</h3>' +
-          '<div class="flight-results">' + cards + '</div>' +
-        '</section>' +
-        (multicitySection.html || hotelSection.html + activitySection.html);
     }
 
     /* Conversación posterior. */
+    let enviandoMensaje = false;
+
     async function enviarMensaje() {
+      if (enviandoMensaje) return;
       const input =
         document.getElementById('chatMessage');
 
       const message =
         input.value.trim();
 
-      if (!message) {
+      if (!message || enviandoMensaje) {
         return;
       }
+      enviandoMensaje = true;
+      const sendButton = document.querySelector('.send-button');
+      if (sendButton) { sendButton.disabled = true; sendButton.dataset.previousLabel = sendButton.textContent; sendButton.textContent = 'Enviando…'; }
 
       const results =
         document.getElementById('results');
 
       results.style.display = 'block';
-      results.innerHTML =
-        '<div class="loading">Preparando una respuesta...</div>';
+      // En mensajes de seguimiento no borres los resultados del viaje ya
+      // mostrados. La respuesta nueva se añadirá o actualizará al terminar.
+      const hadResults = Boolean(results.innerHTML.trim());
+      if (!hadResults) {
+        results.innerHTML = '<div class="loading">Preparando una respuesta...</div>';
+      }
 
       input.value = '';
 
       try {
         const respuesta =
-          await consultarAgente(message);
+          await consultarAgenteDatos(message);
 
-        renderResultados(respuesta);
+        mostrarRespuesta(respuesta);
       } catch (error) {
         results.textContent =
           'Ha ocurrido un error: ' +
           error.message;
+      } finally {
+        enviandoMensaje = false;
+        if (sendButton) { sendButton.disabled = false; sendButton.textContent = sendButton.dataset.previousLabel || 'Enviar →'; }
       }
     }
 
@@ -753,6 +1338,26 @@
           buscarViaje();
         }
       });
+
+    /* Fechas: calendario de rango sobre los campos existentes (#ida, #vuelta) y casilla «Solo ida». */
+    (function montarCalendarioFechas() {
+      const campoIda = document.getElementById('ida'), campoVuelta = document.getElementById('vuelta');
+      const rejilla = document.querySelector('.detail-grid');
+      document.getElementById('soloIda')?.addEventListener('change', aplicarSoloIda);
+      if (!window.MogavelCalendario || !campoIda || !campoVuelta || !rejilla) return;
+      // En pantallas táctiles el calendario sustituye al selector nativo del sistema (los campos siguen mostrando las fechas).
+      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { campoIda.readOnly = true; campoVuelta.readOnly = true; }
+      calendarioFechas = window.MogavelCalendario.montar({
+        ida: campoIda, vuelta: campoVuelta, contenedor: rejilla, ancla: campoIda, anclaArriba: document.getElementById('fechasCabecera'),
+        alError: (mensaje) => { const e = document.getElementById('fechasError'); if (e) { e.textContent = mensaje; e.hidden = !mensaje; } }
+      });
+      aplicarSoloIda();
+    })();
   </script>
+  <script src="/pdf-viaje.js" defer></script>
+  <script src="/trip-builder.js" defer></script>
+  <script src="/viaje-indicador.js" defer></script>
+  <script src="/carrusel-viajes.js"></script>
+  <script src="/precarga-viaje.js"></script>
 </body>
 </html>

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5ef"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png"><link rel="apple-touch-icon" href="/brand/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
+  <meta name="robots" content="noindex">
+  <title>Resultados de tu viaje · Mogavel</title>
+  <link rel="stylesheet" href="/resultados.css">
+  <style>
+    /* Ajustes propios de la página de resultados (sobre las reglas compartidas de resultados.css). */
+    body{background:#fffaf4;padding-bottom:96px}
+    header{position:relative;top:auto;left:auto;right:auto;height:72px}
+    .res-main{padding:28px 0 40px}
+    .res-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+    .res-back{display:inline-flex;align-items:center;gap:6px;color:#203d60;font-weight:700;font-size:14px;text-decoration:none}
+    .res-back:hover{text-decoration:underline}
+    #estado{margin:14px 0 0}
+    #estado .res-aviso{padding:16px 18px;border:1px solid #e4d9c8;border-radius:14px;background:#fff7ea;color:#6c4d1f;font-size:14px;line-height:1.5}
+    #estado .res-aviso.res-error{background:#fdecec;border-color:#f1c4c4;color:#8a2c2c}
+    #estado .res-aviso button{margin-left:10px;padding:8px 14px;border-radius:10px;border:1px solid currentColor;background:#fff;color:inherit;font-weight:700;cursor:pointer}
+    .res-tabs{display:flex;gap:6px;margin:22px 0 0;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+    .res-tabs::-webkit-scrollbar{display:none}
+    .res-tab{flex:1 1 0;min-width:112px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 16px;border:0;border-bottom:3px solid transparent;background:none;color:#5d6f84;font:700 15px/1.2 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;cursor:pointer;white-space:nowrap}
+    .res-tab:hover{color:#142b48}
+    .res-tab[aria-selected="true"]{color:#142b48;border-bottom-color:#e7775f}
+    .res-tab:focus-visible{outline:3px solid rgba(32,61,96,.25);outline-offset:-3px;border-radius:8px}
+    .res-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;border-radius:99px;background:#edf2f7;color:#203d60;font-size:12px;font-weight:800}
+    .res-tab[aria-selected="true"] .res-count{background:#142b48;color:#fff}
+    .res-count[data-sel="1"]{background:#13864a;color:#fff}
+    #results{display:block;margin:0;padding:6px 0 0;background:none;border:0;border-radius:0;box-shadow:none;white-space:normal}
+    .res-panel[hidden]{display:none!important}
+    .res-panel:empty::before{content:attr(data-vacio);display:block;padding:34px 18px;text-align:center;color:#687b91;font-size:15px;border:1px dashed #d8e0e8;border-radius:16px;margin-top:20px;background:#fff}
+    .conversacion{display:grid;gap:16px;margin:22px 0 18px}
+    .conversacion:empty{display:none}
+    .conv-msg{min-width:0}
+    .conv-quien{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#687b91;margin:0 0 6px}
+    .conv-usuario{justify-self:end;max-width:min(560px,92%);padding:14px 18px;border-radius:18px 18px 4px 18px;background:#142b48;color:#fff}
+    .conv-usuario .conv-quien{color:#c9d6e6}
+    .conv-usuario p{margin:0;white-space:pre-wrap;line-height:1.55;overflow-wrap:anywhere}
+    .conv-agente .conv-cuerpo{display:grid;gap:14px}
+    .conv-agente .res-nota{padding:22px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 24px rgba(22,42,67,.05);white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}
+    .conv-actualizado{margin:0;color:#5d6f84;font-size:14px}
+    .conv-propuesta{scroll-margin-top:90px}
+    /* Presupuesto e itinerario de la conversación (render-conversacion.js) */
+    .cv-sec{padding:clamp(18px,3vw,26px);background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 8px 24px rgba(22,42,67,.05);min-width:0}
+    .cv-cab{margin-bottom:14px}.cv-kicker{display:block;font-size:10px;letter-spacing:1.8px;font-weight:800;color:#d26c49;margin-bottom:4px}
+    .cv-cab h3{margin:0;font:700 22px/1.2 Georgia,serif;color:#142b48}
+    .cv-texto{line-height:1.65;color:#2c3e55;overflow-wrap:anywhere}.cv-nota{color:#5d6f84;font-size:14px;margin-top:10px}
+    .cv-resto{padding:4px 2px}
+    .cv-resto:last-child{color:#4a5d73}
+    .cv-chip{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+    .cv-cerrado{background:#e6f4ec;color:#0e6b3a}.cv-desde{background:#eaf1fb;color:#1d4f91}.cv-gratis{background:#fff3d6;color:#7a5200}.cv-pendiente{background:#f3f0ea;color:#6a5c45}
+    .cv-elegida-chip{background:#13864a;color:#fff}.cv-adicional-chip{background:#fff;color:#8a5a12;border:1px dashed #d9a74a}
+    .cv-presupuesto{background:linear-gradient(135deg,#fff 0%,#f6f9fc 100%)}
+    .cv-total{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:16px 18px;margin-bottom:16px;border-radius:16px;background:#142b48;color:#fff}
+    .cv-total small{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#c9d6e6;font-weight:700}
+    .cv-total strong{font:700 clamp(24px,5vw,32px)/1.1 Georgia,serif;white-space:nowrap}
+    .cv-grupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+    .cv-grupo{padding:14px 16px;border:1px solid #e6edf3;border-radius:14px;background:#fff;min-width:0}
+    .cv-grupo h4{margin:0 0 8px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:#687b91}
+    .cv-grupo ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+    .cv-grupo li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:14.5px}
+    .cv-concepto{min-width:0;overflow-wrap:anywhere}.cv-valor{text-align:right;font-weight:700;color:#142b48;flex:0 0 auto;max-width:55%}
+    .cv-dias{list-style:none;margin:0;padding:0;display:grid;gap:0}
+    .pv-presu{display:grid;gap:12px;margin-top:18px;padding:16px;border:1px solid #dbe6ee;border-radius:16px;background:#fff}
+    .pv-cab{display:grid;gap:2px}.pv-kicker{font-size:10px;letter-spacing:1.8px;font-weight:800;color:#d26c49}.pv-titulo{margin:0;font-size:18px;color:#142b48;font-family:inherit}
+    .pv-grupo h4{margin:0 0 6px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#687b91;font-family:inherit}.pv-grupo ul,.pv-noincl ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+    .pv-fila{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;border-radius:10px;background:#f6f9fc;border:1px solid #e6edf3}.pv-izq{display:grid;gap:2px;min-width:0}.pv-concepto{font-weight:700;color:#1e2c3d;overflow-wrap:anywhere}.pv-nota{color:#687b91;font-size:12px}.pv-valor{white-space:nowrap;color:#142b48}
+    .pv-estimado{background:#fffaf1;border-color:#f0dcb0}.pv-gratis{background:#f1faf4;border-color:#bfe3cd}.pv-gratis .pv-valor{color:#17673a}.pv-pendiente{border-style:dashed;background:#fff}.pv-pendiente .pv-valor{color:#8a4b08}
+    .pv-total{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:#142b48;color:#fff}.pv-total-linea{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.pv-total-valor{font-size:22px}.pv-total small{color:#cfdbe8}
+    .pv-aviso,.pv-pie{margin:0;font-size:12px;color:#687b91}.pv-noincl{display:grid;gap:4px;font-size:13px;color:#4c5f73}.pv-noincl ul{list-style:disc;padding-left:18px;gap:2px}
+    .rsb{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:0 0 14px}
+    .rsb-card{display:grid;gap:7px;align-content:start;padding:14px 16px;border:1px solid #dbe6ee;border-radius:16px;background:#fff;box-shadow:0 1px 3px rgba(20,43,72,.06);min-width:0}
+    .rsb-cab{display:flex;align-items:center;gap:8px}.rsb-icono{font-size:18px}.rsb-titulo{margin:0;font-size:15px;font-weight:800;color:#142b48;flex:1;font-family:inherit}
+    .rsb-estado{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#e3f5ea;color:#17673a}.rsb-parcial{background:#fdf0e1;color:#8a4b08}.rsb-vacio{background:#eef1f4;color:#5c6b7a}.rsb-error{background:#fde8e8;color:#9b1c1c}
+    .rsb-ruta{font-size:18px;font-weight:800;color:#0e5a73;overflow-wrap:anywhere}
+    .rsb-dato{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#4c5f73}.rsb-val{color:#142b48;text-align:right;overflow-wrap:anywhere;min-width:0}.rsb-precio .rsb-val{font-size:16px;color:#0e5a73}
+    .rsb-ver{margin-top:4px;min-height:40px;padding:8px 14px;border-radius:99px;border:1px solid #0e5a73;background:#fff;color:#0e5a73;font:inherit;font-weight:700;cursor:pointer}.rsb-ver:hover{background:#0e5a73;color:#fff}
+    .cv-ciudad{margin:0 0 18px;padding:0 0 4px}.cv-ciudad:last-child{margin-bottom:0}
+    .cv-ciudad-cab{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#142b48,#1d4a6b);color:#fff}
+    .cv-ciudad-nombre{margin:0;font-size:20px;line-height:1.2;font-weight:800;color:#fff;font-family:inherit}
+    .cv-ciudad-datos{display:flex;flex-wrap:wrap;gap:6px}
+    .cv-ciudad-datos .cv-chip{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.28)}
+    .cv-traslado{display:flex;align-items:flex-start;gap:10px;margin:0 0 10px;padding:10px 14px;border:1px dashed #9fb6c8;border-radius:12px;background:#f2f7fb;color:#27445f;font-size:14px}
+    .cv-traslado-icono{font-size:18px;line-height:1.2}.cv-traslado-texto{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+    .cv-tipo-llegada,.cv-tipo-salida{background:#f3f8fd;border-color:#bcd3e8}.cv-tipo-traslado{background:#f2f7fb;border-style:dashed;border-color:#9fb6c8}.cv-tipo-libre{background:#fafafa;border-style:dotted;color:#5c6b7a}
+    .cv-tipo-chip{background:#e3edf6;color:#27445f}.cv-libre{margin:0;color:#687b91;font-style:italic}
+    .cv-dia{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;position:relative;padding-bottom:18px}
+    .cv-dia::before{content:"";position:absolute;left:51px;top:34px;bottom:0;width:2px;background:#e1e8ef}
+    .cv-dia:last-child{padding-bottom:0}.cv-dia:last-child::before{display:none}
+    .cv-dia-marca{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+    .cv-dia-num{display:inline-block;padding:6px 12px;border-radius:99px;background:#142b48;color:#fff;font-size:13px;font-weight:800;position:relative;z-index:1}
+    .cv-dia-fecha{font-size:12px;color:#687b91;line-height:1.3;overflow-wrap:anywhere;background:#fff;position:relative;z-index:1}
+    .cv-dia-cuerpo{display:grid;gap:10px;min-width:0}
+    .cv-item{padding:12px 14px;border:1px solid #e6edf3;border-radius:14px;background:#fff;min-width:0}
+    .cv-item.cv-elegida{border-color:#9fd3b3;background:#f4fbf7}.cv-item.cv-adicional{border-style:dashed;border-color:#e3c68f;background:#fffcf5}
+    .cv-item-cab{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between}
+    .cv-item-cab strong{color:#142b48;overflow-wrap:anywhere}.cv-item p{margin:6px 0 0;color:#4a5d73;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+    .cv-item>.cv-chip{margin-top:8px}
+    .cv-lista{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+    .cv-gastronomia .cv-item{background:#fffaf4}
+    .cv-sec a{color:#1d4f91;overflow-wrap:anywhere}
+    #chatBox{display:block;margin-top:28px}
+
+    /* Pantalla de carga (carga-busqueda.js): ruta que se dibuja, tres paradas y tres tarjetas con estado real */
+    .carga{--coral:#e7775f;--navy:#142b48;position:relative;overflow:hidden;margin:26px 0 8px;padding:clamp(24px,5vw,44px) clamp(16px,4vw,40px) clamp(22px,4vw,34px);border:1px solid var(--line);border-radius:26px;background:radial-gradient(120% 90% at 85% 0%,#ffeede 0%,rgba(255,238,222,0) 55%),linear-gradient(165deg,#fff 0%,#f6f9fc 100%);box-shadow:0 18px 44px rgba(22,42,67,.08);text-align:center}
+    .carga[hidden]{display:none}
+    body.cargando .res-tabs,body.cargando #results,body.cargando #chatBox{display:none!important}
+    .carga-eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:7px 13px;border-radius:99px;background:#edf3f7;color:#52708c;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+    .carga-eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--coral)}
+    .carga[data-fase="buscando"] .carga-eyebrow i{animation:carga-latido 1.6s ease-in-out infinite}
+    .carga h2{margin:0 0 10px;font:700 clamp(24px,4.6vw,38px)/1.15 Georgia,serif;color:var(--navy)}
+    .carga p{margin:0 auto;max-width:560px;color:#5d6f84;font-size:clamp(15px,2.4vw,17px);line-height:1.55}
+    .carga .carga-espera{min-height:1.55em;margin-top:10px;font-size:14px;color:#8a5a49;transition:opacity .4s}
+    .carga .carga-espera:empty{opacity:0}
+    .carga-ruta{position:relative;width:min(640px,100%);margin:10px auto 6px;aspect-ratio:560/150}
+    .carga-ruta svg{display:block;width:100%;height:100%;overflow:visible}
+    .carga-mapa-rejilla{stroke:#dbe4ee;stroke-width:1;fill:none;opacity:.9}
+    .carga-mapa-tierra{fill:#e9eff5;opacity:.85}
+    .carga-base{fill:none;stroke:#cfd9e4;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:2 9}
+    .carga-trazo{fill:none;stroke:var(--coral);stroke-width:3.2;stroke-linecap:round}
+    .carga-avion{fill:var(--navy);filter:drop-shadow(0 4px 3px rgba(22,42,67,.22))}
+    .carga-marca .base{fill:#fff;stroke:#cfd9e4;stroke-width:2;transition:fill .5s,stroke .5s}
+    .carga-marca .icono{fill:none;stroke:#7b8ea3;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:stroke .5s}
+    .carga-marca .anillo{fill:none;stroke:var(--coral);stroke-width:2;opacity:0;transform-box:fill-box;transform-origin:center}
+    .carga-marca[data-estado="buscando"] .base{stroke:var(--coral)}
+    .carga-marca[data-estado="buscando"] .icono{stroke:var(--coral)}
+    .carga-marca[data-estado="buscando"] .anillo{animation:carga-onda 2.2s ease-out infinite}
+    .carga-marca[data-estado="con_resultados"] .base{fill:var(--navy);stroke:var(--navy)}
+    .carga-marca[data-estado="con_resultados"] .icono{stroke:#fff}
+    .carga-marca[data-estado="sin_resultados"] .base{fill:#f3f5f8;stroke:#a9b6c4;stroke-dasharray:3 3}
+    .carga-marca[data-estado="no_ejecutada"] .base{fill:#fff8ea;stroke:#d9a441;stroke-dasharray:3 3}
+    .carga-marca[data-estado="no_ejecutada"] .icono{stroke:#b57d17}
+    .carga-marca[data-estado="error"] .base{fill:#fdecea;stroke:#c0463a}
+    .carga-marca[data-estado="error"] .icono{stroke:#c0463a}
+    .carga-marca[data-estado="no_solicitado"]{opacity:.35}
+    .carga-lista{list-style:none;margin:22px auto 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:720px;text-align:left}
+    .carga-item{position:relative;display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border:1px solid #e6edf3;border-radius:18px;background:rgba(255,255,255,.92);min-width:0;transition:border-color .4s,background .4s,box-shadow .4s}
+    .carga-icono{flex:0 0 auto;display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#edf2f7;color:#52708c;transition:background .4s,color .4s}
+    .carga-icono svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .carga-item b{display:block;color:var(--navy);font-size:15px}
+    .carga-mensaje{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:#5d6f84;overflow-wrap:anywhere}
+    .carga-estado{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:99px;background:#f1f4f8;font-size:12px;font-weight:700;color:#687b91;overflow-wrap:anywhere}
+    .carga-item[data-estado="buscando"]{border-color:#f0c7b8;box-shadow:0 8px 22px rgba(231,119,95,.12)}
+    .carga-item[data-estado="buscando"] .carga-icono{background:#fdebe4;color:var(--coral);animation:carga-pulso 1.8s ease-in-out infinite}
+    .carga-item[data-estado="buscando"] .carga-estado{background:#fdebe4;color:#a4452f}
+    .carga-item[data-estado="con_resultados"]{border-color:#bcd9c6;background:#f6fbf8}
+    .carga-item[data-estado="con_resultados"] .carga-icono{background:#dff1e6;color:#2f7d4f}
+    .carga-item[data-estado="con_resultados"] .carga-estado{background:#dff1e6;color:#25663f}
+    .carga-item[data-estado="sin_resultados"] .carga-icono{background:#eef1f5;color:#7b8ea3}
+    .carga-item[data-estado="no_ejecutada"]{border-color:#ecd49b;background:#fffaf0}
+    .carga-item[data-estado="no_ejecutada"] .carga-icono{background:#fbefd0;color:#9a6a10}
+    .carga-item[data-estado="no_ejecutada"] .carga-estado{background:#fbefd0;color:#7a520c}
+    .carga-item[data-estado="error"]{border-color:#efc2bc;background:#fff8f7}
+    .carga-item[data-estado="error"] .carga-icono{background:#fdecea;color:#c0463a}
+    .carga-item[data-estado="error"] .carga-estado{background:#fdecea;color:#a3372d}
+    .carga-item[data-estado="no_solicitado"]{opacity:.55}
+    @keyframes carga-pulso{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+    @keyframes carga-latido{0%,100%{opacity:1}50%{opacity:.35}}
+    @keyframes carga-onda{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(2.1)}}
+    @media(max-width:700px){.carga-lista{grid-template-columns:1fr}.carga-item{align-items:center}.carga-estado{margin-top:6px}}
+    @media(prefers-reduced-motion:reduce){.carga-item[data-estado="buscando"] .carga-icono,.carga-marca[data-estado="buscando"] .anillo,.carga[data-fase="buscando"] .carga-eyebrow i{animation:none}.carga-marca[data-estado="buscando"] .anillo{opacity:.35}.carga *{transition:none!important}}
+    @media(max-width:700px){
+      .res-main{padding-top:18px}
+      .res-tab{min-width:0;padding:13px 4px;font-size:14px;gap:5px}
+      .trip-summary{grid-template-columns:1fr}
+      .cv-dia{grid-template-columns:1fr;gap:8px}.cv-dia::before{display:none}.cv-dia-marca{flex-direction:row;justify-content:flex-start;gap:10px}
+      .cv-total{flex-direction:column;align-items:flex-start;gap:4px}.cv-grupos,.cv-lista{grid-template-columns:1fr}
+      .conv-usuario{max-width:96%}
+      body{padding-bottom:84px}
+    }
+    @media(max-width:480px){.res-tab>span[aria-hidden]{display:none}.res-tab{font-size:13.5px}}
+  </style>
+</head>
+<body>
+  <header>
+    <nav class="nav wrap" aria-label="Navegación principal">
+      <a class="brand" href="/index.html#inicio" aria-label="Mogavel, inicio"><img class="brand-logo" src="/brand/mogavel-logo.png" alt="Mogavel" width="96" height="64" decoding="async"></a>
+      <div class="nav-links"><a href="/index.html#inicio">Inicio</a><a href="/index.html#como-funciona">Cómo funciona</a><a href="/index.html#planifica-tu-viaje">Planifica tu viaje</a><a href="/sobre-mogavel.html">Sobre Mogavel</a><a href="/sobre-el-creador.html">Sobre el creador</a></div>
+      <details class="nav-menu"><summary aria-label="Abrir el menú">Menú</summary><div class="nav-menu-panel"><a href="/index.html#inicio">Inicio</a><a href="/index.html#como-funciona">Cómo funciona</a><a href="/index.html#planifica-tu-viaje">Planifica tu viaje</a><a href="/sobre-mogavel.html">Sobre Mogavel</a><a href="/sobre-el-creador.html">Sobre el creador</a><a href="/contacto.html">Contacto</a></div></details>
+      <a class="login" href="/index.html#inicio">Planificar viaje</a>
+    </nav>
+  </header>
+
+  <main class="res-main wrap">
+    <div class="res-top"><a class="res-back" href="/index.html#mis-viajes">← Nueva búsqueda</a></div>
+    <div id="resumen"></div>
+    <div id="estado" role="status" aria-live="polite"></div>
+
+    <section id="carga" class="carga" role="status" aria-live="polite" aria-busy="true" data-fase="buscando" hidden>
+      <span class="carga-eyebrow"><i aria-hidden="true"></i><span class="carga-eyebrow-txt">Mogavel está en marcha</span></span>
+      <h2>Preparando el viaje que tienes en mente</h2>
+      <p class="carga-sub">Buscando vuelos, alojamientos y experiencias para encontrar las mejores opciones para ti</p>
+      <div class="carga-ruta" aria-hidden="true">
+        <svg id="carga-svg" viewBox="0 18 560 150" preserveAspectRatio="xMidYMid meet" focusable="false">
+          <path class="carga-mapa-tierra" d="M 20 60 C 50 30, 110 40, 130 70 C 150 100, 100 120, 70 118 C 40 115, 10 90, 20 60 Z"/>
+          <path class="carga-mapa-tierra" d="M 250 150 C 290 125, 360 140, 380 165 C 395 182, 330 186, 290 182 C 255 178, 235 162, 250 150 Z"/>
+          <path class="carga-mapa-tierra" d="M 420 20 C 460 5, 540 15, 548 45 C 552 70, 500 80, 462 74 C 428 68, 400 38, 420 20 Z"/>
+          <path class="carga-mapa-rejilla" d="M 0 62 Q 280 20 560 62 M 0 128 Q 280 86 560 128 M 140 0 Q 120 95 140 190 M 280 0 Q 262 95 280 190 M 420 0 Q 402 95 420 190"/>
+          <path class="carga-base" d="M 40 140 C 130 40, 230 170, 320 95 S 470 30, 520 55"/>
+          <g class="carga-ciclo">
+            <animate attributeName="opacity" values="0;1;1;1;0" keyTimes="0;.04;.78;.93;1" dur="8s" repeatCount="indefinite"/>
+            <path class="carga-trazo" pathLength="1" stroke-dasharray="1" d="M 40 140 C 130 40, 230 170, 320 95 S 470 30, 520 55"><animate attributeName="stroke-dashoffset" values="1;0;0" keyTimes="0;.7;1" calcMode="spline" keySplines=".45 .05 .4 .95;0 0 1 1" dur="8s" repeatCount="indefinite"/></path>
+            <g class="carga-avion"><animateMotion dur="8s" repeatCount="indefinite" rotate="auto" keyPoints="0;1;1" keyTimes="0;.7;1" calcMode="spline" keySplines=".45 .05 .4 .95;0 0 1 1" path="M 40 140 C 130 40, 230 170, 320 95 S 470 30, 520 55"/><g transform="rotate(90)"><path transform="translate(-14 -14) scale(1.17)" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></g></g>
+          </g>
+          <g class="carga-marca" data-marca="vuelos" data-estado="buscando" transform="translate(40 140)"><circle class="anillo" r="13"/><circle class="base" r="13"/><g class="icono" transform="scale(.55) translate(-12 -12)"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></g></g>
+          <g class="carga-marca" data-marca="hoteles" data-estado="buscando" transform="translate(320 95)"><circle class="anillo" r="13"/><circle class="base" r="13"/><g class="icono" transform="scale(.55) translate(-12 -12)"><path d="M3 20V6M3 14h18v6M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="10.5" r="1.6"/></g></g>
+          <g class="carga-marca" data-marca="actividades" data-estado="buscando" transform="translate(520 55)"><circle class="anillo" r="13"/><circle class="base" r="13"/><g class="icono" transform="scale(.55) translate(-12 -12)"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></g></g>
+        </svg>
+      </div>
+      <p class="carga-espera" id="carga-espera"></p>
+      <ul class="carga-lista">
+        <li class="carga-item" data-recurso="vuelos" data-estado="buscando"><span class="carga-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></span><span><b>Vuelos</b><span class="carga-mensaje">Buscando vuelos para tu aventura</span><span class="carga-estado">Buscando…</span></span></li>
+        <li class="carga-item" data-recurso="hoteles" data-estado="buscando"><span class="carga-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20V6M3 14h18v6M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="10.5" r="1.6"/></svg></span><span><b>Hoteles</b><span class="carga-mensaje">Encontrando alojamientos que encajen contigo</span><span class="carga-estado">Buscando…</span></span></li>
+        <li class="carga-item" data-recurso="actividades" data-estado="buscando"><span class="carga-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></span><span><b>Actividades</b><span class="carga-mensaje">Descubriendo experiencias en tu destino</span><span class="carga-estado">Buscando…</span></span></li>
+      </ul>
+    </section>
+
+    <nav id="destinos-ruta" class="destinos-ruta" role="tablist" aria-label="Destinos del viaje" hidden></nav>
+
+    <div class="res-tabs" role="tablist" aria-label="Resultados del viaje">
+      <button type="button" class="res-tab" role="tab" id="tab-vuelos" data-tab="vuelos" aria-controls="panel-vuelos" aria-selected="true" tabindex="0"><span aria-hidden="true">✈️</span> Vuelos <span class="res-count" data-count="vuelos">0</span></button>
+      <button type="button" class="res-tab" role="tab" id="tab-hoteles" data-tab="hoteles" aria-controls="panel-hoteles" aria-selected="false" tabindex="-1"><span aria-hidden="true">🏨</span> Hoteles <span class="res-count" data-count="hoteles">0</span></button>
+      <button type="button" class="res-tab" role="tab" id="tab-actividades" data-tab="actividades" aria-controls="panel-actividades" aria-selected="false" tabindex="-1"><span aria-hidden="true">◇</span> Actividades <span class="res-count" data-count="actividades">0</span></button>
+    </div>
+
+    <!-- Los tres paneles permanecen montados; solo se alterna el atributo hidden. -->
+    <div id="results" aria-live="polite">
+      <section class="res-panel" id="panel-vuelos" role="tabpanel" aria-labelledby="tab-vuelos" data-vacio="Aún no hay vuelos en esta búsqueda."></section>
+      <section class="res-panel" id="panel-hoteles" role="tabpanel" aria-labelledby="tab-hoteles" data-vacio="Aún no hay alojamientos en esta búsqueda." hidden></section>
+      <section class="res-panel" id="panel-actividades" role="tabpanel" aria-labelledby="tab-actividades" data-vacio="Aún no hay actividades en esta búsqueda." hidden></section>
+    </div>
+
+    <div id="chatBox" class="chat-box">
+      <h2>Sigamos preparando tu viaje</h2>
+      <p>Pide cambios, compara opciones o cuéntame qué te gustaría añadir. Tu agente te ayudará a darle forma.</p>
+      <div id="conversacion" class="conversacion" aria-live="polite"></div>
+      <div class="chat-input"><textarea id="chatMessage" placeholder="Ej. Quiero elegir un hotel céntrico y añadir una visita guiada"></textarea><button class="primary send-button" type="button" id="enviarSeguimiento">Enviar <span aria-hidden="true">→</span></button></div>
+    </div>
+  </main>
+
+  <footer><div class="footer-inner wrap"><span class="footer-brand"><img class="footer-logo" src="/brand/mogavel-logo.png" alt="Mogavel" width="78" height="52" loading="lazy" decoding="async"></span><span>Viajes pensados para ti.</span><nav class="footer-links" aria-label="Información sobre Mogavel, legal y contacto"><a href="/sobre-mogavel.html">Sobre Mogavel</a><a href="/sobre-el-creador.html">Sobre el creador</a><a href="/contacto.html">Contacto</a><a href="/privacidad.html">Privacidad</a><a href="/cookies.html">Cookies</a><a href="/condiciones.html">Condiciones de uso</a><a href="/atribuciones.html">Atribuciones</a></nav></div><p class="footer-atribucion wrap">Datos geográficos de <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, con modificaciones: normalización, índice propio y asociación de aeropuertos) y <a href="https://ourairports.com/" target="_blank" rel="noopener">OurAirports</a> (dominio público). <a href="/atribuciones.html">Todas las atribuciones</a>.</p></footer>
+
+  <noscript><p style="padding:20px;text-align:center">Mogavel necesita JavaScript para mostrar los resultados.</p></noscript>
+  <script src="/render-resultados.js"></script>
+  <script src="/render-datos.js"></script>
+  <script src="/estado-busqueda.js"></script>
+  <script src="/destinos-ruta.js"></script>
+  <script src="/render-conversacion.js"></script>
+  <script src="/carga-busqueda.js"></script>
+  <script src="/resultados.js"></script>
+  <script src="/presupuesto-viaje.js"></script>
+  <script src="/pdf-viaje.js" defer></script>
+  <script src="/trip-builder.js" defer></script>
+</body>
+</html>

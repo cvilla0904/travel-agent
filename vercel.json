@@ -2,15 +2,202 @@
   "version": 2,
   "builds": [
     {
+      "src": "api/geo.ts",
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": "src/geo/data/{catalogo/**,regiones.json,destacados.json}"
+      }
+    },
+    {
       "src": "api/chat.ts",
-      "use": "@vercel/node"
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": "{src/geo/data/catalogo/**,src/geo/data/regiones.json,src/geo/data/destacados.json,src/pdf/fuentes/**,public/presupuesto-viaje.js,public/brand/mogavel-logo.png,public/brand/mogavel-simbolo.png}",
+        "maxDuration": 300
+      }
     },
     {
       "src": "index.html",
       "use": "@vercel/static"
     },
     {
+      "src": "toscana.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "viena.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "sobre-mogavel.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "jordania.html",
+      "use": "@vercel/static"
+    },
+    {
       "src": "travel-agent-illustration.jpg",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/trip-builder.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/presupuesto-viaje.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/pdf-viaje.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/destinos-ruta.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/render-resultados.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/resultados.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/carrusel-viajes.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/precarga-viaje.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "colombia.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "corcega.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "rajastan.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "sarajevo.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/destinos/colombia.svg",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/destinos/corcega.svg",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/destinos/rajastan.svg",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/destinos/sarajevo.svg",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/carga-busqueda.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "resultados.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/resultados.css",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/estado-busqueda.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/viaje-indicador.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/render-conversacion.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/render-datos.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/calendario-rango.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/favicon.ico",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/manifest.webmanifest",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/mogavel-logo.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/mogavel-simbolo.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/favicon-32.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/favicon-48.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/icon-192.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/icon-512.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/brand/apple-touch-icon.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "sobre-el-creador.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "contacto.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "privacidad.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "cookies.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "condiciones.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "atribuciones.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/paginas.css",
       "use": "@vercel/static"
     }
   ],
@@ -20,8 +207,196 @@
       "dest": "/api/chat.ts"
     },
     {
+      "src": "/api/pdf",
+      "dest": "/api/chat.ts"
+    },
+    {
+      "src": "/api/geo",
+      "dest": "/api/geo.ts"
+    },
+    {
       "src": "/travel-agent-illustration.jpg",
       "dest": "/travel-agent-illustration.jpg"
+    },
+    {
+      "src": "/toscana.html",
+      "dest": "/toscana.html"
+    },
+    {
+      "src": "/viena.html",
+      "dest": "/viena.html"
+    },
+    {
+      "src": "/sobre-mogavel.html",
+      "dest": "/sobre-mogavel.html"
+    },
+    {
+      "src": "/jordania.html",
+      "dest": "/jordania.html"
+    },
+    {
+      "src": "/sobre-el-creador.html",
+      "dest": "/sobre-el-creador.html"
+    },
+    {
+      "src": "/contacto.html",
+      "dest": "/contacto.html"
+    },
+    {
+      "src": "/privacidad.html",
+      "dest": "/privacidad.html"
+    },
+    {
+      "src": "/cookies.html",
+      "dest": "/cookies.html"
+    },
+    {
+      "src": "/condiciones.html",
+      "dest": "/condiciones.html"
+    },
+    {
+      "src": "/atribuciones.html",
+      "dest": "/atribuciones.html"
+    },
+    {
+      "src": "/paginas.css",
+      "dest": "/public/paginas.css"
+    },
+    {
+      "src": "/",
+      "dest": "/index.html"
+    },
+    {
+      "src": "/trip-builder.js",
+      "dest": "/public/trip-builder.js"
+    },
+    {
+      "src": "/presupuesto-viaje.js",
+      "dest": "/public/presupuesto-viaje.js"
+    },
+    {
+      "src": "/pdf-viaje.js",
+      "dest": "/public/pdf-viaje.js"
+    },
+    {
+      "src": "/destinos-ruta.js",
+      "dest": "/public/destinos-ruta.js"
+    },
+    {
+      "src": "/resultados.html",
+      "dest": "/resultados.html"
+    },
+    {
+      "src": "/render-resultados.js",
+      "dest": "/public/render-resultados.js"
+    },
+    {
+      "src": "/resultados.js",
+      "dest": "/public/resultados.js"
+    },
+    {
+      "src": "/colombia.html",
+      "dest": "/colombia.html"
+    },
+    {
+      "src": "/destinos/colombia.svg",
+      "dest": "/public/destinos/colombia.svg"
+    },
+    {
+      "src": "/corcega.html",
+      "dest": "/corcega.html"
+    },
+    {
+      "src": "/destinos/corcega.svg",
+      "dest": "/public/destinos/corcega.svg"
+    },
+    {
+      "src": "/rajastan.html",
+      "dest": "/rajastan.html"
+    },
+    {
+      "src": "/destinos/rajastan.svg",
+      "dest": "/public/destinos/rajastan.svg"
+    },
+    {
+      "src": "/sarajevo.html",
+      "dest": "/sarajevo.html"
+    },
+    {
+      "src": "/destinos/sarajevo.svg",
+      "dest": "/public/destinos/sarajevo.svg"
+    },
+    {
+      "src": "/carrusel-viajes.js",
+      "dest": "/public/carrusel-viajes.js"
+    },
+    {
+      "src": "/precarga-viaje.js",
+      "dest": "/public/precarga-viaje.js"
+    },
+    {
+      "src": "/carga-busqueda.js",
+      "dest": "/public/carga-busqueda.js"
+    },
+    {
+      "src": "/resultados.css",
+      "dest": "/public/resultados.css"
+    },
+    {
+      "src": "/estado-busqueda.js",
+      "dest": "/public/estado-busqueda.js"
+    },
+    {
+      "src": "/viaje-indicador.js",
+      "dest": "/public/viaje-indicador.js"
+    },
+    {
+      "src": "/render-conversacion.js",
+      "dest": "/public/render-conversacion.js"
+    },
+    {
+      "src": "/render-datos.js",
+      "dest": "/public/render-datos.js"
+    },
+    {
+      "src": "/calendario-rango.js",
+      "dest": "/public/calendario-rango.js"
+    },
+    {
+      "src": "/favicon.ico",
+      "dest": "/public/brand/favicon.ico"
+    },
+    {
+      "src": "/manifest.webmanifest",
+      "dest": "/public/brand/manifest.webmanifest"
+    },
+    {
+      "src": "/brand/mogavel-logo.png",
+      "dest": "/public/brand/mogavel-logo.png"
+    },
+    {
+      "src": "/brand/mogavel-simbolo.png",
+      "dest": "/public/brand/mogavel-simbolo.png"
+    },
+    {
+      "src": "/brand/favicon-32.png",
+      "dest": "/public/brand/favicon-32.png"
+    },
+    {
+      "src": "/brand/favicon-48.png",
+      "dest": "/public/brand/favicon-48.png"
+    },
+    {
+      "src": "/brand/icon-192.png",
+      "dest": "/public/brand/icon-192.png"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "dest": "/public/brand/icon-512.png"
+    },
+    {
+      "src": "/brand/apple-touch-icon.png",
+      "dest": "/public/brand/apple-touch-icon.png"
     },
     {
       "src": "/(.*)",
