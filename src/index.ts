@@ -9,6 +9,7 @@ import { buscarLugaresGeoapify } from './services/geoapify.js';
 import { buscarActividadesApifyDetallado, etiquetaPlataformas } from './services/apify.js';
 import { plataformaPermitida } from './services/plataformas-actividades.js';
 import { bloqueActividadesMultidestino, registrarBloque } from './services/resultados-estructurados.js';
+import { establecerAlmacenActividades } from './services/actividades-cache.js';
 import { buscarActividadesDestino } from './services/actividades-busqueda.js';
 import { HERRAMIENTAS_POR_MODO, instruccionesDeModo, type ModoBusqueda } from './services/modo-busqueda.js';
 import { buscarVuelosConEstado } from './services/vuelos.js';
@@ -53,6 +54,8 @@ function calcularDuracionDias(
 /* Los destinos se concretan a partir de las preferencias del usuario y los resultados de los proveedores activos. */
 
 const routeStore = Redis.fromEnv();
+// Actividades por ciudad durante 24 h (actividades-cache.ts): repetir una ciudad no vuelve a pagar al proveedor.
+establecerAlmacenActividades(routeStore);
 
 /* =========================================================
    3. TOOL: PLANIFICACIÓN DE RUTA MULTIDESTINO

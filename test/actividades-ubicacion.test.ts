@@ -109,9 +109,9 @@ test('el título y la URL no bastan: título + URL válidos con ciudad de otro s
 });
 
 test('consultas al actor: siempre nombre local + inglés (Civitatis /es/ usa «bruselas»)', () => {
-  assert.deepEqual(consultasActividadesParaDestino('Brussels'), ['Brussels', 'Bruselas']);
+  assert.deepEqual(consultasActividadesParaDestino('Brussels'), ['Bruselas', 'Brussels']);
   assert.deepEqual(consultasActividadesParaDestino('Bruselas'), ['Bruselas', 'Brussels']);
-  assert.deepEqual(consultasActividadesParaDestino('Bruxelles'), ['Bruxelles', 'Bruselas', 'Brussels']);
+  assert.deepEqual(consultasActividadesParaDestino('Bruxelles'), ['Bruselas', 'Bruxelles', 'Brussels']);
 });
 
 test('tabla de centros: Bruselas–París ≈ 264 km (sanidad de la fórmula)', () => {

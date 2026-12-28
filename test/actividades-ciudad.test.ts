@@ -124,10 +124,10 @@ test('consultas al actor: Bruselas y Viena también se piden con su nombre ingl�
   assert.deepEqual(consultasActividadesParaDestino('Viena'), ['Viena', 'Vienna']);
   assert.deepEqual(consultasActividadesParaDestino('Praga'), ['Praga', 'Prague']);
   // «Brussels» solo daba /es/brussels/ en Civitatis (inexistente): ahora también se pide «Bruselas».
-  assert.deepEqual(consultasActividadesParaDestino('Brussels'), ['Brussels', 'Bruselas']);
-  assert.deepEqual(consultasActividadesParaDestino('Vienna'), ['Vienna', 'Viena']);
+  assert.deepEqual(consultasActividadesParaDestino('Brussels'), ['Bruselas', 'Brussels']);
+  assert.deepEqual(consultasActividadesParaDestino('Vienna'), ['Viena', 'Vienna']);
   assert.deepEqual(consultasActividadesParaDestino('Roma'), ['Roma', 'Rome']);
-  assert.deepEqual(consultasActividadesParaDestino('Paris'), ['Paris', 'París']);
+  assert.deepEqual(consultasActividadesParaDestino('Paris'), ['París', 'Paris']);
   assert.deepEqual(consultasActividadesParaDestino('Tallin'), ['Tallin']);
 });
 

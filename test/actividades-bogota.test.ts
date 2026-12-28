@@ -14,20 +14,20 @@ const url = (t: string) => `https://www.civitatis.com/es/bogota/${t.toLowerCase(
 const act = (title: string, extra: Record<string, unknown> = {}) => ({ title, url: url(title), platform: 'civitatis', city: 'Bogotá', ...BOG, ...extra });
 const ej = (items: any[]) => ({ items, status: 'SUCCEEDED', runId: 'run-b', datasetId: 'ds-b', consultas: ['Bogotá'], completa: true });
 
-test('lo que Mogavel envía al actor para Bogotá: UNA consulta «Bogotá», solo Civitatis, español, 10 resultados por consulta', () => {
+test('lo que Mogavel envía al actor para Bogotá: UNA consulta «Bogotá», solo Civitatis, español, hasta 24 resultados y sin fichas', () => {
   assert.deepEqual(consultasActividadesParaDestino('Bogotá'), ['Bogotá']);
   const input = inputActor(consultasActividadesParaDestino('Bogotá'));
   assert.deepEqual(input.platforms, ['civitatis']);
   assert.equal(input.language, 'es');
-  assert.equal(input.maxResultsPerQuery, 10, 'el actor tiene 60 por defecto y Civitatis lista ~106 en Bogotá: Mogavel pide solo 10');
-  assert.equal(input.maxResults, 10);
-  assert.equal(input.includeActivityDetails, true);
+  assert.equal(input.maxResultsPerQuery, 24, 'el actor tiene 60 por defecto y Civitatis lista ~106 en Bogotá: Mogavel pide solo 24');
+  assert.equal(input.maxResults, 24);
+  assert.equal(input.includeActivityDetails, false);
   assert.equal('startUrls' in input, false, 'no se pasa URL de ciudad: el actor resuelve «Bogotá» por su cuenta');
 });
 
-test('APIFY_ACTIVIDADES_MAX_POR_CONSULTA: por defecto 10 (sin cambios); vacío/ inválido → 10; se acota a 1–60', () => {
-  assert.equal(maxPorConsulta({}), 10);
-  assert.equal(maxPorConsulta({ APIFY_ACTIVIDADES_MAX_POR_CONSULTA: 'abc' }), 10);
+test('APIFY_ACTIVIDADES_MAX_POR_CONSULTA: por defecto 24; vacío/ inválido → 24; se acota a 1–60', () => {
+  assert.equal(maxPorConsulta({}), 24);
+  assert.equal(maxPorConsulta({ APIFY_ACTIVIDADES_MAX_POR_CONSULTA: 'abc' }), 24);
   assert.equal(maxPorConsulta({ APIFY_ACTIVIDADES_MAX_POR_CONSULTA: '30' }), 30);
   assert.equal(maxPorConsulta({ APIFY_ACTIVIDADES_MAX_POR_CONSULTA: '500' }), 60);
   assert.equal(inputActor(['Bogotá'], ['civitatis'], 30).maxResults, 30);

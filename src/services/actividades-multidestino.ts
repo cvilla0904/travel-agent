@@ -15,6 +15,7 @@
  *  - ok:                hay actividades verificadas.
  */
 import { evaluarUbicacionActividad, filtrarActividadesDeCiudad, consultasActividadesParaDestino, ciudadDeUrlCivitatis, coordenadasActividad, type MotivoDescarte } from './actividades-ciudad.js';
+import { sinRepetidas } from './actividades-seleccion.js';
 import { plataformaPermitida } from './plataformas-actividades.js';
 
 export type CasoActividades = 'ok' | 'incompleta' | 'proveedor_vacio' | 'descartadas' | 'error' | 'no_ejecutada';
@@ -32,6 +33,8 @@ export interface EjecucionMultidestino {
   /** Lo que se vio en el log de la ejecución (solo se consulta si terminó con SUCCEEDED); ver EjecucionActor.coberturaLog. */
   coberturaLog?: 'aviso_parada_anticipada' | 'sin_aviso' | 'no_verificable';
   esperaSegundos?: number;
+  /** Fecha ISO de la consulta original si se han reutilizado resultados guardados. */
+  reutilizadaDe?: string;
 }
 
 export interface ObservabilidadActividadesTramo {
@@ -49,6 +52,8 @@ export interface ObservabilidadActividadesTramo {
   coberturaLog?: 'aviso_parada_anticipada' | 'sin_aviso' | 'no_verificable';
   /** Consultas enviadas al actor en la ejecución compartida (la de `consultas` es la que corresponde a ESTA ciudad). */
   consultasEjecucion: string[];
+  /** Fecha ISO de la consulta original si se han reutilizado resultados guardados. */
+  reutilizadaDe?: string;
   /** Campos que traía el primer resultado del actor (para ver qué datos de ubicación existen realmente). */
   camposDelProveedor: string[];
   /** Resultados totales de la ejecución (todas las ciudades de la ruta). */
@@ -101,7 +106,7 @@ export function actividadesDeTramo(args: {
   const completa = ejecucion ? ejecucion.completa !== false && status === 'SUCCEEDED' : false;
   const base = {
     ciudad, consultas, runId: ejecucion?.runId ?? null, datasetId: ejecucion?.datasetId ?? null, status, completa, resultadosEjecucion: items.length,
-    ...(ejecucion?.motivoIncompleta ? { motivoIncompleta: ejecucion.motivoIncompleta } : {}), ...(ejecucion?.coberturaLog ? { coberturaLog: ejecucion.coberturaLog } : {}),
+    ...(ejecucion?.motivoIncompleta ? { motivoIncompleta: ejecucion.motivoIncompleta } : {}), ...(ejecucion?.coberturaLog ? { coberturaLog: ejecucion.coberturaLog } : {}), ...(ejecucion?.reutilizadaDe ? { reutilizadaDe: ejecucion.reutilizadaDe } : {}),
     consultasEjecucion: ejecucion?.consultas ?? [], camposDelProveedor: items[0] && typeof items[0] === 'object' ? Object.keys(items[0]) : [],
   };
   const vacio = {
@@ -121,8 +126,7 @@ export function actividadesDeTramo(args: {
   const { validas: conRepetidas, diagnostico } = filtrarActividadesDeCiudad(activas, ciudad);
   // Una ciudad se consulta con varios nombres (p. ej. «Cartagena» y «Cartagena de Indias») y el actor devuelve la misma actividad
   // por cada uno: se queda una sola por enlace (o por título si no hay enlace), conservando el orden.
-  const vistas = new Set<string>();
-  const validas = conRepetidas.filter((a) => { const k = String(a?.url || a?.title || '').trim().toLowerCase(); if (vistas.has(k)) return false; vistas.add(k); return true; });
+  const validas = sinRepetidas(conRepetidas);
   const otras = ciudadesRuta.filter((c) => c !== ciudad);
   // De las que no son de esta ciudad: ¿son de otra ciudad de la ruta? Entonces no se descartan, pertenecen a otro tramo.
   const conDatos = activas.filter(tieneTituloYUrl);

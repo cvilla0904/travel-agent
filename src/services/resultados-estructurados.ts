@@ -485,6 +485,12 @@ export function bloqueHoteles(r: any, tramo?: BloqueBase<'hoteles', unknown, unk
    ACTIVIDADES
    ========================================================= */
 
+function fechaHoraEspana(iso: unknown): string | null {
+  const fecha = typeof iso === 'string' ? new Date(iso) : null;
+  if (!fecha || Number.isNaN(fecha.getTime())) return null;
+  return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(fecha).replace(',', ' a las');
+}
+
 export function bloqueActividades(r: any, tramo?: BloqueBase<'actividades', unknown, unknown>['tramo']): BloqueActividades {
   const mapa: Record<string, EstadoBloque> = { ok: 'ok', parcial: 'parcial', sin_resultados: 'sin_resultados', error: 'error_proveedor' };
   const estado: EstadoBloque = mapa[String(r?.estado)] ?? 'error_interno';
@@ -519,6 +525,9 @@ export function bloqueActividades(r: any, tramo?: BloqueBase<'actividades', unkn
   if (opciones.length > 0 && noMostradas > 0) {
     avisos.push(`El proveedor devolvió ${recibidas} resultado${recibidas === 1 ? '' : 's'}; ${noMostradas} no se muestra${noMostradas === 1 ? '' : 'n'} porque no se pudo verificar que fueran del destino o no tenían título o enlace válido.`);
   }
+  // Resultados reutilizados (actividades-cache.ts): los precios son de esa consulta, y se dice cuándo fue.
+  const consultados = fechaHoraEspana(r?.proveedor?.reutilizadaDe);
+  if (opciones.length > 0 && consultados) avisos.push(`Precios consultados el ${consultados} (hora de España). Confírmalos en Civitatis antes de reservar.`);
   return {
     tipo: 'actividades',
     ...(tramo ? { tramo } : {}),
@@ -551,7 +560,7 @@ export function bloqueActividadesMultidestino(args: {
   const obs = resultado.observabilidad;
   const bloque = bloqueActividades({
     destino: ciudad, tipos, estado: resultado.estado, motivo: resultado.motivo, mensaje: resultado.mensaje, actividades,
-    proveedor: { runId: obs.runId ?? null, datasetId: obs.datasetId ?? null, status: obs.status ?? null, completa: obs.completa, consultas: obs.consultas, ...(obs.motivoIncompleta ? { motivoIncompleta: obs.motivoIncompleta } : {}), ...(obs.coberturaLog ? { coberturaLog: obs.coberturaLog } : {}) },
+    proveedor: { runId: obs.runId ?? null, datasetId: obs.datasetId ?? null, status: obs.status ?? null, completa: obs.completa, consultas: obs.consultas, ...(obs.motivoIncompleta ? { motivoIncompleta: obs.motivoIncompleta } : {}), ...(obs.coberturaLog ? { coberturaLog: obs.coberturaLog } : {}), ...(obs.reutilizadaDe ? { reutilizadaDe: obs.reutilizadaDe } : {}) },
   }, tramo);
   return { ...bloque, diagnostico: { ...(bloque.diagnostico ?? {}), multidestino: obs, caso: obs.caso } };
 }

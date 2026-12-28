@@ -9,8 +9,8 @@ const CASOS: Array<[string, string, string]> = [
 for (const [nombre, civitatis, orig] of CASOS) {
   test(`alias: ${nombre} envía también «${civitatis}»`, () => {
     const q = consultasActividadesParaDestino(nombre);
-    assert.equal(q[0], orig, 'el nombre escrito va primero');
-    assert.ok(q.includes(civitatis));
+    assert.equal(q[0], civitatis, 'el nombre de la página de Civitatis va primero: los nombres comparten el máximo de resultados');
+    assert.ok(q.includes(orig));
     assert.equal(new Set(q.map((x) => x.toLowerCase())).size, q.length, 'sin duplicados');
   });
   test(`alias: escribir «${civitatis}» también envía «${orig}»`, () => {
@@ -35,8 +35,8 @@ test('alias: el filtro de ubicación sigue aceptando el nombre Civitatis y recha
 test('alias: otras ciudades no cambian', () => {
   assert.deepEqual(consultasActividadesParaDestino('Madrid'), ['Madrid']);
   assert.deepEqual(consultasActividadesParaDestino('Roma'), ['Roma', 'Rome']);
-  assert.deepEqual(consultasActividadesParaDestino('Munich'), ['Munich', 'Múnich']);
-  assert.deepEqual(consultasActividadesParaDestino('Bucharest'), ['Bucharest', 'Bucarest']);
+  assert.deepEqual(consultasActividadesParaDestino('Munich'), ['Múnich', 'Munich']);
+  assert.deepEqual(consultasActividadesParaDestino('Bucharest'), ['Bucarest', 'Bucharest']);
   assert.deepEqual(consultasActividadesParaDestino('Chennai'), ['Chennai']);
   assert.deepEqual(consultasActividadesParaDestino('Delhi'), ['Delhi']);
   assert.equal(nombreEspanolActividades('Madrid'), null);

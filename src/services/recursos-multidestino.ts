@@ -9,6 +9,7 @@
 import { calcularTramos, claveCiudad, resolverTramo, type TramoConFechas } from './tramos-ruta.js';
 import { buscarHotelesTramo } from './hoteles-multidestino.js';
 import { actividadParaMultidestino } from './actividades-ciudad.js';
+import { seleccionarActividades } from './actividades-seleccion.js';
 import { actividadesDeTramo, type EjecucionMultidestino } from './actividades-multidestino.js';
 import { bloqueActividadesMultidestino, registrarBloque } from './resultados-estructurados.js';
 import type { DependenciasHoteles } from './hoteles.js';
@@ -221,7 +222,7 @@ export async function buscarRecursosMultidestino(pedido: PedidoRecursos, deps: D
       const noLanzada = sinLanzar(ciudad, 'actividades');
       const r = actividadesDeTramo({ ciudad, ciudadesRuta, ejecucion: noLanzada ? null : (propia ? propia.ejecucion : ejecucion), error: noLanzada ? null : (propia ? propia.error : errorActividades) });
       console.info('[ACTIVITIES_DIAG] Multidestino city filter', JSON.stringify(r.observabilidad));
-      actividades = r.validas.slice(0, 10).map((a: any) => actividadParaMultidestino(a, tipos));
+      actividades = seleccionarActividades(r.validas, tipos).map((a: any) => actividadParaMultidestino(a, tipos));
       observabilidad = r.observabilidad;
       registrarBloque(bloqueActividadesMultidestino({ ciudad, tipos, actividades, tramo: refTramo, resultado: r }));
     }

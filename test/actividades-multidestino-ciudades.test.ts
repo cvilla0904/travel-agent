@@ -86,7 +86,7 @@ test('con el cliente de Apify FALSO (sin red ni créditos): 4 ejecuciones, una p
     actor: (actor: string) => ({
       call: async (input: any, opciones: any) => {
         llamadas.push({ actor, input, opciones });
-        const ciudad = input.searchQueries[0] === 'Cartagena' ? 'Cartagena' : input.searchQueries[0];
+        const ciudad = input.searchQueries.find((q: string) => q in DATOS) ?? input.searchQueries[0];
         return { id: 'run-' + llamadas.length, status: 'SUCCEEDED', defaultDatasetId: 'ds-' + ciudad };
       },
     }),
@@ -98,13 +98,13 @@ test('con el cliente de Apify FALSO (sin red ni créditos): 4 ejecuciones, una p
   try {
     const { bloques } = await correr({ buscarActividadesCiudad: (ciudad: string) => buscarActividadesApifyDetallado({ destino: ciudad }) });
     assert.equal(llamadas.length, 4, 'una ejecución por destino');
-    assert.deepEqual(llamadas.map((l) => l.input.searchQueries.join('+')).sort(), ['Bogotá', 'Cartagena+Cartagena de Indias', 'Eje Cafetero', 'Medellín']);
+    assert.deepEqual(llamadas.map((l) => l.input.searchQueries.join('+')).sort(), ['Bogotá', 'Cartagena de Indias+Cartagena', 'Eje Cafetero', 'Medellín']);
     for (const l of llamadas) {
       assert.equal(l.actor, ACTOR_ID);
       assert.deepEqual(l.input.platforms, ['civitatis']);
-      assert.equal(l.input.maxResultsPerQuery, 10, 'el límite de 10 resultados por consulta no cambia');
-      assert.equal(l.input.maxResults, l.input.searchQueries.length * 10);
-      assert.deepEqual(l.opciones, { waitSecs: 20, maxTotalChargeUsd: 0.1, timeout: 75 }, 'cada ciudad tiene su propia espera y su propio tope, como la búsqueda individual');
+      assert.equal(l.input.maxResultsPerQuery, 24, 'máximo por ciudad');
+      assert.equal(l.input.maxResults, 24, 'los nombres de una misma ciudad comparten el máximo');
+      assert.deepEqual(l.opciones, { waitSecs: 20, maxTotalChargeUsd: 0.1, timeout: 135 }, 'cada ciudad tiene su propia espera y su propio tope, como la búsqueda individual');
     }
     assert.deepEqual(bloques.map((b: any) => b.opciones.length), [4, 2, 2, 0]);
   } finally {
