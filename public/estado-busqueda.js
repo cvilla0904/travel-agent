@@ -117,7 +117,10 @@
         if (!almacen) return false;
         almacen.setItem(CLAVE, JSON.stringify(dato));
         // Comprobación de lectura: en modo privado algunos navegadores no lanzan error pero no guardan.
-        return almacen.getItem(CLAVE) !== null;
+        var guardado = almacen.getItem(CLAVE) !== null;
+        // Aviso a quien dependa del formulario o de la búsqueda (p. ej. el aviso del PDF): solo se emite si realmente se guardó.
+        if (guardado) { try { if (global.document && global.CustomEvent) global.document.dispatchEvent(new global.CustomEvent('mogavel:estado')); } catch (_) { /* sin DOM */ } }
+        return guardado;
       } catch (_) { return false; }
     }
 

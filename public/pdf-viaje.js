@@ -16,7 +16,7 @@
     '.mpdf-btn:disabled{opacity:.6;cursor:wait}.mpdf-estado{margin-top:10px;font-size:12.5px;line-height:1.5;color:#44546a}' +
     '.mpdf-estado[data-tipo=error]{color:#9a3b1f;font-weight:650}.mpdf-estado[data-tipo=ok]{color:#2f6b4f;font-weight:650}' +
     '.mpdf-lista{margin:6px 0 0;padding-left:18px;font-size:12px;color:#697789}.mpdf-lista strong{color:#9a5a1f}' +
-    '#mogavel-trip-builder .mtb-pdf{margin:12px 0 0;padding:13px 14px;border-radius:14px;background:#f5efe5;border:1px solid #e3dccf;border-left:4px solid #e8743b;color:#142b48}' +
+    '#mogavel-trip-builder .mtb-pdf{margin:0 0 12px;padding:13px 14px;border-radius:14px;background:#f5efe5;border:1px solid #e3dccf;border-left:4px solid #e8743b;color:#142b48}' +
     '.mtb-pdf-cab{display:flex;align-items:center;gap:8px}.mtb-pdf-ico{font-size:18px;line-height:1}.mtb-pdf-titulo{flex:1;min-width:0;font-size:14px;line-height:1.25}' +
     '.mtb-pdf-cerrar{flex:0 0 auto;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:#697789;font-size:15px;line-height:1;cursor:pointer}.mtb-pdf-cerrar:hover{background:#ece3d4;color:#142b48}' +
     '.mtb-pdf-texto{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:#44546a}' +
@@ -174,8 +174,7 @@
   var AVISO_TITULO = 'Tu itinerario completo en PDF';
   var AVISO_TEXTO = 'Día a día, con vuelos, alojamientos, actividades y presupuesto desglosado, en un solo documento.';
   var AVISO_BOTON = 'Descargar mi viaje en PDF';
-  var AVISO_MAX_CIERRES = 2;   // tras cerrarlo dos veces ya no reaparece solo en esta sesión (queda la marca «PDF» del encabezado)
-  var avisoMemoria = { firma: '', cerrado: false, descargado: false, cierres: 0 };
+  var avisoMemoria = { firma: '', cerrado: false, descargado: false };
   var avisoNodo = null, avisoFirma = '';
 
   function firmaDe(cuerpo) {
@@ -188,7 +187,7 @@
     try {
       var est = leerEstado(); var raw = est && global.sessionStorage && global.sessionStorage.getItem(claveAlmacen(est));
       var m = raw ? JSON.parse(raw) : null;
-      if (m && typeof m.firma === 'string') avisoMemoria = { firma: m.firma, cerrado: !!m.cerrado, descargado: !!m.descargado, cierres: +m.cierres || 0 };
+      if (m && typeof m.firma === 'string') avisoMemoria = { firma: m.firma, cerrado: !!m.cerrado, descargado: !!m.descargado };
     } catch (_) { /* sin almacenamiento: la memoria vive solo en esta página */ }
   }
   function guardarAviso() {
@@ -209,7 +208,6 @@
     if (!p.ok || !itinerarioListo()) return { visible: false, firma: '' };
     var firma = firmaDe(p.cuerpo);
     if (avisoMemoria.firma === firma && (avisoMemoria.cerrado || avisoMemoria.descargado)) return { visible: false, firma: firma };
-    if (avisoMemoria.firma !== firma && avisoMemoria.cierres >= AVISO_MAX_CIERRES) return { visible: false, firma: firma };
     return { visible: true, firma: firma };
   }
   function quitarAviso() {
@@ -228,7 +226,7 @@
     var btn = el('button', 'mtb-pdf-btn', AVISO_BOTON); btn.type = 'button';
     var salida = el('div', 'mpdf-salida'); salida.setAttribute('aria-live', 'polite');
     cerrar.addEventListener('click', function () {
-      avisoMemoria = { firma: firma, cerrado: true, descargado: avisoMemoria.firma === firma && avisoMemoria.descargado, cierres: avisoMemoria.cierres + 1 };
+      avisoMemoria = { firma: firma, cerrado: true, descargado: avisoMemoria.firma === firma && avisoMemoria.descargado };
       guardarAviso(); quitarAviso();
     });
     btn.addEventListener('click', async function () {
@@ -246,7 +244,7 @@
     try {
       var p = preparar(); if (!p.ok) return;
       cargarAviso();
-      avisoMemoria = { firma: firmaDe(p.cuerpo), cerrado: false, descargado: true, cierres: avisoMemoria.cierres };
+      avisoMemoria = { firma: firmaDe(p.cuerpo), cerrado: false, descargado: true };
       guardarAviso();
       // Si el PDF se pidió desde la propia tarjeta, se conserva (con su enlace de descarga); si no, se retira.
       if (avisoNodo && !(destino && avisoNodo.contains && avisoNodo.contains(destino))) quitarAviso();
@@ -264,15 +262,16 @@
       quitarAviso();
       estilo();
       avisoNodo = construirAviso(d.firma); avisoFirma = d.firma;
-      var pie = panel.querySelector('.mtb-foot');
-      if (pie && pie.parentNode) pie.parentNode.insertBefore(avisoNodo, pie); else panel.appendChild(avisoNodo);
+      // Justo bajo el encabezado: con el panel desplegado se ve sin tener que desplazarlo (al final de la lista quedaba cortada).
+      var cabecera = panel.querySelector('.mtb-head');
+      if (cabecera && cabecera.parentNode) cabecera.parentNode.insertBefore(avisoNodo, cabecera.nextSibling); else panel.insertBefore(avisoNodo, panel.firstChild);
       // Panel plegado (móvil): una marca discreta en el encabezado avisa de que hay PDF; al abrir el panel se ve la tarjeta.
       var total = panel.querySelector('.mtb-head-total');
       if (total && total.parentNode && !panel.querySelector('.mtb-pdf-pill')) { var pill = el('small', 'mtb-pdf-pill', '📄 PDF disponible'); total.parentNode.appendChild(pill); }
       return true;
     } catch (_) { return false; }
   }
-  function reiniciarAviso() { avisoMemoria = { firma: '', cerrado: false, descargado: false, cierres: 0 }; quitarAviso(); }
+  function reiniciarAviso() { avisoMemoria = { firma: '', cerrado: false, descargado: false }; quitarAviso(); }
 
   // Cambios de selección (trip-builder), de itinerario (resultados.js) y de fechas: se revisa tras un instante para agrupar ráfagas.
   var temporizadorAviso = null;
@@ -284,7 +283,8 @@
     if (global.document && global.document.addEventListener) {
       global.document.addEventListener('mogavel:seleccion', programarAviso);
       global.document.addEventListener('mogavel:itinerario', programarAviso);
-      global.document.addEventListener('mogavel:fechas', programarAviso);
+      // Las fechas y la búsqueda solo se escriben en MogavelEstado (estado-busqueda.js), que avisa con este evento en cada escritura real.
+      global.document.addEventListener('mogavel:estado', programarAviso);
     }
     // Carga de la página (conversación y selección recuperadas): una revisión inicial por si los eventos llegaron antes que este script.
     if (global.addEventListener) global.addEventListener('load', programarAviso);
