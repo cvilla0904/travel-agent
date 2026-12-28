@@ -291,16 +291,14 @@
   }
 
   var restaurandoConversacion = false;
-  /** Pinta la respuesta del asistente y, solo en respuestas nuevas (no al recargar), el recordatorio discreto del PDF. */
+  /** Avisa al panel «Tu selección» de que cambió el itinerario a la vista (propuesta final o respuesta con itinerario). */
+  function avisarItinerario() {
+    try { document.dispatchEvent(new CustomEvent('mogavel:itinerario')); } catch (_) { /* sin eventos */ }
+  }
+  /** Pinta la respuesta del asistente; si trae un itinerario día a día, avisa al panel para que pueda ofrecer el PDF. */
   function pintarAgente(texto, info) {
     var d = pintarAgenteBase(texto, info);
-    if (restaurandoConversacion || !d || !global.MogavelPdf || !global.MogavelPdf.recordatorio) return d;
-    try {
-      var pideYa = info && info.documentos && info.documentos.some(function (x) { return x && x.tipo === 'pdf'; });
-      var r = global.MogavelPdf.recordatorio();
-      var cuerpo = d.querySelector && d.querySelector('.conv-cuerpo');
-      if (r && cuerpo && !pideYa) cuerpo.appendChild(r);
-    } catch (_) { /* sin recordatorio: no afecta a la respuesta */ }
+    if (!restaurandoConversacion && d) avisarItinerario();
     return d;
   }
 
@@ -412,6 +410,7 @@
     // Solo la última lleva el id (evita ids duplicados).
     Array.prototype.forEach.call($('conversacion').querySelectorAll('.conv-propuesta'), function (n) { n.removeAttribute('id'); });
     nodo.id = 'mogavel-trip-review';
+    avisarItinerario();
     nodo.scrollIntoView({ behavior: 'smooth', block: 'center' });
     var input = $('chatMessage');
     if (input) {
@@ -644,6 +643,7 @@
       }
     });
     restaurandoConversacion = false;
+    avisarItinerario();
     var props = $('conversacion').querySelectorAll('.conv-propuesta');
     if (props.length) props[props.length - 1].id = 'mogavel-trip-review';
     ajustarPestanaVacia();
