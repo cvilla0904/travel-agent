@@ -78,7 +78,7 @@ function actorFalso(filasPor: (entrada: any) => any[]) {
 }
 const fila = (de: string, a: string, extra: Record<string, unknown> = {}) => ({
   price: 400, currency: 'EUR', airlines: 'Aerolínea Ficticia', stops: 1, duration: '5 h 10 min', flight_number: 'XX 1',
-  departure_airport: de, arrival_airport: a, departs: '2027-01-25 08:00', arrives: '2027-01-25 13:10', ...extra,
+  departure_airport: de, arrival_airport: a, departs: `${de === 'MAD' ? '2027-01-25' : '2027-01-29'} 08:00`, arrives: `${de === 'MAD' ? '2027-01-25' : '2027-01-29'} 13:10`, ...extra,
 });
 
 test('ciudad: UNA ejecución por sentido con «BTS,VIE» (mismo número de llamadas que antes); aeropuerto: solo «BTS»', async () => {
@@ -158,7 +158,7 @@ test('aeropuerto elegido (BTS): un vuelo a Viena que el proveedor colara NO se p
 });
 
 test('destinos de un solo aeropuerto: sin cambios (una fila sin código de llegada sigue aceptándose porque solo pudo ser ese aeropuerto)', async () => {
-  const { entradas, buscar } = actorFalso((e) => [{ ...fila(String(e.departure_id), String(e.arrival_id)), arrival_airport: undefined }]);
+  const { entradas, buscar } = actorFalso((e) => [{ ...fila(String(e.departure_id), String(e.arrival_id), { departs: `${e.outbound_date} 08:00`, arrives: `${e.outbound_date} 13:10` }), arrival_airport: undefined }]);
   const r = await buscarVuelosConEstado({ ...P, destino: 'Madrid', origen: 'Barcelona' }, { buscar });
   assert.equal(entradas.every((e) => !String(e.departure_id).includes(',') && !String(e.arrival_id).includes(',')), true);
   assert.equal(r.estado, 'ok');

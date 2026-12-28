@@ -48,6 +48,9 @@ export const LONGITUD_MAX_CONSULTA_AMBIGUA = 6;
 const COBERTURA_MINIMA_ALIAS = 0.6;
 
 interface Candidato { entrada: EntradaIndice; clave: string; exacta: boolean; propio: boolean; editorial?: DestinoEditorial }
+
+/** «Frankfurt am Main (Lautzenhausen)» → «frankfurt am main». */
+const municipioBase = (municipio: string) => normalizar(municipio.replace(/\(.*?\)/g, ' '));
 /** 0 nombre propio exacto · 1 nombre propio por prefijo · 2 alias exacto · 3 alias por prefijo. */
 const nivel = (c: { exacta: boolean; propio: boolean }) => (c.propio ? 0 : 2) + (c.exacta ? 0 : 1);
 
@@ -69,6 +72,8 @@ export function buscarDestinos(cat: Catalogo, texto: string, opciones: { pais?: 
   const paisesSugeridos = consulta.paisesSugeridos;
 
   const mejores = new Map<string, Candidato>();
+  /** Entidades que tienen lo escrito como uno de sus nombres exactos, aunque su mejor coincidencia sea otra («Frankfurt» y «Frankfurt am Main»). */
+  const conNombreExacto = new Set<string>();
   for (const [nombre, entradas] of cat.buscarPrefijo(clave)) {
     const exacta = nombre === clave;
     for (const entrada of entradas) {
@@ -76,11 +81,23 @@ export function buscarDestinos(cat: Catalogo, texto: string, opciones: { pais?: 
       if (pais && entrada[2] !== pais) continue;
       if (paises && !paises.has(entrada[2]) && !(entrada[0] === 'c' && idsRegionAlternativa?.has(`${entrada[1]}`))) continue;
       const id = `${entrada[0]}:${entrada[1]}`;
+      if (exacta) conNombreExacto.add(id);
       const previo = mejores.get(id);
       const nuevo = { exacta, propio };
       if (!previo || nivel(nuevo) < nivel(previo) || (nivel(nuevo) === nivel(previo) && nombre.length < previo.clave.length)) {
         mejores.set(id, { entrada, clave: nombre, exacta, propio });
       }
+    }
+  }
+
+  // Un TROZO del nombre de un aeropuerto no vale como nombre propio si hay una ciudad que se llama así: «Frankfurt-Hahn» indexa
+  // «frankfurt», pero quien escribe «Frankfurt» busca Fráncfort, no la ciudad a la que se asocia Hahn (Tréveris). Se conservan el
+  // código IATA, el nombre oficial completo y el municipio que declara el aeropuerto («Monterey» → MRY).
+  if ([...conNombreExacto].some((id) => id.startsWith('c:'))) {
+    for (const c of mejores.values()) {
+      if (c.entrada[0] !== 'a' || !c.exacta || !c.propio) continue;
+      const a = cat.aeropuertoPorIata(`${c.entrada[1]}`);
+      if (a && ![normalizar(a.iata), normalizar(a.nombre), municipioBase(a.municipio)].includes(clave)) c.propio = false;
     }
   }
 
@@ -121,7 +138,7 @@ export function buscarDestinos(cat: Catalogo, texto: string, opciones: { pais?: 
   // Solo si lo escrito no es ya el nombre de una ciudad, país o región («Santorini» es el destino, no la ciudad de su aeropuerto).
   const hayDestinoExacto = [...mejores.values()].some((c) => c.entrada[0] !== 'a' && c.exacta && c.propio);
   for (const c of hayDestinoExacto ? [] : [...mejores.values()]) {
-    if (c.entrada[0] !== 'a' || !c.exacta) continue;
+    if (c.entrada[0] !== 'a' || !c.exacta || !c.propio) continue;
     const ciudadId = cat.aeropuertoPorIata(`${c.entrada[1]}`)?.ciudadId;
     const ficha = ciudadId ? cat.ficha(ciudadId) : undefined;
     if (!ficha || mejores.has(`c:${ficha.id}`) || (pais && ficha.pais !== pais)) continue;
@@ -185,7 +202,7 @@ export function buscarDestinos(cat: Catalogo, texto: string, opciones: { pais?: 
       ...(typeof identidad.lat === 'number' ? { latitud: identidad.lat } : {}),
       ...(typeof identidad.lon === 'number' ? { longitud: identidad.lon } : {}),
       ...(identidad.aeropuertos?.length ? { aeropuertos: identidad.aeropuertos } : {}),
-      coincidencia: c.exacta ? 'exacta' : 'prefijo',
+      coincidencia: c.exacta || conNombreExacto.has(`${c.entrada[0]}:${c.entrada[1]}`) ? 'exacta' : 'prefijo',
       via: c.propio ? 'nombre' : 'alias',
       ...(c.propio ? {} : { alias: c.clave }),
       ...(region ? { region } : {}),

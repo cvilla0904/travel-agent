@@ -19,7 +19,7 @@ const root = path.resolve(import.meta.dirname, '..');
 
 const fila = (de: string, a: string, precio: number, duracion = '5 h 10 min', extra: Record<string, unknown> = {}) => ({
   price: precio, currency: 'EUR', airlines: 'Aerolínea Ficticia', stops: 1, duration: duracion, flight_number: 'XX 1',
-  departure_airport: de, arrival_airport: a, departs: '2027-02-16 08:00', arrives: '2027-02-16 13:10', ...extra,
+  departure_airport: de, arrival_airport: a, departs: `${de === 'MAD' ? '2027-02-16' : '2027-02-19'} 08:00`, arrives: `${de === 'MAD' ? '2027-02-16' : '2027-02-19'} 13:10`, ...extra,
 });
 const P = { origen: 'Madrid', fechaIda: '2027-02-16', fechaVuelta: '2027-02-19', pasajeros: 2 };
 async function datos(destino: string, ida: any[], vuelta: any[], extra: Record<string, unknown> = {}, tipo: 'solo_ida' | 'ida_vuelta' | null = null) {

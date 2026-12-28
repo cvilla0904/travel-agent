@@ -39,7 +39,7 @@ test('un destino sin aeropuerto propio usa el de acceso y lo avisa; un destino d
 /** Fila del actor para la búsqueda recibida: sale y llega de los primeros códigos pedidos (así el aeropuerto real coincide con lo buscado). */
 const filas = (entrada: any) => [{
   price: 120, currency: 'EUR', airlines: 'Aerolínea Ficticia',
-  departure_airport: { name: 'A', id: String(entrada.departure_id).split(',')[0], time: '2027-03-10 08:00' }, arrival_airport: { name: 'B', id: String(entrada.arrival_id).split(',')[0], time: '2027-03-10 10:00' },
+  departure_airport: { name: 'A', id: String(entrada.departure_id).split(',')[0], time: `${entrada.outbound_date} 08:00` }, arrival_airport: { name: 'B', id: String(entrada.arrival_id).split(',')[0], time: `${entrada.outbound_date} 10:00` },
   duration: '2 h', stops: 0, flight_number: 'XX 1',
 }];
 
@@ -65,15 +65,15 @@ test('Madrid → Bruselas (ciudad): una sola ejecución por sentido; el actor re
   assert.equal(entradas.length, 2, 'ampliar aeropuertos no añade llamadas');
   const ida = entradas.find((e) => e.departure_id === 'MAD')!;
   const vuelta = entradas.find((e) => e.arrival_id === 'MAD')!;
-  assert.deepEqual([ida.arrival_id, ida.outbound_date, ida.adults], ['BRU,ANR,CRL', '2027-03-10', 2]);
-  assert.deepEqual([vuelta.departure_id, vuelta.outbound_date, vuelta.adults], ['BRU,ANR,CRL', '2027-03-17', 2]);
+  assert.deepEqual([ida.arrival_id, ida.outbound_date, ida.adults], ['BRU,CRL,ANR', '2027-03-10', 2]);
+  assert.deepEqual([vuelta.departure_id, vuelta.outbound_date, vuelta.adults], ['BRU,CRL,ANR', '2027-03-17', 2]);
   assert.equal(r.aeropuertoDestino, 'BRU');
   assert.equal(r.aeropuertoOrigen, 'MAD');
 });
 
 test('Barcelona → Sarajevo: BCN↔SJJ; Madrid → París: MAD↔CDG; Madrid → Brussels Airport: MAD↔BRU', async () => {
   // París es una ciudad con varios aeropuertos (se amplía); «Brussels Airport» es un aeropuerto elegido expresamente (se respeta tal cual).
-  for (const [o, d, a, b] of [['Barcelona', 'Sarajevo', 'BCN', 'SJJ'], ['Madrid', 'París', 'MAD', 'CDG,ORY'], ['Madrid', 'Brussels Airport', 'MAD', 'BRU']] as const) {
+  for (const [o, d, a, b] of [['Barcelona', 'Sarajevo', 'BCN', 'SJJ'], ['Madrid', 'París', 'MAD', 'CDG,ORY,BVA'], ['Madrid', 'Brussels Airport', 'MAD', 'BRU']] as const) {
     const { entradas, buscar } = conActorFalso();
     const r = await buscarVuelosConEstado(viaje(o, d), { buscar });
     assert.equal(r.estado, 'ok', `${o}→${d}`);

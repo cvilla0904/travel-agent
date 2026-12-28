@@ -12,7 +12,7 @@ import { turnoChat } from '../src/services/chat-contrato.ts';
 
 const fila = (de: string, a: string, precio: number, extra: Record<string, unknown> = {}) => ({
   price: precio, currency: 'EUR', airlines: 'Aerolínea Ficticia', stops: 1, duration: '5 h 10 min', flight_number: 'XX 1',
-  departure_airport: de, arrival_airport: a, departs: '2027-02-16 08:00', arrives: '2027-02-16 13:10', ...extra,
+  departure_airport: de, arrival_airport: a, departs: `${de === 'MAD' ? '2027-02-16' : '2027-02-19'} 08:00`, arrives: `${de === 'MAD' ? '2027-02-16' : '2027-02-19'} 13:10`, ...extra,
 });
 function proveedor() {
   const llamadas: any[] = [];

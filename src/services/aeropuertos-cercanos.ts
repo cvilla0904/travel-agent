@@ -8,8 +8,9 @@
  * sentido (el mismo número de ejecuciones que antes).
  *
  *  - Aeropuerto elegido expresamente (IATA escrito, aeropuerto del autocompletado, «X Airport»): se envía solo ese.
- *  - Ciudad elegida: su aeropuerto principal + hasta MAX_ALTERNATIVOS aeropuertos comerciales a ≤ RADIO_ALTERNATIVOS_KM del
- *    CENTRO de la ciudad (los de la propia ciudad y los de otras ciudades, también de otro país: Bratislava → Viena).
+ *  - Ciudad elegida: su aeropuerto principal + hasta MAX_ALTERNATIVOS aeropuertos comerciales. Primero los de la PROPIA ciudad según el
+ *    catálogo, estén a la distancia que estén (Tokio → NRT, a 64 km); las plazas que queden, para los de otras ciudades a
+ *    ≤ RADIO_ALTERNATIVOS_KM del CENTRO, también de otro país (Bratislava → Viena).
  *  - Las distancias son en línea recta entre las coordenadas del catálogo (aproximadas, no de carretera); el actor no las da.
  *
  * No hay listas por ciudad: la regla es la misma para todas.
@@ -72,16 +73,16 @@ export function planAeropuertos(ap: AeropuertoResuelto, lugar: string, catalogo?
   const principal = cat.aeropuertoPorIata(ap.iata);
   const candidatos = cat.todosAeropuertos()
     .filter((a) => a.iata !== ap.iata)
-    .map((a) => ({ a, km: km(a) }))
-    .filter((x) => x.km <= RADIO_ALTERNATIVOS_KM)
-    .sort((x, y) => x.km - y.km || x.a.iata.localeCompare(y.a.iata))
+    .map((a) => ({ a, km: km(a), propio: a.ciudadId === ciudad.id }))
+    .filter((x) => x.propio || x.km <= RADIO_ALTERNATIVOS_KM)
+    .sort((x, y) => Number(y.propio) - Number(x.propio) || x.km - y.km || x.a.iata.localeCompare(y.a.iata))
     .slice(0, MAX_ALTERNATIVOS);
   return {
     alcance: 'ciudad', lugar,
     aeropuertos: [
       { iata: ap.iata, nombre: ap.nombre ?? principal?.nombre ?? null, relacion: 'solicitado', distanciaKm: principal ? km(principal) : null },
-      ...candidatos.map(({ a, km: d }): AeropuertoDeBusqueda => ({
-        iata: a.iata, nombre: a.nombre, relacion: a.ciudadId === ciudad.id ? 'propio' : 'cercano', distanciaKm: d,
+      ...candidatos.map(({ a, km: d, propio }): AeropuertoDeBusqueda => ({
+        iata: a.iata, nombre: a.nombre, relacion: propio ? 'propio' : 'cercano', distanciaKm: d,
       })),
     ],
   };

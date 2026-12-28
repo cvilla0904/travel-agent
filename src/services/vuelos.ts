@@ -203,16 +203,33 @@ export function codigoExtremoDeRegistro(registro: any, extremo: 'llegada' | 'sal
   return typeof c === 'string' && /^[A-Za-z]{3}$/.test(c) ? c.toUpperCase() : '';
 }
 
+/** Día de salida (YYYY-MM-DD) que declara el proveedor: el del primer segmento o, sin segmentos utilizables, el del propio registro; '' si no lo indica. */
+export function fechaSalidaDeRegistro(registro: any): string {
+  const deSegmento = extraerSegmentosApify(registro)[0]?.fechaSalida;
+  if (deSegmento) return deSegmento;
+  const aeropuerto = registro?.departure_airport ?? registro?.departureAirport;
+  const bruto = registro?.departs ?? registro?.departure_time ?? registro?.departureTime ?? aeropuerto?.time ?? aeropuerto?.datetime;
+  return typeof bruto === 'string' ? bruto.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? '' : '';
+}
+
 /**
  * Comprueba que cada vuelo llega (o sale) de un aeropuerto del plan y le asocia ese aeropuerto. Nunca se da por bueno un vuelo a
  * otro aeropuerto: con código fuera del plan se descarta (un vuelo a Viena no es un vuelo a Bratislava); sin código solo se acepta
  * si el plan tiene un único aeropuerto (el actor solo pudo devolver ese); con varios no se puede saber cuál es y se descarta.
+ * `pedido` comprueba además el otro extremo (el aeropuerto del viajero) y el día de salida: si el proveedor declara otro distinto del
+ * solicitado, el vuelo se descarta; si no lo declara, no se afirma nada y se conserva.
  */
-export function verificarAeropuertos(registros: any[], plan: PlanAeropuertos, extremo: 'llegada' | 'salida') {
+export function verificarAeropuertos(registros: any[], plan: PlanAeropuertos, extremo: 'llegada' | 'salida', pedido?: { otroExtremo: string; fecha: string }) {
   const validos: any[] = [];
-  const descartados = { aeropuerto_distinto: 0, aeropuerto_no_identificado: 0 };
+  const descartados = { aeropuerto_distinto: 0, aeropuerto_no_identificado: 0, fecha_distinta: 0 };
   const ejemplos: string[] = [];
   for (const r of registros) {
+    if (pedido) {
+      const otro = codigoExtremoDeRegistro(r, extremo === 'llegada' ? 'salida' : 'llegada');
+      if (otro && otro !== pedido.otroExtremo.toUpperCase()) { descartados.aeropuerto_distinto += 1; if (ejemplos.length < 3) ejemplos.push(otro); continue; }
+      const dia = fechaSalidaDeRegistro(r);
+      if (dia && dia !== pedido.fecha) { descartados.fecha_distinta += 1; continue; }
+    }
     const codigo = codigoExtremoDeRegistro(r, extremo);
     const info = codigo ? aeropuertoDelPlan(plan, codigo) : (plan.aeropuertos.length === 1 ? plan.aeropuertos[0]! : null);
     if (info) { infoAeropuertoDeRegistro.set(r, info); validos.push(r); continue; }
@@ -427,8 +444,8 @@ async function buscarVuelosConEstadoInterno(
   const vueltaCruda = rVuelta.status === 'fulfilled' ? rVuelta.value : [];
   // Itinerarios con datos incoherentes (duración imposible, escalas de más de 24 h…) no se presentan como opciones normales.
   // La decisión no depende del precio. Después, los tramos que quedan se ordenan por valor y se combinan los mejores.
-  const vIda = verificarAeropuertos(conPrecio(idaCruda), planDestino, 'llegada');
-  const vVuelta = verificarAeropuertos(conPrecio(vueltaCruda), planRegreso, 'salida');
+  const vIda = verificarAeropuertos(conPrecio(idaCruda), planDestino, 'llegada', { otroExtremo: origenProveedor, fecha: p.fechaIda });
+  const vVuelta = verificarAeropuertos(conPrecio(vueltaCruda), planRegreso, 'salida', { otroExtremo: origenProveedor, fecha: p.fechaVuelta });
   const valorDeRegistro = (r: any) => ({ precio: precioDeRegistro(r), minutos: duracionDeclaradaMinutos(r), escalas: numeroEscalas(r) });
   // La coherencia se evalúa por aeropuerto (BTS y VIE no se comparan entre sí); el orden de los tramos es por grupos de aeropuerto.
   const evIda = evaluarCoherenciaPorAeropuerto(vIda.validos, (r) => infoDe(r)?.iata ?? '');
@@ -439,10 +456,15 @@ async function buscarVuelosConEstadoInterno(
   const nDescartados = evIda.descartados.length + evVuelta.descartados.length;
   const nOtroAeropuerto = vIda.descartados.aeropuerto_distinto + vVuelta.descartados.aeropuerto_distinto;
   const nSinAeropuerto = vIda.descartados.aeropuerto_no_identificado + vVuelta.descartados.aeropuerto_no_identificado;
+  const nOtraFecha = vIda.descartados.fecha_distinta + vVuelta.descartados.fecha_distinta;
+  // Vuelos sin tarifa: los que ya apartó la lectura del dataset y los que llegan aquí sin un precio utilizable.
+  const sinPrecioDe = (cruda: any[]) => (Number(muestraDelActor(cruda)?.vuelosSinPrecio) || 0) + cruda.length - conPrecio(cruda).length;
+  const nSinPrecio = { ida: sinPrecioDe(idaCruda), vuelta: sinPrecioDe(vueltaCruda) };
   const diagnostico: Record<string, unknown> = {
     pasajerosEnviados: p.pasajeros,
     candidatos: { ida: idaCruda.length, vuelta: vueltaCruda.length },
     conPrecio: { ida: conPrecio(idaCruda).length, vuelta: conPrecio(vueltaCruda).length },
+    sinPrecio: nSinPrecio,
     descartadosPorIncoherencia: { ida: contarMotivos(evIda.descartados), vuelta: contarMotivos(evVuelta.descartados) },
     coherenciaPorAeropuerto: { ida: evIda.porAeropuerto, vuelta: evVuelta.porAeropuerto },
     ejemplosDescartados: [...evIda.descartados, ...evVuelta.descartados].slice(0, 3).map((d) => ({ motivo: d.motivo as MotivoIncoherencia, detalle: d.detalle })),
@@ -462,6 +484,8 @@ async function buscarVuelosConEstadoInterno(
   const avisos: string[] = [];
   if (nDescartados > 0) avisos.push(`Se omitieron ${nDescartados} itinerario${nDescartados === 1 ? '' : 's'} del proveedor por datos incoherentes (por ejemplo, duraciones o esperas imposibles); no se muestran como opciones normales.`);
   if (nOtroAeropuerto > 0) avisos.push(`Se omitieron ${nOtroAeropuerto} vuelo${nOtroAeropuerto === 1 ? '' : 's'} del proveedor que llegaban o salían de un aeropuerto distinto de los buscados; no se presentan como vuelos a ${p.destino}.`);
+  if (nOtraFecha > 0) avisos.push(`Se omitieron ${nOtraFecha} vuelo${nOtraFecha === 1 ? '' : 's'} del proveedor con una fecha de salida distinta de la solicitada.`);
+  if (nSinPrecio.ida + nSinPrecio.vuelta > 0) avisos.push(`El proveedor también listó vuelos sin precio publicado (${[nSinPrecio.ida ? `${nSinPrecio.ida} de ida` : '', nSinPrecio.vuelta ? `${nSinPrecio.vuelta} de vuelta` : ''].filter(Boolean).join(' y ')}), que no se muestran. Puedes consultarlos en Google Flights.`);
   if (nSinAeropuerto > 0) avisos.push(`Se omitieron ${nSinAeropuerto} vuelo${nSinAeropuerto === 1 ? '' : 's'} del proveedor sin aeropuerto de llegada o salida identificable (no se puede saber a cuál de los buscados corresponden).`);
   for (const f of fallos) {
     console.warn('[VUELOS_DIAG] Dirección sin consultar', JSON.stringify({ direccion: f.direccion, motivo: mensajeDe(f.razon).slice(0, 300) }));
@@ -525,6 +549,22 @@ async function buscarVuelosConEstadoInterno(
     diagnostico: { ...diagnostico, mostradosPorAeropuerto: resumenPorAeropuerto(vuelos) },
   });
 
+  /** Aeropuertos con vuelos en un solo sentido: no forman un viaje completo, pero no se ocultan en silencio. */
+  const avisosSinPareja = (idas: any[], vueltas: any[]): string[] => {
+    const codigosDe = (l: any[]) => new Set(l.map((r) => infoDe(r)?.iata ?? ''));
+    const sueltos = (lista: any[], otros: Set<string>, sentido: DireccionVuelo) => [...codigosDe(lista)].filter((iata) => iata && !otros.has(iata)).map((iata) => {
+      const suyos = lista.filter((r) => infoDe(r)?.iata === iata);
+      const barato = suyos.reduce((a, b) => (precioDeRegistro(b) < precioDeRegistro(a) ? b : a));
+      const moneda = monedaIso(barato.currency) ?? monedaDesdeTexto(barato.price);
+      const desde = moneda && monedaComun(suyos.map((r) => monedaIso(r.currency) ?? monedaDesdeTexto(r.price) ?? '')) ? `, desde ${precioDeRegistro(barato)} ${moneda} en total por ese sentido` : '';
+      const nombre = `${infoDe(suyos[0])?.nombre ?? iata} (${iata})`;
+      return sentido === 'ida'
+        ? `También hay ${suyos.length} vuelo${suyos.length === 1 ? '' : 's'} de ida a ${nombre}${desde}, pero no se ha encontrado una vuelta válida desde ese aeropuerto el ${p.fechaVuelta}, así que no se muestran como viaje completo. Prueba con otra fecha de vuelta.`
+        : `También hay ${suyos.length} vuelo${suyos.length === 1 ? '' : 's'} de vuelta desde ${nombre}${desde}, pero no se ha encontrado una ida válida a ese aeropuerto el ${p.fechaIda}, así que no se muestran como viaje completo. Prueba con otra fecha de ida.`;
+    });
+    return [...sueltos(idas, codigosDe(vueltas), 'ida'), ...sueltos(vueltas, codigosDe(idas), 'vuelta')];
+  };
+
   // Solo ida solicitada (sin fecha de vuelta).
   if (!hayVuelta) {
     if (fallos.length) return resultado(esErrorDeParametros(fallos[0]!.razon) ? 'error_parametros' : 'error_proveedor', [], avisos[0] ?? null);
@@ -559,6 +599,7 @@ async function buscarVuelosConEstadoInterno(
       const compatibles = combinados.filter((c: any) => !c.monedasDistintas);
       if (compatibles.length < combinados.length) avisos.push('Se omitieron combinaciones de ida y vuelta cuyos precios vienen en monedas distintas (no se suman ni se convierten).');
       const lista = ordenar(compatibles);
+      if (!abierto && combinados.length) avisos.push(...avisosSinPareja(idaValida, vueltaValida));
       if (lista.length) return resultado('ok', lista, null);
       if (!combinados.length && sinCasar > 0) {
         avisos.push(`Hay vuelos de ida y de vuelta, pero ninguna ida y vuelta usa el mismo aeropuerto de ${p.destino}; se muestran por separado y no se presentan como un viaje de ida y vuelta.`);

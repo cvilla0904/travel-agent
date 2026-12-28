@@ -135,8 +135,15 @@ function pareceVuelo(value: unknown): value is Record<string, any> {
  * La vista Table de Apify puede expandir un array aunque el dataset muestre
  * un solo registro. Por eso se aplanan arrays antes de validar cada vuelo.
  */
-function extraerVuelosDelDataset(items: unknown[]): Record<string, any>[] {
+function extraerVuelosDelDataset(items: unknown[]): { vuelos: Record<string, any>[]; sinPrecio: number } {
   const vuelos: Record<string, any>[] = [];
+  // Itinerarios que el proveedor lista sin tarifa: no se pueden ofrecer con precio, pero se cuentan para poder avisar.
+  let sinPrecio = 0;
+  const esItinerarioSinPrecio = (item: Record<string, any>): boolean => {
+    const extremos = obtenerCampo(item, ['departure_airport', 'departureAirport']) != null && obtenerCampo(item, ['arrival_airport', 'arrivalAirport']) != null;
+    const conTramos = Array.isArray(item.flights) && obtenerCampo(item, ['total_duration', 'totalDuration', 'layovers', 'departure_token', 'booking_token']) != null;
+    return extremos || conTramos;
+  };
 
   const procesar = (value: unknown, depth = 0): void => {
     if (depth > 5 || value == null) return;
@@ -154,6 +161,7 @@ function extraerVuelosDelDataset(items: unknown[]): Record<string, any>[] {
       return;
     }
 
+    const vuelosAntes = vuelos.length, sinPrecioAntes = sinPrecio;
     const contenedores = new Set([
       'allflights', 'bestflights', 'otherflights', 'flights',
       'results', 'data', 'items',
@@ -163,10 +171,12 @@ function extraerVuelosDelDataset(items: unknown[]): Record<string, any>[] {
         procesar(item[key], depth + 1);
       }
     }
+    // Sus tramos («flights») tampoco llevan precio: el itinerario cuenta una sola vez.
+    if (vuelos.length === vuelosAntes && esItinerarioSinPrecio(item)) sinPrecio = sinPrecioAntes + 1;
   };
 
   for (const item of items) procesar(item);
-  return vuelos;
+  return { vuelos, sinPrecio };
 }
 
 export async function buscarVuelosApify(
@@ -244,13 +254,14 @@ export async function buscarVuelosApify(
   // No limitar a 10 registros: el actor puede guardar todos los vuelos dentro
   // de un único elemento del dataset. El límite se aplica tras aplanar el JSON.
   const { items } = await client.dataset(run.defaultDatasetId).listItems({ limit: 1000 });
-  const flights = extraerVuelosDelDataset(items);
+  const { vuelos: flights, sinPrecio } = extraerVuelosDelDataset(items);
 
   console.info('[APIFY_FLIGHTS] Dataset read', JSON.stringify({
     runId: run.id,
     status: run.status,
     datasetRecords: items.length,
     extractedFlights: flights.length,
+    flightsWithoutPrice: sinPrecio,
     sampleKeys: flights[0] ? Object.keys(flights[0]) : [],
     // Instrumentación de la próxima prueba controlada: rango de precios, monedas, duraciones y los 3 primeros registros (solo campos
     // de interés; sin cabeceras ni tokens) para poder comparar con el proveedor sin repetir la búsqueda.
@@ -268,10 +279,10 @@ export async function buscarVuelosApify(
     if (run.status === 'RUNNING') {
       throw new ErrorVuelos('proveedor', 'Apify sigue ejecutando la búsqueda y todavía no ha guardado vuelos reconocibles.');
     }
-    // Dataset realmente vacío tras terminar con éxito: es "sin resultados", no un fallo.
-    if (items.length === 0) {
+    // Dataset realmente vacío (o solo con vuelos sin tarifa) tras terminar con éxito: es "sin resultados", no un fallo.
+    if (items.length === 0 || sinPrecio > 0) {
       const vacio: Record<string, any>[] = [];
-      muestrasDelActor.set(vacio, { runId: run.id ?? null, datasetId: run.defaultDatasetId ?? null, estadoEjecucion: String(run.status ?? ''), origen: origin, destino: destination, fecha: params.fechaIda, adultosEnviados: adults, registrosDataset: 0, vuelosExtraidos: 0, muestra: [] });
+      muestrasDelActor.set(vacio, { runId: run.id ?? null, datasetId: run.defaultDatasetId ?? null, estadoEjecucion: String(run.status ?? ''), origen: origin, destino: destination, fecha: params.fechaIda, adultosEnviados: adults, registrosDataset: items.length, vuelosExtraidos: 0, vuelosSinPrecio: sinPrecio, muestra: [] });
       return vacio;
     }
     throw new ErrorVuelos('formato', 'Apify terminó, pero no se reconocieron vuelos en el JSON del dataset. Revisa la estructura del resultado del actor.');
@@ -281,7 +292,7 @@ export async function buscarVuelosApify(
   muestrasDelActor.set(candidatos, {
     // Identifica la ejecución en la consola de Apify (cada sentido es una ejecución distinta).
     runId: run.id ?? null, datasetId: run.defaultDatasetId ?? null, estadoEjecucion: String(run.status ?? ''),
-    origen: origin, destino: destination, fecha: params.fechaIda, adultosEnviados: adults, registrosDataset: items.length, vuelosExtraidos: flights.length,
+    origen: origin, destino: destination, fecha: params.fechaIda, adultosEnviados: adults, registrosDataset: items.length, vuelosExtraidos: flights.length, vuelosSinPrecio: sinPrecio,
     muestra: flights.slice(0, 3).map((f) => ({ price: f.price, currency: f.currency, duration: f.duration ?? f.duration_minutes ?? f.total_duration ?? null, stops: f.stops ?? null, departs: f.departs ?? null, arrives: f.arrives ?? null, airlines: f.airlines ?? null })),
   });
   return candidatos;

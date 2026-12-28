@@ -100,6 +100,8 @@ export interface DiagnosticoApify {
   descartadasPaisOUbicacion: number;
   duplicadas: number;
   ubicacionVerificada: boolean;
+  /** Sin una ciudad segura en el catálogo: de dónde sale el centro usado (ver elegirCentroSinCiudad). */
+  centroSupuesto?: { origen: 'homonimo' | 'inferido'; lugar: string | null };
   ofertasTotales: number;
   ofertasExcluidasProveedor: number;
   ofertasMemberDeal: number;
@@ -246,6 +248,41 @@ export function validarUbicacion(
     if (nombra) return { ok: true, motivo: 'ok', distanciaKm: d };
   }
   return { ok: false, motivo: 'lejos', distanciaKm: d };
+}
+
+/** Parte mínima de los alojamientos que debe estar en un mismo lugar para darlo por bueno. */
+const MAYORIA_CENTRO = 2 / 3;
+
+export type CentroSinCiudad =
+  | { ok: true; origen: 'homonimo' | 'inferido'; lugar: string | null; centro: { lat: number; lng: number } }
+  | { ok: false; motivo: 'ambiguo' | 'sin_coordenadas' };
+
+/**
+ * Centro con el que comprobar los alojamientos cuando el catálogo no identifica UNA ciudad. Nunca se aceptan sin comprobar nada:
+ *  - nombre con varios homónimos (Melbourne: Australia y Florida): el lugar donde están al menos dos tercios de los alojamientos;
+ *  - ciudad que no está en el catálogo (Colmar): el alojamiento con más vecinos a ≤ RADIO_MAXIMO_KM, si reúne esos dos tercios. Solo
+ *    garantiza que todos están en la misma zona, así que el resultado se marca como «ubicación no comprobada».
+ * Si no hay mayoría, es ambiguo: quien llama debe pedir el país o la región en lugar de mezclar lugares.
+ */
+export function elegirCentroSinCiudad(
+  filas: Array<Record<string, unknown>>,
+  opciones: { paisCodigo?: string | undefined; lugares: Array<{ nombre: string; pais: string; lat: number; lng: number }> },
+): CentroSinCiudad {
+  const esperado = texto(opciones.paisCodigo).toUpperCase();
+  const puntos = filas.flatMap((f) => {
+    const lat = aNumero(f.latitude), lng = aNumero(f.longitude), pais = texto(f.countryCode).toUpperCase();
+    return lat === null || lng === null || (esperado && pais && pais !== esperado) ? [] : [{ lat, lng }];
+  });
+  if (!puntos.length) return { ok: false, motivo: 'sin_coordenadas' };
+  const candidatos = opciones.lugares.length ? opciones.lugares : puntos.map((p) => ({ ...p, nombre: null }));
+  let mejor = candidatos[0]!;
+  let maximo = -1;
+  for (const c of candidatos) {
+    const cerca = puntos.filter((p) => distanciaKm(p.lat, p.lng, c.lat, c.lng) <= RADIO_MAXIMO_KM).length;
+    if (cerca > maximo) { maximo = cerca; mejor = c; }
+  }
+  if (maximo < puntos.length * MAYORIA_CENTRO) return { ok: false, motivo: 'ambiguo' };
+  return { ok: true, origen: opciones.lugares.length ? 'homonimo' : 'inferido', lugar: mejor.nombre, centro: { lat: mejor.lat, lng: mejor.lng } };
 }
 
 /* -------------------------------- ofertas ------------------------------ */

@@ -60,7 +60,7 @@ export async function respuestaInicial(): Promise<ResultadosChat> {
   const r = await conColectorResultados(async () => {
     await buscarVuelosConEstado(
       { origen: 'Madrid', destino: 'Bogotá', destinoRegreso: 'Eje Cafetero', fechaIda: '2027-03-10', fechaVuelta: '2027-03-23', pasajeros: 2 },
-      { buscar: async (p: any) => [{ price: 400, currency: 'EUR', airlines: 'Aerolínea Ficticia', stops: 1, duration: '10 h 0 min', flight_number: 'XX 1', departure_airport: p.origen, arrival_airport: p.destino, departs: '2027-03-10 08:00', arrives: '2027-03-10 18:00' }] },
+      { buscar: async (p: any) => [{ price: 400, currency: 'EUR', airlines: 'Aerolínea Ficticia', stops: 1, duration: '10 h 0 min', flight_number: 'XX 1', departure_airport: p.origen, arrival_airport: p.destino, departs: `${p.fechaIda} 08:00`, arrives: `${p.fechaIda} 18:00` }] },
     );
     await buscarRecursosMultidestino(PEDIDO, { buscarActividades: async () => ({ items: ACTIVIDADES_BASE, status: 'SUCCEEDED', runId: 'run-1', completa: true }), hoteles: h.deps });
   });
