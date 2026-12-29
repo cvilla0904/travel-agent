@@ -64,10 +64,10 @@ test('la vuelta llega con registros pero SIN precio: no se suma nada; parcial co
   const r = await buscarCon(clienteFalso({ ida: [ida(400)], vuelta: [vuelta(undefined)] }));
   assert.equal(r.estado, 'parcial');
   assert.ok(r.vuelos.every((v: any) => v.tipo === 'Solo ida'));
-  // Registros que el extractor no reconoce como vuelo: se comunica como fallo de la vuelta (no como «no hay vuelos») y no se inventa total.
+  // El proveedor respondió: hay una vuelta, pero sin tarifa. No es un fallo de la consulta ni «no hay vuelos», y no se inventa total.
   assert.equal((r.diagnostico as any).conPrecio.vuelta, 0);
-  assert.deepEqual(r.direccionesConError, ['vuelta']);
-  assert.match(r.avisos.join(' '), /No se pudo consultar la vuelta/);
+  assert.deepEqual(r.direccionesConError, []);
+  assert.match(r.avisos.join(' '), /vuelos sin precio publicado \(1 de vuelta\)/);
 });
 
 test('la ejecución de la vuelta sigue RUNNING sin resultados: se comunica como «no se pudo consultar la vuelta», no como «no hay vuelos»', async () => {
@@ -94,10 +94,13 @@ test('monedas distintas en ida y vuelta: no se suman ni se convierten', async ()
 
 // ── Caso Madrid–Bogotá 8–20 feb 2027, 2 adultos, con la IDA rechazada por el proveedor (límite de ejecuciones simultáneas) ──
 import { turnoChat } from '../src/services/chat-contrato.ts';
+/** Fila de vuelta con las fechas de P2. */
+const vuelta2 = (precio: number) => vuelta(precio, { departure_airport: { name: 'El Dorado', id: 'BOG', time: '2027-02-20 20:00' }, arrival_airport: { name: 'Madrid', id: 'MAD', time: '2027-02-21 12:30' } });
+const ida2 = (precio: number) => ida(precio, { departure_airport: { name: 'Madrid', id: 'MAD', time: '2027-02-08 10:00' }, arrival_airport: { name: 'El Dorado', id: 'BOG', time: '2027-02-08 14:30' } });
 const P2 = { origen: 'Madrid', destino: 'Bogotá', fechaIda: '2027-02-08', fechaVuelta: '2027-02-20', pasajeros: 2 };
 
 test('IDA rechazada por límite de simultáneas + 10 vuelos de vuelta: resultado parcial, «Solo vuelta», resumen exacto y aviso llano (sin límites internos)', async () => {
-  const diez = Array.from({ length: 10 }, (_, i) => vuelta(1500 + i * 10));
+  const diez = Array.from({ length: 10 }, (_, i) => vuelta2(1500 + i * 10));
   const r = await buscarVuelosConEstado(P2, { buscar: async (p: any) => { if (p.origen === 'MAD') throw new Error('Actor memory limit exceeded: you have reached the limit of 5 concurrent runs'); return diez as any; } });
   assert.equal(r.estado, 'parcial');
   assert.deepEqual(r.direccionesConError, ['ida']);
@@ -111,7 +114,7 @@ test('IDA rechazada por límite de simultáneas + 10 vuelos de vuelta: resultado
 });
 
 test('chat: aunque el modelo diga «hay opciones de ida», el servidor añade el aviso exacto de lo obtenido', async () => {
-  const diez = Array.from({ length: 10 }, (_, i) => vuelta(1500 + i));
+  const diez = Array.from({ length: 10 }, (_, i) => vuelta2(1500 + i));
   const r = await turnoChat(undefined, async () => {
     await buscarVuelosConEstado(P2, { buscar: async (p: any) => { if (p.origen === 'MAD') throw new Error('429 too many concurrent runs'); return diez as any; } });
     return { finalOutput: 'He encontrado opciones de ida; no hay precio de vuelta.' };
@@ -124,7 +127,7 @@ test('chat: aunque el modelo diga «hay opciones de ida», el servidor añade el
 });
 
 test('ambos sentidos con datos: resumen de itinerario completo y ningún aviso añadido por el chat', async () => {
-  const r = await buscarVuelosConEstado(P2, { buscar: async (p: any) => (p.origen === 'MAD' ? [ida(500)] : [vuelta(600)]) as any });
+  const r = await buscarVuelosConEstado(P2, { buscar: async (p: any) => (p.origen === 'MAD' ? [ida2(500)] : [vuelta2(600)]) as any });
   assert.equal(r.estado, 'ok');
   assert.match(r.resumen!, /itinerario\(s\) completo\(s\) de ida y vuelta/);
   assert.equal(r.vuelos[0].precioTotal, 1100);

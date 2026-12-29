@@ -14,7 +14,7 @@ type Fila = Record<string, unknown>;
 /** Fila con la forma plana del actor (códigos IATA como cadena, precio del grupo de pasajeros). */
 const fila = (de: string, a: string, precio: number, duracion = '5 h 10 min', extra: Fila = {}): Fila => ({
   price: precio, currency: 'EUR', airlines: 'Aerolínea Ficticia', stops: 1, duration: duracion, flight_number: 'XX 1',
-  departure_airport: de, arrival_airport: a, departs: '2027-02-16 08:00', arrives: '2027-02-16 13:10', ...extra,
+  departure_airport: de, arrival_airport: a, departs: `${de === 'MAD' ? '2027-02-16' : '2027-02-19'} 08:00`, arrives: `${de === 'MAD' ? '2027-02-16' : '2027-02-19'} 13:10`, ...extra,
 });
 
 /** Proveedor falso: filas distintas para la ida (hacia el destino) y para la vuelta (desde el destino). */

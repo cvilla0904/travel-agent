@@ -1,6 +1,7 @@
 import { Catalogo, fuenteEnDisco } from '../geo/catalogo.js';
 import { resolverDestino, paisDesdeTexto } from '../geo/resolver.js';
-import type { Ciudad } from '../geo/tipos.js';
+import type { Ciudad, Identidad, ResultadoResolucion } from '../geo/tipos.js';
+import { normalizar as normalizarClaveGeo } from '../geo/normalizar.js';
 import { DESTINOS_EDITORIALES, SALENTO_APULIA } from '../geo/destinos-editoriales.js';
 
 let catalogoGeo: Catalogo | undefined;
@@ -20,22 +21,52 @@ export function establecerCatalogoGeo(cat: Catalogo | undefined): void {
 const memoriaCatalogo = new Map<string, Ciudad | null>();
 const MEMORIA_MAX = 500;
 
+function resolverTexto(cat: Catalogo, texto: string): { resultado: ResultadoResolucion; pais: string | undefined } {
+  const partes = String(texto ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+  // El país escrito acota; si no hay, la región escrita decide el país a través de la entrada curada que la declara
+  // («Cartagena, Murcia» -> España), de modo que el catálogo no resuelva otro homónimo.
+  const pais = partes.length > 1
+    ? paisDesdeTexto(cat, partes[partes.length - 1]!) ?? grupoCurado(texto)?.pais.toUpperCase()
+    : undefined;
+  return { resultado: resolverDestino(cat, nombreBaseCiudad(texto), pais ? { pais } : {}), pais };
+}
+
+/**
+ * Ciudad cuyo único «homónimo» es su propio país (Singapur, Luxemburgo, Mónaco): no hay dos sitios entre los que dudar.
+ * Sin país escrito solo vale si ese es el nombre propio de la ciudad: «México» a secas es el país, no Ciudad de México.
+ */
+function ciudadHomonimaDeSuPais(cat: Catalogo, texto: string, pais: string | undefined, r: ResultadoResolucion): Identidad | undefined {
+  if (r.estado !== 'aclaracion') return undefined;
+  const ciudades = r.candidatos.filter((c) => c.tipo === 'ciudad');
+  const unica = ciudades.length === 1 ? ciudades[0]! : undefined;
+  if (!unica || !r.candidatos.every((c) => c === unica || (c.tipo === 'pais' && c.pais === unica.pais))) return undefined;
+  const propio = cat.entradas(normalizarClaveGeo(nombreBaseCiudad(texto))).some((e) => e[0] === 'c' && e[1] === unica.id && e[4] === 1);
+  return pais || propio ? unica : undefined;
+}
+
+export interface LugarPosible { nombre: string; pais: string; lat: number; lng: number }
+
+/** Ciudades distintas a las que puede referirse un texto ambiguo («Melbourne» → Australia y Florida); [] si no es ambiguo o no se conoce. */
+export function lugaresPosibles(texto: string): LugarPosible[] {
+  if (datosCiudad(texto)) return [];
+  try {
+    const cat = obtenerCatalogoGeo();
+    const { resultado } = resolverTexto(cat, texto);
+    if (resultado.estado !== 'aclaracion') return [];
+    return resultado.candidatos.flatMap((c) => c.tipo === 'ciudad' && c.pais && typeof c.lat === 'number' && typeof c.lon === 'number'
+      ? [{ nombre: `${c.nombre}, ${cat.pais(c.pais)?.nombre ?? c.pais}`, pais: c.pais, lat: c.lat, lng: c.lon }] : []);
+  } catch { return []; }
+}
+
 function ciudadCatalogada(texto: string): Ciudad | null {
   const clave = String(texto ?? '').trim().toLowerCase();
   if (!clave) return null;
   if (memoriaCatalogo.has(clave)) return memoriaCatalogo.get(clave) ?? null;
   try {
     const cat = obtenerCatalogoGeo();
-    const partes = String(texto ?? '').split(',').map((p) => p.trim()).filter(Boolean);
-    // El país escrito acota; si no hay, la región escrita decide el país a través de la entrada curada que la declara
-    // («Cartagena, Murcia» -> España), de modo que el catálogo no resuelva otro homónimo.
-    const pais = partes.length > 1
-      ? paisDesdeTexto(cat, partes[partes.length - 1]!) ?? grupoCurado(texto)?.pais.toUpperCase()
-      : undefined;
-    const resultado = resolverDestino(cat, nombreBaseCiudad(texto), pais ? { pais } : {});
-    const ciudad = resultado.estado === 'reconocido' && resultado.identidad.tipo === 'ciudad' && resultado.identidad.pais
-      ? cat.ciudad(resultado.identidad.id, resultado.identidad.pais) ?? null
-      : null;
+    const { resultado, pais } = resolverTexto(cat, texto);
+    const identidad = resultado.estado === 'reconocido' ? resultado.identidad : ciudadHomonimaDeSuPais(cat, texto, pais, resultado);
+    const ciudad = identidad?.tipo === 'ciudad' && identidad.pais ? cat.ciudad(identidad.id, identidad.pais) ?? null : null;
     if (memoriaCatalogo.size >= MEMORIA_MAX) memoriaCatalogo.delete(memoriaCatalogo.keys().next().value as string);
     memoriaCatalogo.set(clave, ciudad);
     return ciudad;

@@ -448,6 +448,14 @@ export function bloqueHoteles(r: any, tramo?: BloqueBase<'hoteles', unknown, unk
   // «Sin resultados» nunca va sin su motivo comprobable: qué consulta se envió y qué devolvió el proveedor antes de filtrar.
   const dApify = r?.diagnosticoApify;
   const dBase = r?.diagnostico;
+  if (estado === 'ok' && opciones.length) {
+    const lugarPedido = texto(r?.destino) || 'ese destino';
+    const supuesto = dApify?.centroSupuesto;
+    if (supuesto?.origen === 'homonimo' && supuesto.lugar) avisos.push(`Hay varios lugares llamados «${lugarPedido}»: se muestran los alojamientos de ${supuesto.lugar}. Si buscabas otro, indica el país o la región.`);
+    if (supuesto?.origen === 'inferido') avisos.push(`No se ha podido comprobar la ubicación de ${lugarPedido} en el catálogo de Mogavel. Los alojamientos están en una misma zona, pero revisa su dirección antes de reservar.`);
+    const fuera = Number(dApify?.descartadasPaisOUbicacion) || 0;
+    if (fuera > 0) avisos.push(fuera === 1 ? 'Se descartó 1 alojamiento del proveedor que no se pudo confirmar en este destino.' : `Se descartaron ${fuera} alojamientos del proveedor que no se pudieron confirmar en este destino.`);
+  }
   if (estado === 'sin_resultados') {
     const consulta = texto(dBase?.destinoResuelto);
     const recibidos = Number(dBase?.propiedadesProveedor);

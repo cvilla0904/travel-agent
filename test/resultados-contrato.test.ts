@@ -32,7 +32,7 @@ function vuelosFalsos(filas: any[] | (() => any[]), registro: any[] = []) {
   const sentido = (fila: any, entrada: any) => {
     const sale = fila?.departure_airport?.id;
     if (!sale || String(entrada.departure_id).split(',')[0] === sale) return fila;
-    return { ...fila, departure_airport: fila.arrival_airport, arrival_airport: fila.departure_airport };
+    return { ...fila, departure_airport: fila.arrival_airport, arrival_airport: fila.departure_airport, departs: `${entrada.outbound_date} 08:05`, arrives: `${entrada.outbound_date} 10:30` };
   };
   const entradas: any[] = [];
   const cliente = {

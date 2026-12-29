@@ -18,8 +18,8 @@ import {
   type ParametrosHoteles,
   type ResultadoHotelesConEstado,
 } from './hoteles-comun.js';
-import { codigoPaisDesdeDestino, datosCiudad, variantesCiudad } from './ciudades.js';
-import { MAX_HOTELES, normalizarFilasApify, type DiagnosticoApify, type HotelApify } from './hoteles-apify-normalizar.js';
+import { codigoPaisDesdeDestino, datosCiudad, lugaresPosibles, variantesCiudad } from './ciudades.js';
+import { MAX_HOTELES, RADIO_MAXIMO_KM, elegirCentroSinCiudad, normalizarFilasApify, type DiagnosticoApify, type HotelApify } from './hoteles-apify-normalizar.js';
 
 export const ACTOR_HOTELES_ID = 'eiv/google-hotels-scraper';
 export const PROVEEDOR_APIFY_HOTELES = 'Apify / Google Hotels';
@@ -244,12 +244,34 @@ export async function buscarHotelesApify(
   const paisCodigo = params.paisCodigo ?? codigoPaisDesdeDestino(params.destino);
   const nombresCiudad = [...new Set([...variantesCiudad(params.destino), ...(datos ? [datos.es, datos.en] : [])])];
   const noches = calcularNoches(params.fechaEntrada, params.fechaSalida);
+  // Sin una ciudad segura en el catálogo no se da por buena cualquier ubicación: se exige un lugar común (elegirCentroSinCiudad).
+  const alojamientos = filas.filter((f) => f.recordType === undefined || f.recordType === 'hotel');
+  const lugares = datos ? [] : lugaresPosibles(params.destino);
+  const supuesto = datos || !alojamientos.length ? null : elegirCentroSinCiudad(alojamientos, { paisCodigo, lugares });
+  if (supuesto && !supuesto.ok) {
+    const opcionesLugar = lugares.slice(0, 4).map((l) => l.nombre).join('; ');
+    throw new HotelesProveedorError('destino_no_verificado', supuesto.motivo === 'sin_coordenadas'
+      ? `No se ha podido comprobar que los alojamientos devueltos estén en ${params.destino}, así que no se muestran.`
+      : `«${params.destino}» puede referirse a varios lugares${opcionesLugar ? ` (${opcionesLugar})` : ''} y el proveedor ha mezclado alojamientos de sitios distintos. Indica el país o la región para mostrar solo los correctos.`, {
+      etapa: 'validacion_ubicacion', detalleProveedor: `centro=${supuesto.motivo}; filas=${alojamientos.length}`,
+    });
+  }
   const { hoteles, diagnostico: diagnosticoApify } = normalizarFilasApify(filas, {
     noches,
     paisCodigo,
-    centro: datos ? { lat: datos.lat, lng: datos.lng, ...(datos.radioKm ? { radioKm: datos.radioKm } : {}) } : null,
+    centro: datos ? { lat: datos.lat, lng: datos.lng, ...(datos.radioKm ? { radioKm: datos.radioKm } : {}) }
+      // Centro deducido de los propios alojamientos: puede no ser el centro urbano, así que se usa el radio máximo.
+      : supuesto?.ok ? { ...supuesto.centro, ...(supuesto.origen === 'inferido' ? { radioKm: RADIO_MAXIMO_KM } : {}) } : null,
     nombresCiudad,
   });
+  if (supuesto?.ok) {
+    diagnosticoApify.centroSupuesto = { origen: supuesto.origen, lugar: supuesto.lugar };
+    if (supuesto.origen === 'inferido') {
+      diagnosticoApify.ubicacionVerificada = false;
+      // La distancia a un centro deducido no es la distancia al centro de la ciudad: no se muestra.
+      for (const h of hoteles) h.distanciaCentroKm = null;
+    }
+  }
 
   if (diagnosticoApify.filasHotel > 0 && hoteles.length === 0) {
     // Google devolvió alojamientos, pero ninguno pertenece a la ciudad/país pedidos.
