@@ -310,7 +310,7 @@ export function consultasActividadesParaDestino(destino: string): string[] {
   const limpio = destino.trim();
   const clave = limpio.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const alias = ALIASES_DESTINO[clave];
-  if (alias) return [...new Set([limpio, ...alias])];
+  if (alias) return [...new Set([alias.at(-1)!, limpio, ...alias])];
   // Ciudades conocidas: se piden SIEMPRE el nombre dado, el español y el inglés, sea cual sea el idioma de entrada.
   // Civitatis en español publica /es/bruselas/ (no /es/brussels/): si solo se envía «Brussels» el actor cae
   // en la portada y devuelve actividades de otra ciudad (caso real de Bruselas, 2026-11-19).
@@ -318,7 +318,10 @@ export function consultasActividadesParaDestino(destino: string): string[] {
   if (datos) {
     const vistos = new Set<string>();
     const esExtra = nombreEspanolActividades(limpio);
-    return [limpio, datos.es, ...(esExtra ? [esExtra] : []), datos.en].filter((n) => {
+    // El nombre español va primero: los nombres de un destino comparten el máximo de resultados y se consultan en orden, así que un
+    // nombre genérico («Cartagena») no debe gastar el cupo con otra ciudad antes de llegar al exacto («Cartagena de Indias»).
+    // Si la persona escribió el país, esa forma es aún más precisa («Santiago, Chile»); si no existe como página, no cuesta nada.
+    return [...(limpio.includes(',') ? [limpio] : []), ...(esExtra ? [esExtra] : []), datos.es, limpio, datos.en].filter((n) => {
       const k = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       return !vistos.has(k) && !!vistos.add(k);
     });
@@ -326,9 +329,9 @@ export function consultasActividadesParaDestino(destino: string): string[] {
   const ingles = consultaProveedorParaCiudad(limpio);
   const esTabla = nombreEspanolActividades(limpio);
   const base = ingles && ingles !== limpio ? [limpio, ingles] : [limpio];
-  // Nombre español de la tabla (p. ej. «Cochin» para «Kochi», que el catálogo no resuelve): se añade sin duplicar.
+  // Nombre español de la tabla (p. ej. «Cochin» para «Kochi», que el catálogo no resuelve): se consulta primero, sin duplicar.
   const k = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  return esTabla && !base.some((n) => k(n) === k(esTabla)) ? [...base, esTabla] : base;
+  return esTabla && !base.some((n) => k(n) === k(esTabla)) ? [esTabla, ...base] : base;
 }
 
 /**

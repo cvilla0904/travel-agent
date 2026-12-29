@@ -1,13 +1,18 @@
 import { conCupoApify } from './apify-concurrencia.js';
 import { ApifyClient } from 'apify-client';
+import { conMemoriaActividades } from './actividades-cache.js';
 import { consultasActividadesParaDestino as consultasParaDestino, urlsDirectasActividades } from './actividades-ciudad.js';
 
 export const ACTOR_ID = 'scrapesage/tours-activities-scraper';
-/** Resultados por consulta que se piden al actor (su valor por defecto es 60; Mogavel pide 10 para acotar coste y tiempo). */
-export const MAX_RESULTS_PER_QUERY = 10;
+/**
+ * Actividades que se piden como máximo por DESTINO, sumando todos sus nombres. Se cobra por actividad recibida: con 0,004 USD (tarifa
+ * gratuita de Apify, la más cara) 24 son 0,096 USD, por debajo del tope de 0,10 por ejecución. Llegar justo al tope cortaría la
+ * ejecución y la marcaría como incompleta. Deja margen para mostrar 15 tras filtrar y quitar repetidas.
+ */
+export const MAX_RESULTS_PER_QUERY = 24;
 export const MAX_RESULTS_PER_QUERY_TOPE = 60;
 
-/** APIFY_ACTIVIDADES_MAX_POR_CONSULTA (1–60); vacío o inválido → 10 (sin cambios). Permite una prueba real controlada con más resultados sin tocar el código. */
+/** APIFY_ACTIVIDADES_MAX_POR_CONSULTA (1–60); vacío o inválido → 24. Es el máximo por destino; si se sube, revisar también APIFY_ACTIVIDADES_MAX_CHARGE_USD. */
 export function maxPorConsulta(env: Record<string, string | undefined> = process.env): number {
   const n = Number(env.APIFY_ACTIVIDADES_MAX_POR_CONSULTA);
   if (!Number.isFinite(n) || n <= 0) return MAX_RESULTS_PER_QUERY;
@@ -38,9 +43,9 @@ export function esperaTotalSecs(env: Record<string, string | undefined> = proces
 
 export { PLATAFORMAS_DISPONIBLES, PLATAFORMAS_ACTIVAS, etiquetaPlataformas, validarPlataformas, type PlataformaActividades } from './plataformas-actividades.js';
 import { PLATAFORMAS_ACTIVAS, validarPlataformas } from './plataformas-actividades.js';
-import { TOPE_COSTE_ACTIVIDADES_USD_POR_DEFECTO, opcionesLimite, topeCoste } from './apify-limites.js';
+import { RESERVA_ACTOR_ACTIVIDADES_SECS, TOPE_COSTE_ACTIVIDADES_USD_POR_DEFECTO, opcionesLimite, topeCoste } from './apify-limites.js';
 /** Input exacto que recibe el actor (compartido con el script de diagnóstico para que no se desvíen). */
-export function inputActor(consultas: string[], plataformas: readonly string[] = PLATAFORMAS_ACTIVAS, porConsulta: number = maxPorConsulta(), urlsDirectas: readonly string[] = []) {
+export function inputActor(consultas: string[], plataformas: readonly string[] = PLATAFORMAS_ACTIVAS, porConsulta: number = maxPorConsulta(), urlsDirectas: readonly string[] = [], destinos = 1) {
   return {
     searchQueries: consultas,
     // Páginas de ciudad de Civitatis verificadas (mismo actor, mismo idioma): solo cuando existen (actividades-ciudad.ts).
@@ -48,8 +53,11 @@ export function inputActor(consultas: string[], plataformas: readonly string[] =
     platforms: validarPlataformas(plataformas),
     currency: 'EUR',
     language: 'es',
-    includeActivityDetails: true,
-    maxResults: Math.max(10, (consultas.length + urlsDirectas.length) * porConsulta),
+    // Sin abrir la ficha de cada actividad: el listado ya trae título, enlace, precio, valoración, duración, categoría y coordenadas.
+    // Con fichas, la recogida se cortaba antes de terminar (Bratislava: 2, 4 y 5 actividades; sin fichas, las 20 en 6 s).
+    includeActivityDetails: false,
+    // Los nombres de un mismo destino («Roma», «Rome») comparten el máximo: no se paga dos veces la misma ciudad.
+    maxResults: Math.max(1, destinos) * porConsulta,
     maxResultsPerQuery: porConsulta,
   };
 }
@@ -74,6 +82,8 @@ export type EjecucionActor = {
    *  - 'no_verificable': no se pudo leer el log (método ausente, error, sin respuesta o vacío). No se interpreta como parada ni se descarta nada.
    */
   coberturaLog?: CoberturaLog;
+  /** Fecha ISO de la consulta original si los resultados se han reutilizado (actividades-cache.ts); ausente si son de ahora. */
+  reutilizadaDe?: string;
 };
 
 export type MotivoIncompleta = 'tiempo_agotado' | 'estado_final_no_exitoso' | 'parada_anticipada_proveedor';
@@ -119,12 +129,12 @@ export function establecerClienteApify(fabrica?: (token: string) => any): void {
   crearCliente = fabrica ?? ((token) => new ApifyClient({ token }));
 }
 
-async function ejecutarActorDetallado(searchQueries: string[], urlsDirectas: string[] = []): Promise<EjecucionActor> {
-  const r = await conCupoApify(() => ejecutarActorDetalladoConCupo(searchQueries, urlsDirectas));
+async function ejecutarActorDetallado(searchQueries: string[], urlsDirectas: string[] = [], destinos = 1): Promise<EjecucionActor> {
+  const r = await conCupoApify(() => ejecutarActorDetalladoConCupo(searchQueries, urlsDirectas, destinos));
   return urlsDirectas.length ? { ...r, urlsDirectas } : r;
 }
 
-async function ejecutarActorDetalladoConCupo(searchQueries: string[], urlsDirectas: string[] = []): Promise<EjecucionActor> {
+async function ejecutarActorDetalladoConCupo(searchQueries: string[], urlsDirectas: string[], destinos: number): Promise<EjecucionActor> {
   const token = process.env.APIFY_API_TOKEN;
   if (!token) throw new Error('APIFY_API_TOKEN no está configurada.');
 
@@ -133,12 +143,12 @@ async function ejecutarActorDetalladoConCupo(searchQueries: string[], urlsDirect
 
   const client = crearCliente(token);
   const actor = client.actor(ACTOR_ID);
-  const actorInput = inputActor(consultas, undefined, undefined, urlsDirectas);
+  const actorInput = inputActor(consultas, undefined, undefined, urlsDirectas, destinos);
 
   console.info('[APIFY_DIAG] Starting actor', JSON.stringify({ actor: ACTOR_ID, input: actorInput }));
   const inicio = Date.now();
   const presupuestoMs = esperaTotalSecs() * 1000;
-  const limites = opcionesLimite(esperaTotalSecs(), topeCoste(process.env.APIFY_ACTIVIDADES_MAX_CHARGE_USD, TOPE_COSTE_ACTIVIDADES_USD_POR_DEFECTO));
+  const limites = opcionesLimite(esperaTotalSecs(), topeCoste(process.env.APIFY_ACTIVIDADES_MAX_CHARGE_USD, TOPE_COSTE_ACTIVIDADES_USD_POR_DEFECTO), RESERVA_ACTOR_ACTIVIDADES_SECS);
   let run = await actor.call(actorInput, { waitSecs: Math.min(WAIT_SECS, esperaTotalSecs()), ...limites });
   console.info('[APIFY_DIAG] Actor returned', JSON.stringify({
     status: run.status,
@@ -213,8 +223,8 @@ function finalizar(items: any[], run: any, consultas: string[], inicio: number, 
   };
 }
 
-async function ejecutarActor(searchQueries: string[]) {
-  const ejecucion = await ejecutarActorDetallado(searchQueries);
+async function ejecutarActor(searchQueries: string[], destinos = 1) {
+  const ejecucion = await ejecutarActorDetallado(searchQueries, [], destinos);
   if (ejecucion.items.length === 0 && ejecucion.completa === false) {
     throw new Error(ejecucion.motivoIncompleta === 'parada_anticipada_proveedor' ? ERROR_PARADA_ANTICIPADA_SIN_RESULTADOS : ERROR_EN_CURSO_SIN_RESULTADOS);
   }
@@ -223,7 +233,9 @@ async function ejecutarActor(searchQueries: string[]) {
 
 /** Como buscarActividadesApify, pero conserva el estado de la ejecución para poder informar de «incompleta». */
 export async function buscarActividadesApifyDetallado(params: { destino: string }) {
-  return ejecutarActorDetallado(consultasParaDestino(params.destino), urlsDirectasActividades(params.destino));
+  const consultas = consultasParaDestino(params.destino);
+  const urls = urlsDirectasActividades(params.destino);
+  return conMemoriaActividades(inputActor(consultas, undefined, undefined, urls), () => ejecutarActorDetallado(consultas, urls));
 }
 
 export async function buscarActividadesApify(params: {
@@ -235,11 +247,11 @@ export async function buscarActividadesApify(params: {
 
 /** Multidestino conservando el estado de la ejecución (completa / parcial) para poder informar de «incompleta». */
 export async function buscarActividadesApifyMultidestinoDetallado(destinos: string[]) {
-  return ejecutarActorDetallado(destinos.flatMap(consultasParaDestino));
+  return ejecutarActorDetallado(destinos.flatMap(consultasParaDestino), [], destinos.length);
 }
 
 export async function buscarActividadesApifyMultidestino(destinos: string[]) {
-  return ejecutarActor(destinos.flatMap(consultasParaDestino));
+  return ejecutarActor(destinos.flatMap(consultasParaDestino), destinos.length);
 }
 
 function resumenCiudades(items: any[]): Record<string, number> {

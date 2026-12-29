@@ -11,19 +11,12 @@
 import type { EjecucionActor } from './apify.js';
 import { filtrarActividadesDeCiudad, type DiagnosticoActividades } from './actividades-ciudad.js';
 import { extraerPrecio, esGratisVerificado, extraerMoneda, parsearPrecio } from './precios-actividades.js';
-import { normalizarTexto } from './ciudades.js';
+import { seleccionarActividades } from './actividades-seleccion.js';
 import { plataformaPermitida, etiquetaPlataformas } from './plataformas-actividades.js';
 import { bloqueActividades, registrarBloque } from './resultados-estructurados.js';
 
 export type EstadoActividades = 'ok' | 'parcial' | 'sin_resultados' | 'error';
 export type MotivoSinResultados = 'proveedor_sin_resultados' | 'descartadas_por_ubicacion' | 'descartadas_por_plataforma' | 'sin_titulo_o_url';
-
-const TRADUCCIONES_TIPO: Record<string, string[]> = {
-  naturaleza: ['nature', 'outdoor', 'nature tours'],
-  cultura: ['culture', 'museums', 'guided tours'],
-  'gastronomía': ['food', 'gastronomy', 'food tours'],
-  aventura: ['adventure', 'outdoor activities'],
-};
 
 export type SalidaActividades = ReturnType<typeof construirSalida>;
 
@@ -38,23 +31,18 @@ function construirSalida(args: {
   estado: EstadoActividades;
   motivo: MotivoSinResultados | null;
   mensaje: string | null;
-  proveedor: { runId: string | null; datasetId?: string | null; status: string | null; completa?: boolean; consultas?: string[]; esperaSegundos?: number; motivoIncompleta?: string; coberturaLog?: string };
+  proveedor: { runId: string | null; datasetId?: string | null; status: string | null; completa?: boolean; consultas?: string[]; esperaSegundos?: number; motivoIncompleta?: string; coberturaLog?: string; reutilizadaDe?: string };
   resultadosProveedor: number;
   diagnostico: DiagnosticoActividades | null;
   validas: any[];
-  preferencias: string[];
   descartadasPorPlataforma?: number;
 }) {
   const { validas, diagnostico } = args;
-  const conPreferencia = validas.map((actividad: any) => ({
+  const elegidas = seleccionarActividades(validas, args.tipos).map((actividad: any) => ({
     ...actividad,
     _precioNormalizado: extraerPrecio(actividad),
     _esGratisVerificado: esGratisVerificado(actividad),
-    _preferencia: args.preferencias.reduce((puntos, termino) =>
-      puntos + (normalizarTexto(actividad.title).includes(normalizarTexto(termino)) ? 1 : 0), 0),
   }));
-  const unicos = Array.from(new Map(conPreferencia.map((a: any) => [a.url || a.title, a])).values())
-    .sort((a: any, b: any) => b._preferencia - a._preferencia);
   return {
     destino: args.destino,
     estado: args.estado,
@@ -73,7 +61,7 @@ function construirSalida(args: {
       aceptadasPorCoordenadas: diagnostico?.aceptadasPorCoordenadas ?? 0,
       descartesPorMotivo: diagnostico?.descartesPorMotivo ?? {},
     },
-    actividades: unicos.slice(0, 15).map((a: any) => ({
+    actividades: elegidas.map((a: any) => ({
       nombre: a.title as string,
       tipo: Array.isArray(a.categories) ? a.categories.join(', ') : args.tipos.join(', '),
       precio: a._precioNormalizado as number | null,
@@ -112,8 +100,7 @@ async function buscarActividadesDestinoInterno(
   buscar: (p: { destino: string }) => Promise<EjecucionActor> = async (p) => (await import('./apify.js')).buscarActividadesApifyDetallado(p),
 ) {
   const { destino, tipos } = params;
-  const preferencias = tipos.flatMap((t) => TRADUCCIONES_TIPO[t] ?? []);
-  console.info('[ACTIVITIES_DIAG] Tool started', JSON.stringify({ destino, tipos, preferencias }));
+  console.info('[ACTIVITIES_DIAG] Tool started', JSON.stringify({ destino, tipos }));
 
   let ejecucion: EjecucionActor;
   try {
@@ -125,7 +112,7 @@ async function buscarActividadesDestinoInterno(
     return construirSalida({
       destino, tipos, estado: 'error', motivo: null,
       mensaje: `No se pudo consultar el proveedor de actividades: ${detalle}`,
-      proveedor: { runId: null, status: null }, resultadosProveedor: 0, diagnostico: null, validas: [], preferencias,
+      proveedor: { runId: null, status: null }, resultadosProveedor: 0, diagnostico: null, validas: [],
     });
   }
 
@@ -139,7 +126,7 @@ async function buscarActividadesDestinoInterno(
   console.info('[ACTIVITIES_DIAG] City filter', JSON.stringify({ destino, ...diagnostico }));
   const incompleta = status !== 'SUCCEEDED' || ejecucion.completa === false;
   const consultasEnviadas = Array.isArray(ejecucion.consultas) ? ejecucion.consultas : [];
-  const proveedor = { runId, datasetId: ejecucion.datasetId ?? null, status, completa: !incompleta, consultas: consultasEnviadas, ...(ejecucion.esperaSegundos !== undefined ? { esperaSegundos: ejecucion.esperaSegundos } : {}), ...(ejecucion.motivoIncompleta ? { motivoIncompleta: ejecucion.motivoIncompleta } : {}), ...(ejecucion.coberturaLog ? { coberturaLog: ejecucion.coberturaLog } : {}) };
+  const proveedor = { runId, datasetId: ejecucion.datasetId ?? null, status, completa: !incompleta, consultas: consultasEnviadas, ...(ejecucion.esperaSegundos !== undefined ? { esperaSegundos: ejecucion.esperaSegundos } : {}), ...(ejecucion.motivoIncompleta ? { motivoIncompleta: ejecucion.motivoIncompleta } : {}), ...(ejecucion.coberturaLog ? { coberturaLog: ejecucion.coberturaLog } : {}), ...(ejecucion.reutilizadaDe ? { reutilizadaDe: ejecucion.reutilizadaDe } : {}) };
   // El proveedor avisó (en su log) de que cortó la recogida antes de tiempo, aunque la ejecución figure como SUCCEEDED.
   const paradaAnticipada = ejecucion.coberturaLog === 'aviso_parada_anticipada' || ejecucion.motivoIncompleta === 'parada_anticipada_proveedor';
   if (ejecucion.coberturaLog === 'no_verificable') console.warn('[ACTIVITIES_DIAG] Cobertura no verificable: no se pudo leer el log del proveedor; los resultados se conservan y no se afirma que estén completos', JSON.stringify({ destino, runId }));
@@ -165,7 +152,7 @@ async function buscarActividadesDestinoInterno(
     else { motivo = 'sin_titulo_o_url'; mensaje = 'El proveedor devolvió resultados sin título o enlace válido.'; }
   }
 
-  const salida = construirSalida({ destino, tipos, estado, motivo, mensaje, proveedor, resultadosProveedor: items.length, diagnostico, validas, preferencias, descartadasPorPlataforma });
+  const salida = construirSalida({ destino, tipos, estado, motivo, mensaje, proveedor, resultadosProveedor: items.length, diagnostico, validas, descartadasPorPlataforma });
   console.info('[ACTIVITIES_DIAG] Tool output', JSON.stringify({ destino, estado, motivo, returnedActivities: salida.actividades.length }));
   return salida;
 }

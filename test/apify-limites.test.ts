@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buscarVuelosApify } from '../src/services/apify-flights.ts';
 import { buscarActividadesApifyDetallado, establecerClienteApify } from '../src/services/apify.ts';
-import { MARGEN_TIMEOUT_SECS, opcionesLimite, topeCoste, TOPE_COSTE_ACTIVIDADES_USD_POR_DEFECTO, TOPE_COSTE_USD_MAXIMO, TOPE_COSTE_VUELOS_USD_POR_DEFECTO } from '../src/services/apify-limites.ts';
+import { MARGEN_TIMEOUT_SECS, RESERVA_ACTOR_ACTIVIDADES_SECS, opcionesLimite, topeCoste, TOPE_COSTE_ACTIVIDADES_USD_POR_DEFECTO, TOPE_COSTE_USD_MAXIMO, TOPE_COSTE_VUELOS_USD_POR_DEFECTO } from '../src/services/apify-limites.ts';
 
 const silencio = () => {};
 process.env.APIFY_API_TOKEN ||= 'token-de-prueba-no-real';
@@ -102,7 +102,7 @@ test('actividades: actor.call recibe maxTotalChargeUsd y timeout; un tope config
   try {
     await buscarActividadesApifyDetallado({ destino: 'Bruselas' });
     assert.equal(llamadas[0].opts.maxTotalChargeUsd, 0.1);
-    assert.equal(llamadas[0].opts.timeout, 45 + MARGEN_TIMEOUT_SECS);
+    assert.equal(llamadas[0].opts.timeout, 45 + MARGEN_TIMEOUT_SECS + RESERVA_ACTOR_ACTIVIDADES_SECS);
     assert.equal(llamadas[0].opts.waitSecs, 20);
     assert.deepEqual(llamadas[0].input.platforms, ['civitatis']);
     process.env.APIFY_ACTIVIDADES_MAX_CHARGE_USD = '3';

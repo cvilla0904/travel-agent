@@ -22,7 +22,7 @@ const root = path.resolve(import.meta.dirname, '..');
 /* ---------- Bucarest: actividades ---------- */
 
 test('Bucarest: el actor de Civitatis recibe también el nombre español (antes solo «Bucharest»)', () => {
-  assert.deepEqual(consultasActividadesParaDestino('Bucharest'), ['Bucharest', 'Bucarest']);
+  assert.deepEqual(consultasActividadesParaDestino('Bucharest'), ['Bucarest', 'Bucharest']);
   assert.deepEqual(consultasActividadesParaDestino('Bucarest'), ['Bucarest', 'Bucharest']);
   assert.ok(consultasActividadesParaDestino('Bucharest, Rumanía').includes('Bucarest'));
   assert.equal(nombreEspanolActividades('București'), 'Bucarest');
@@ -50,11 +50,11 @@ test('actividades: la herramienta envía las dos consultas al actor y las deja v
     const r = await conColectorResultados(async () => { salida = await buscarActividadesDestino({ destino: 'Bucharest', tipos: ['cultura'] }, buscar); return salida; });
     return { resultados: r.resultados, salida };
   })();
-  assert.deepEqual(enviadas, [['Bucharest', 'Bucarest']]);
+  assert.deepEqual(enviadas, [['Bucarest', 'Bucharest']]);
   const b = resultados.actividades[0]!;
   assert.equal(b.estado, 'sin_resultados');
   assert.doesNotMatch(b.avisos.join(' '), /consultas enviadas|Detalles de la búsqueda/, 'el viajero no ve parámetros internos');
-  assert.deepEqual((b.diagnostico as any).proveedor.consultas, ['Bucharest', 'Bucarest']);
+  assert.deepEqual((b.diagnostico as any).proveedor.consultas, ['Bucarest', 'Bucharest']);
 });
 
 /* ---------- Bucarest: hoteles sin resultados con motivo ---------- */
